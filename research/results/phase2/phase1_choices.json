@@ -1,0 +1,6 @@
+{
+  "set": "emotion",
+  "fusion": "concat",
+  "head": "mlp",
+  "loss": "ce"
+}
