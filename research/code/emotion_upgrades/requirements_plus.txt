@@ -1,0 +1,6 @@
+# Everything in ../emotion/requirements.txt, plus:
+imbalanced-learn            # SMOTE / random oversampling (imbalance.py)
+peft                        # LoRA fine-tuning of LLM text encoders (qwen3_4b); not needed for the others
+timm                        # MAE-DFER's model code (with its repository: git clone https://github.com/sunlicai/MAE-DFER)
+# Whisper (asr.py) uses transformers, already installed for Phase 1.
+# asd.py uses MediaPipe from Phase 1 (video.face_detector: mediapipe).
