@@ -1,0 +1,100 @@
+C:\ProgramData\Anaconda3\envs\emo\Lib\site-packages\sklearn\model_selection\_split.py:1036: UserWarning: The least populated class in y has only 2 members, which is less than n_splits=5.
+  warnings.warn(
+C:\ProgramData\Anaconda3\envs\emo\Lib\site-packages\sklearn\model_selection\_split.py:1036: UserWarning: The least populated class in y has only 2 members, which is less than n_splits=5.
+  warnings.warn(
+C:\ProgramData\Anaconda3\envs\emo\Lib\site-packages\sklearn\model_selection\_split.py:1036: UserWarning: The least populated class in y has only 2 members, which is less than n_splits=5.
+  warnings.warn(
+C:\ProgramData\Anaconda3\envs\emo\Lib\site-packages\sklearn\model_selection\_split.py:1036: UserWarning: The least populated class in y has only 2 members, which is less than n_splits=5.
+  warnings.warn(
+C:\ProgramData\Anaconda3\envs\emo\Lib\site-packages\sklearn\model_selection\_split.py:1036: UserWarning: The least populated class in y has only 2 members, which is less than n_splits=5.
+  warnings.warn(
+C:\ProgramData\Anaconda3\envs\emo\Lib\site-packages\sklearn\model_selection\_split.py:1036: UserWarning: The least populated class in y has only 2 members, which is less than n_splits=5.
+  warnings.warn(
+C:\ProgramData\Anaconda3\envs\emo\Lib\site-packages\sklearn\model_selection\_split.py:1036: UserWarning: The least populated class in y has only 2 members, which is less than n_splits=5.
+  warnings.warn(
+C:\ProgramData\Anaconda3\envs\emo\Lib\site-packages\sklearn\model_selection\_split.py:1036: UserWarning: The least populated class in y has only 2 members, which is less than n_splits=5.
+  warnings.warn(
+C:\ProgramData\Anaconda3\envs\emo\Lib\site-packages\sklearn\model_selection\_split.py:1036: UserWarning: The least populated class in y has only 2 members, which is less than n_splits=5.
+  warnings.warn(
+C:\ProgramData\Anaconda3\envs\emo\Lib\site-packages\sklearn\model_selection\_split.py:1036: UserWarning: The least populated class in y has only 2 members, which is less than n_splits=5.
+  warnings.warn(
+C:\ProgramData\Anaconda3\envs\emo\Lib\site-packages\sklearn\model_selection\_split.py:1036: UserWarning: The least populated class in y has only 2 members, which is less than n_splits=5.
+  warnings.warn(
+C:\ProgramData\Anaconda3\envs\emo\Lib\site-packages\sklearn\model_selection\_split.py:1036: UserWarning: The least populated class in y has only 2 members, which is less than n_splits=5.
+  warnings.warn(
+C:\ProgramData\Anaconda3\envs\emo\Lib\site-packages\sklearn\model_selection\_split.py:1036: UserWarning: The least populated class in y has only 2 members, which is less than n_splits=5.
+  warnings.warn(
+C:\ProgramData\Anaconda3\envs\emo\Lib\site-packages\sklearn\model_selection\_split.py:1036: UserWarning: The least populated class in y has only 2 members, which is less than n_splits=5.
+  warnings.warn(
+C:\ProgramData\Anaconda3\envs\emo\Lib\site-packages\sklearn\model_selection\_split.py:1036: UserWarning: The least populated class in y has only 2 members, which is less than n_splits=5.
+  warnings.warn(
+C:\ProgramData\Anaconda3\envs\emo\Lib\site-packages\sklearn\model_selection\_split.py:1036: UserWarning: The least populated class in y has only 2 members, which is less than n_splits=5.
+  warnings.warn(
+C:\ProgramData\Anaconda3\envs\emo\Lib\site-packages\sklearn\model_selection\_split.py:1036: UserWarning: The least populated class in y has only 2 members, which is less than n_splits=5.
+  warnings.warn(
+C:\ProgramData\Anaconda3\envs\emo\Lib\site-packages\sklearn\model_selection\_split.py:1036: UserWarning: The least populated class in y has only 2 members, which is less than n_splits=5.
+  warnings.warn(
+C:\ProgramData\Anaconda3\envs\emo\Lib\site-packages\sklearn\model_selection\_split.py:1036: UserWarning: The least populated class in y has only 2 members, which is less than n_splits=5.
+  warnings.warn(
+C:\ProgramData\Anaconda3\envs\emo\Lib\site-packages\sklearn\model_selection\_split.py:1036: UserWarning: The least populated class in y has only 2 members, which is less than n_splits=5.
+  warnings.warn(
+C:\ProgramData\Anaconda3\envs\emo\Lib\site-packages\sklearn\model_selection\_split.py:1036: UserWarning: The least populated class in y has only 2 members, which is less than n_splits=5.
+  warnings.warn(
+C:\ProgramData\Anaconda3\envs\emo\Lib\site-packages\sklearn\model_selection\_split.py:1036: UserWarning: The least populated class in y has only 2 members, which is less than n_splits=5.
+  warnings.warn(
+C:\ProgramData\Anaconda3\envs\emo\Lib\site-packages\sklearn\model_selection\_split.py:1036: UserWarning: The least populated class in y has only 2 members, which is less than n_splits=5.
+  warnings.warn(
+C:\ProgramData\Anaconda3\envs\emo\Lib\site-packages\sklearn\model_selection\_split.py:1036: UserWarning: The least populated class in y has only 2 members, which is less than n_splits=5.
+  warnings.warn(
+C:\ProgramData\Anaconda3\envs\emo\Lib\site-packages\sklearn\model_selection\_split.py:1036: UserWarning: The least populated class in y has only 2 members, which is less than n_splits=5.
+  warnings.warn(
+C:\ProgramData\Anaconda3\envs\emo\Lib\site-packages\sklearn\model_selection\_split.py:1036: UserWarning: The least populated class in y has only 2 members, which is less than n_splits=5.
+  warnings.warn(
+C:\ProgramData\Anaconda3\envs\emo\Lib\site-packages\sklearn\model_selection\_split.py:1036: UserWarning: The least populated class in y has only 2 members, which is less than n_splits=5.
+  warnings.warn(
+C:\ProgramData\Anaconda3\envs\emo\Lib\site-packages\sklearn\model_selection\_split.py:1036: UserWarning: The least populated class in y has only 2 members, which is less than n_splits=5.
+  warnings.warn(
+C:\ProgramData\Anaconda3\envs\emo\Lib\site-packages\sklearn\model_selection\_split.py:1036: UserWarning: The least populated class in y has only 2 members, which is less than n_splits=5.
+  warnings.warn(
+C:\ProgramData\Anaconda3\envs\emo\Lib\site-packages\sklearn\model_selection\_split.py:1036: UserWarning: The least populated class in y has only 2 members, which is less than n_splits=5.
+  warnings.warn(
+C:\ProgramData\Anaconda3\envs\emo\Lib\site-packages\sklearn\model_selection\_split.py:1036: UserWarning: The least populated class in y has only 2 members, which is less than n_splits=5.
+  warnings.warn(
+C:\ProgramData\Anaconda3\envs\emo\Lib\site-packages\sklearn\model_selection\_split.py:1036: UserWarning: The least populated class in y has only 2 members, which is less than n_splits=5.
+  warnings.warn(
+C:\ProgramData\Anaconda3\envs\emo\Lib\site-packages\sklearn\model_selection\_split.py:1036: UserWarning: The least populated class in y has only 2 members, which is less than n_splits=5.
+  warnings.warn(
+C:\ProgramData\Anaconda3\envs\emo\Lib\site-packages\sklearn\model_selection\_split.py:1036: UserWarning: The least populated class in y has only 2 members, which is less than n_splits=5.
+  warnings.warn(
+C:\ProgramData\Anaconda3\envs\emo\Lib\site-packages\sklearn\model_selection\_split.py:1036: UserWarning: The least populated class in y has only 2 members, which is less than n_splits=5.
+  warnings.warn(
+C:\ProgramData\Anaconda3\envs\emo\Lib\site-packages\sklearn\model_selection\_split.py:1036: UserWarning: The least populated class in y has only 2 members, which is less than n_splits=5.
+  warnings.warn(
+C:\ProgramData\Anaconda3\envs\emo\Lib\site-packages\sklearn\model_selection\_split.py:1036: UserWarning: The least populated class in y has only 2 members, which is less than n_splits=5.
+  warnings.warn(
+C:\ProgramData\Anaconda3\envs\emo\Lib\site-packages\sklearn\model_selection\_split.py:1036: UserWarning: The least populated class in y has only 2 members, which is less than n_splits=5.
+  warnings.warn(
+C:\ProgramData\Anaconda3\envs\emo\Lib\site-packages\sklearn\model_selection\_split.py:1036: UserWarning: The least populated class in y has only 2 members, which is less than n_splits=5.
+  warnings.warn(
+C:\ProgramData\Anaconda3\envs\emo\Lib\site-packages\sklearn\model_selection\_split.py:1036: UserWarning: The least populated class in y has only 2 members, which is less than n_splits=5.
+  warnings.warn(
+C:\ProgramData\Anaconda3\envs\emo\Lib\site-packages\sklearn\model_selection\_split.py:1036: UserWarning: The least populated class in y has only 2 members, which is less than n_splits=5.
+  warnings.warn(
+C:\ProgramData\Anaconda3\envs\emo\Lib\site-packages\sklearn\model_selection\_split.py:1036: UserWarning: The least populated class in y has only 2 members, which is less than n_splits=5.
+  warnings.warn(
+C:\ProgramData\Anaconda3\envs\emo\Lib\site-packages\sklearn\model_selection\_split.py:1036: UserWarning: The least populated class in y has only 2 members, which is less than n_splits=5.
+  warnings.warn(
+C:\ProgramData\Anaconda3\envs\emo\Lib\site-packages\sklearn\model_selection\_split.py:1036: UserWarning: The least populated class in y has only 2 members, which is less than n_splits=5.
+  warnings.warn(
+C:\ProgramData\Anaconda3\envs\emo\Lib\site-packages\sklearn\model_selection\_split.py:1036: UserWarning: The least populated class in y has only 2 members, which is less than n_splits=5.
+  warnings.warn(
+C:\ProgramData\Anaconda3\envs\emo\Lib\site-packages\sklearn\model_selection\_split.py:1036: UserWarning: The least populated class in y has only 2 members, which is less than n_splits=5.
+  warnings.warn(
+C:\ProgramData\Anaconda3\envs\emo\Lib\site-packages\sklearn\model_selection\_split.py:1036: UserWarning: The least populated class in y has only 2 members, which is less than n_splits=5.
+  warnings.warn(
+C:\ProgramData\Anaconda3\envs\emo\Lib\site-packages\sklearn\model_selection\_split.py:1036: UserWarning: The least populated class in y has only 2 members, which is less than n_splits=5.
+  warnings.warn(
+C:\ProgramData\Anaconda3\envs\emo\Lib\site-packages\sklearn\model_selection\_split.py:1036: UserWarning: The least populated class in y has only 2 members, which is less than n_splits=5.
+  warnings.warn(
+C:\ProgramData\Anaconda3\envs\emo\Lib\site-packages\sklearn\model_selection\_split.py:1036: UserWarning: The least populated class in y has only 2 members, which is less than n_splits=5.
+  warnings.warn(
