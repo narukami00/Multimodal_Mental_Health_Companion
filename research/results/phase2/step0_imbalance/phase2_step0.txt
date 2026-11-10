@@ -1,0 +1,136 @@
+
+######## step 0
+C:\ProgramData\Anaconda3\envs\emo\python.exe E:\CSE3200_06_118\emotion_fast\emotion_upgrades\imbalance.py --train ce
+fus-generic-late-cosine-ce fold 0: train 22870 val 4580 test 7113
+  fold 0 seed 0: best val macro-F1 0.623, T=1.28, 41 epochs, 395s
+  fold 0 seed 1: best val macro-F1 0.617, T=1.21, 20 epochs, 193s
+  fold 0 seed 2: best val macro-F1 0.609, T=1.17, 18 epochs, 178s
+fus-generic-late-cosine-ce fold 1: train 23097 val 4642 test 6824
+  fold 1 seed 0: best val macro-F1 0.612, T=1.30, 36 epochs, 359s
+  fold 1 seed 1: best val macro-F1 0.616, T=1.24, 40 epochs, 402s
+  fold 1 seed 2: best val macro-F1 0.612, T=1.32, 37 epochs, 367s
+fus-generic-late-cosine-ce fold 2: train 23154 val 4515 test 6894
+  fold 2 seed 0: best val macro-F1 0.611, T=1.17, 22 epochs, 218s
+  fold 2 seed 1: best val macro-F1 0.614, T=1.16, 20 epochs, 203s
+  fold 2 seed 2: best val macro-F1 0.601, T=1.13, 17 epochs, 170s
+fus-generic-late-cosine-ce fold 3: train 22902 val 4702 test 6959
+  fold 3 seed 0: best val macro-F1 0.579, T=1.19, 18 epochs, 178s
+  fold 3 seed 1: best val macro-F1 0.580, T=1.02, 14 epochs, 141s
+  fold 3 seed 2: best val macro-F1 0.578, T=1.14, 14 epochs, 139s
+fus-generic-late-cosine-ce fold 4: train 23324 val 4466 test 6773
+  fold 4 seed 0: best val macro-F1 0.589, T=1.34, 36 epochs, 362s
+  fold 4 seed 1: best val macro-F1 0.604, T=1.35, 48 epochs, 475s
+  fold 4 seed 2: best val macro-F1 0.605, T=1.29, 32 epochs, 323s
+fus-generic-late-cosine-ce done -> E:\CSE3200_06_118\emotion_out_fast\preds\fus-generic-late-cosine-ce
+C:\ProgramData\Anaconda3\envs\emo\python.exe E:\CSE3200_06_118\emotion_fast\emotion_upgrades\imbalance.py --train ros
+fus-generic-late-cosine-ce_ros fold 0: train 22870 val 4580 test 7113
+  fold 0 seed 0: best val macro-F1 0.618, T=1.24, 34 epochs, 343s
+  fold 0 seed 1: best val macro-F1 0.610, T=1.15, 28 epochs, 282s
+  fold 0 seed 2: best val macro-F1 0.616, T=1.15, 29 epochs, 292s
+fus-generic-late-cosine-ce_ros fold 1: train 23097 val 4642 test 6824
+  fold 1 seed 0: best val macro-F1 0.603, T=1.17, 28 epochs, 283s
+  fold 1 seed 1: best val macro-F1 0.601, T=1.27, 45 epochs, 453s
+  fold 1 seed 2: best val macro-F1 0.587, T=1.17, 29 epochs, 284s
+fus-generic-late-cosine-ce_ros fold 2: train 23154 val 4515 test 6894
+  fold 2 seed 0: best val macro-F1 0.600, T=1.26, 45 epochs, 448s
+  fold 2 seed 1: best val macro-F1 0.606, T=1.16, 32 epochs, 321s
+  fold 2 seed 2: best val macro-F1 0.607, T=1.20, 46 epochs, 462s
+fus-generic-late-cosine-ce_ros fold 3: train 22902 val 4702 test 6959
+  fold 3 seed 0: best val macro-F1 0.576, T=1.22, 29 epochs, 291s
+  fold 3 seed 1: best val macro-F1 0.578, T=1.24, 35 epochs, 355s
+  fold 3 seed 2: best val macro-F1 0.583, T=1.36, 45 epochs, 451s
+fus-generic-late-cosine-ce_ros fold 4: train 23324 val 4466 test 6773
+  fold 4 seed 0: best val macro-F1 0.594, T=1.20, 30 epochs, 303s
+  fold 4 seed 1: best val macro-F1 0.591, T=1.17, 25 epochs, 255s
+  fold 4 seed 2: best val macro-F1 0.608, T=1.27, 42 epochs, 429s
+fus-generic-late-cosine-ce_ros done -> E:\CSE3200_06_118\emotion_out_fast\preds\fus-generic-late-cosine-ce_ros
+C:\ProgramData\Anaconda3\envs\emo\python.exe E:\CSE3200_06_118\emotion_fast\emotion_upgrades\imbalance.py --train cbfocal
+fus-generic-late-cosine-cbfocal fold 0: train 22870 val 4580 test 7113
+  fold 0 seed 0: best val macro-F1 0.615, T=0.96, 39 epochs, 403s
+  fold 0 seed 1: best val macro-F1 0.608, T=0.91, 29 epochs, 298s
+  fold 0 seed 2: best val macro-F1 0.610, T=0.99, 43 epochs, 441s
+fus-generic-late-cosine-cbfocal fold 1: train 23097 val 4642 test 6824
+  fold 1 seed 0: best val macro-F1 0.592, T=0.97, 36 epochs, 377s
+  fold 1 seed 1: best val macro-F1 0.574, T=0.89, 22 epochs, 236s
+  fold 1 seed 2: best val macro-F1 0.590, T=0.93, 35 epochs, 374s
+fus-generic-late-cosine-cbfocal fold 2: train 23154 val 4515 test 6894
+  fold 2 seed 0: best val macro-F1 0.592, T=0.84, 24 epochs, 258s
+  fold 2 seed 1: best val macro-F1 0.593, T=0.94, 38 epochs, 381s
+  fold 2 seed 2: best val macro-F1 0.595, T=0.86, 26 epochs, 260s
+fus-generic-late-cosine-cbfocal fold 3: train 22902 val 4702 test 6959
+  fold 3 seed 0: best val macro-F1 0.570, T=0.92, 26 epochs, 256s
+  fold 3 seed 1: best val macro-F1 0.575, T=1.02, 39 epochs, 385s
+  fold 3 seed 2: best val macro-F1 0.580, T=0.88, 19 epochs, 190s
+fus-generic-late-cosine-cbfocal fold 4: train 23324 val 4466 test 6773
+  fold 4 seed 0: best val macro-F1 0.572, T=0.94, 24 epochs, 243s
+  fold 4 seed 1: best val macro-F1 0.583, T=0.84, 20 epochs, 201s
+  fold 4 seed 2: best val macro-F1 0.594, T=1.01, 50 epochs, 501s
+fus-generic-late-cosine-cbfocal done -> E:\CSE3200_06_118\emotion_out_fast\preds\fus-generic-late-cosine-cbfocal
+C:\ProgramData\Anaconda3\envs\emo\python.exe E:\CSE3200_06_118\emotion_fast\emotion_upgrades\imbalance.py --smote
+imb-pooled-generic-logreg-none fold 0 done
+imb-pooled-generic-logreg-none fold 1 done
+imb-pooled-generic-logreg-none fold 2 done
+imb-pooled-generic-logreg-none fold 3 done
+imb-pooled-generic-logreg-none fold 4 done
+imb-pooled-generic-logreg-none done
+imb-pooled-generic-logreg-cw fold 0 done
+imb-pooled-generic-logreg-cw fold 1 done
+imb-pooled-generic-logreg-cw fold 2 done
+imb-pooled-generic-logreg-cw fold 3 done
+imb-pooled-generic-logreg-cw fold 4 done
+imb-pooled-generic-logreg-cw done
+imb-pooled-generic-logreg-ros fold 0 done
+imb-pooled-generic-logreg-ros fold 1 done
+imb-pooled-generic-logreg-ros fold 2 done
+imb-pooled-generic-logreg-ros fold 3 done
+imb-pooled-generic-logreg-ros fold 4 done
+imb-pooled-generic-logreg-ros done
+imb-pooled-generic-logreg-smote fold 0 done
+imb-pooled-generic-logreg-smote fold 1 done
+imb-pooled-generic-logreg-smote fold 2 done
+imb-pooled-generic-logreg-smote fold 3 done
+imb-pooled-generic-logreg-smote fold 4 done
+imb-pooled-generic-logreg-smote done
+imb-pooled-generic-mlp-none fold 0 done
+imb-pooled-generic-mlp-none fold 1 done
+imb-pooled-generic-mlp-none fold 2 done
+imb-pooled-generic-mlp-none fold 3 done
+imb-pooled-generic-mlp-none fold 4 done
+imb-pooled-generic-mlp-none done
+imb-pooled-generic-mlp-ros fold 0 done
+imb-pooled-generic-mlp-ros fold 1 done
+imb-pooled-generic-mlp-ros fold 2 done
+imb-pooled-generic-mlp-ros fold 3 done
+imb-pooled-generic-mlp-ros fold 4 done
+imb-pooled-generic-mlp-ros done
+imb-pooled-generic-mlp-smote fold 0 done
+imb-pooled-generic-mlp-smote fold 1 done
+imb-pooled-generic-mlp-smote fold 2 done
+imb-pooled-generic-mlp-smote fold 3 done
+imb-pooled-generic-mlp-smote fold 4 done
+imb-pooled-generic-mlp-smote done
+C:\ProgramData\Anaconda3\envs\emo\python.exe E:\CSE3200_06_118\emotion_fast\emotion_upgrades\imbalance.py --report
+# Class imbalance: per-class test F1 (mean ± std over folds x seeds)
+
+Same 5-fold speaker-grouped splits as Phase 1. Rare classes (fear, disgust, surprise) are where rebalancing should show; macro-F1 and UAR weight every class equally.
+
+| model | method | F1 macro | uar | accuracy | F1 neutral | F1 happy | F1 sad | F1 angry | F1 fear | F1 disgust | F1 surprise |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| neural (winner) | CE (no rebalancing) | 0.576 ± 0.014 | 0.540 ± 0.011 | 0.641 ± 0.010 | 0.518 ± 0.023 | 0.750 ± 0.010 | 0.521 ± 0.021 | 0.632 ± 0.026 | 0.631 ± 0.030 | 0.602 ± 0.011 | 0.377 ± 0.065 |
+| neural (winner) | label smoothing | 0.561 ± 0.016 | 0.528 ± 0.013 | 0.635 ± 0.011 | 0.510 ± 0.023 | 0.749 ± 0.008 | 0.513 ± 0.019 | 0.622 ± 0.030 | 0.612 ± 0.026 | 0.592 ± 0.015 | 0.327 ± 0.074 |
+| neural (winner) | weighted CE | 0.579 ± 0.013 | 0.558 ± 0.012 | 0.637 ± 0.011 | 0.523 ± 0.016 | 0.752 ± 0.009 | 0.515 ± 0.020 | 0.633 ± 0.028 | 0.622 ± 0.029 | 0.591 ± 0.018 | 0.417 ± 0.044 |
+| neural (winner) | focal | 0.560 ± 0.015 | 0.527 ± 0.013 | 0.628 ± 0.009 | 0.507 ± 0.020 | 0.745 ± 0.010 | 0.504 ± 0.020 | 0.612 ± 0.028 | 0.612 ± 0.022 | 0.583 ± 0.020 | 0.357 ± 0.089 |
+| neural (winner) | logit adjustment | 0.542 ± 0.017 | 0.568 ± 0.013 | 0.606 ± 0.019 | 0.517 ± 0.013 | 0.731 ± 0.020 | 0.497 ± 0.024 | 0.616 ± 0.034 | 0.577 ± 0.031 | 0.577 ± 0.022 | 0.275 ± 0.035 |
+| neural (winner) | focal + supervised contrastive | 0.564 ± 0.014 | 0.529 ± 0.013 | 0.633 ± 0.010 | 0.514 ± 0.020 | 0.750 ± 0.008 | 0.511 ± 0.016 | 0.619 ± 0.028 | 0.608 ± 0.028 | 0.596 ± 0.016 | 0.346 ± 0.080 |
+| neural (winner) | CE + random oversampling | 0.580 ± 0.012 | 0.567 ± 0.009 | 0.632 ± 0.009 | 0.521 ± 0.015 | 0.746 ± 0.008 | 0.517 ± 0.024 | 0.628 ± 0.027 | 0.636 ± 0.021 | 0.597 ± 0.017 | 0.416 ± 0.036 |
+| neural (winner) | class-balanced focal | 0.562 ± 0.012 | 0.550 ± 0.009 | 0.620 ± 0.010 | 0.510 ± 0.016 | 0.741 ± 0.010 | 0.497 ± 0.022 | 0.614 ± 0.026 | 0.606 ± 0.029 | 0.588 ± 0.022 | 0.380 ± 0.045 |
+| pooled logreg | none | 0.476 ± 0.009 | 0.483 ± 0.010 | 0.534 ± 0.006 | 0.439 ± 0.020 | 0.669 ± 0.008 | 0.431 ± 0.014 | 0.506 ± 0.021 | 0.504 ± 0.036 | 0.497 ± 0.017 | 0.287 ± 0.031 |
+| pooled logreg | class weights | 0.475 ± 0.008 | 0.489 ± 0.010 | 0.530 ± 0.005 | 0.445 ± 0.017 | 0.659 ± 0.009 | 0.433 ± 0.015 | 0.510 ± 0.021 | 0.497 ± 0.036 | 0.501 ± 0.015 | 0.277 ± 0.034 |
+| pooled logreg | random oversampling | 0.470 ± 0.009 | 0.483 ± 0.011 | 0.525 ± 0.006 | 0.436 ± 0.017 | 0.656 ± 0.009 | 0.425 ± 0.016 | 0.505 ± 0.020 | 0.490 ± 0.036 | 0.494 ± 0.017 | 0.282 ± 0.040 |
+| pooled logreg | SMOTE | 0.470 ± 0.011 | 0.482 ± 0.013 | 0.527 ± 0.006 | 0.436 ± 0.020 | 0.659 ± 0.007 | 0.428 ± 0.014 | 0.504 ± 0.023 | 0.496 ± 0.037 | 0.493 ± 0.017 | 0.273 ± 0.036 |
+| pooled mlp | none | 0.563 ± 0.013 | 0.540 ± 0.012 | 0.628 ± 0.008 | 0.528 ± 0.017 | 0.748 ± 0.005 | 0.510 ± 0.009 | 0.616 ± 0.023 | 0.585 ± 0.035 | 0.575 ± 0.014 | 0.376 ± 0.060 |
+| pooled mlp | random oversampling | 0.561 ± 0.006 | 0.547 ± 0.007 | 0.620 ± 0.007 | 0.520 ± 0.012 | 0.738 ± 0.009 | 0.509 ± 0.007 | 0.612 ± 0.020 | 0.593 ± 0.030 | 0.585 ± 0.009 | 0.366 ± 0.025 |
+| pooled mlp | SMOTE | 0.553 ± 0.011 | 0.541 ± 0.010 | 0.615 ± 0.007 | 0.507 ± 0.027 | 0.734 ± 0.005 | 0.512 ± 0.013 | 0.599 ± 0.022 | 0.593 ± 0.022 | 0.580 ± 0.014 | 0.346 ± 0.062 |
+
+-> E:\CSE3200_06_118\emotion_out_fast\results\imbalance.md
+######## step 0 done (0 failed)
