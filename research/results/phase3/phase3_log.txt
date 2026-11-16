@@ -1,0 +1,76 @@
+
+######## phase 3 step 1
+C:\ProgramData\Anaconda3\envs\emo\python.exe E:\CSE3200_06_118\emotion_fast\emotion_upgrades\late_fuse.py --runs uni-audio-wavlm_large-mlp-ce uni-video-clip_b16-mlp-ce uni-text-roberta_large-mlp-ce --name late-frozen-wavlm_large_clip_b16_roberta_large
+seed 0 fold 0: weights [0.3, 0.3, 0.4] T=0.65 (val macro-F1 0.618)
+seed 0 fold 1: weights [0.4, 0.4, 0.2] T=0.68 (val macro-F1 0.603)
+seed 0 fold 2: weights [0.3, 0.4, 0.3] T=0.59 (val macro-F1 0.614)
+seed 0 fold 3: weights [0.3, 0.2, 0.5] T=0.67 (val macro-F1 0.598)
+seed 0 fold 4: weights [0.4, 0.2, 0.4] T=0.67 (val macro-F1 0.594)
+seed 1 fold 0: weights [0.3, 0.3, 0.4] T=0.67 (val macro-F1 0.605)
+seed 1 fold 1: weights [0.3, 0.3, 0.4] T=0.64 (val macro-F1 0.612)
+seed 1 fold 2: weights [0.4, 0.3, 0.3] T=0.64 (val macro-F1 0.611)
+seed 1 fold 3: weights [0.5, 0.3, 0.2] T=0.67 (val macro-F1 0.591)
+seed 1 fold 4: weights [0.4, 0.3, 0.3] T=0.67 (val macro-F1 0.588)
+seed 2 fold 0: weights [0.3, 0.4, 0.3] T=0.64 (val macro-F1 0.621)
+seed 2 fold 1: weights [0.3, 0.3, 0.4] T=0.67 (val macro-F1 0.588)
+seed 2 fold 2: weights [0.3, 0.3, 0.4] T=0.59 (val macro-F1 0.604)
+seed 2 fold 3: weights [0.4, 0.2, 0.4] T=0.69 (val macro-F1 0.601)
+seed 2 fold 4: weights [0.4, 0.2, 0.4] T=0.65 (val macro-F1 0.600)
+late-frozen-wavlm_large_clip_b16_roberta_large -> E:\CSE3200_06_118\emotion_out_fast\preds\late-frozen-wavlm_large_clip_b16_roberta_large
+C:\ProgramData\Anaconda3\envs\emo\python.exe E:\CSE3200_06_118\emotion_fast\emotion_upgrades\late_fuse.py --runs ft-audio-wavlm_large-mlp-ce ft-video-clip_b16-mlp-ce ft-text-roberta_large-mlp-ce --name late-ft-wavlm_large_clip_b16_roberta_large
+seed 0 fold 0: weights [0.4, 0.2, 0.4] T=0.72 (val macro-F1 0.633)
+seed 0 fold 1: weights [0.4, 0.2, 0.4] T=0.71 (val macro-F1 0.606)
+seed 0 fold 2: weights [0.3, 0.3, 0.4] T=0.62 (val macro-F1 0.638)
+seed 0 fold 3: weights [0.3, 0.3, 0.4] T=0.70 (val macro-F1 0.592)
+seed 0 fold 4: weights [0.3, 0.3, 0.4] T=0.68 (val macro-F1 0.596)
+late-ft-wavlm_large_clip_b16_roberta_large -> E:\CSE3200_06_118\emotion_out_fast\preds\late-ft-wavlm_large_clip_b16_roberta_large
+C:\ProgramData\Anaconda3\envs\emo\python.exe E:\CSE3200_06_118\emotion_fast\emotion_upgrades\late_fuse.py --runs ft-audio-wavlm_large-mlp-ce ft-video-clip_b16-mlp-ce uni-text-roberta_large@ctx3-mlp-ce --name late-ftctx-wavlm_large_clip_b16_roberta_large
+seed 0 fold 0: weights [0.3, 0.3, 0.4] T=0.68 (val macro-F1 0.640)
+seed 0 fold 1: weights [0.4, 0.2, 0.4] T=0.69 (val macro-F1 0.623)
+seed 0 fold 2: weights [0.3, 0.3, 0.4] T=0.63 (val macro-F1 0.645)
+seed 0 fold 3: weights [0.3, 0.2, 0.5] T=0.71 (val macro-F1 0.607)
+seed 0 fold 4: weights [0.4, 0.2, 0.4] T=0.69 (val macro-F1 0.607)
+late-ftctx-wavlm_large_clip_b16_roberta_large -> E:\CSE3200_06_118\emotion_out_fast\preds\late-ftctx-wavlm_large_clip_b16_roberta_large
+C:\ProgramData\Anaconda3\envs\emo\python.exe E:\CSE3200_06_118\emotion_fast\emotion_phase3\lock_baseline.py
+-> E:\CSE3200_06_118\emotion_out_fast\results\phase3\baseline.md
+######## phase 3 step 1 done (0 failed)
+
+######## phase 3 step 2
+C:\ProgramData\Anaconda3\envs\emo\python.exe E:\CSE3200_06_118\emotion_fast\emotion_phase3\probes.py
+34563 clips, corpora ['cremad', 'iemocap', 'mosei', 'ravdess']
+wavlm_large: 34548 clips
+whisper_large_v3: 34548 clips
+clip_b16: 27792 clips
+maedfer_b: 27878 clips
+roberta_large: 25683 clips
+deberta_v3_large: 25683 clips
+fus-generic-late-cosine-wce: done
+ft-audio-wavlm_large-mlp-ce: done
+ft-video-clip_b16-mlp-ce: done
+ft-text-roberta_large-mlp-ce: done
+uni-audio-wavlm_large-mlp-ce: done
+uni-video-clip_b16-mlp-ce: done
+uni-text-roberta_large-mlp-ce: done
+-> E:\CSE3200_06_118\emotion_out_fast\results\phase3\probes.md
+######## phase 3 step 2 done (0 failed)
+
+######## phase 3 step 3
+C:\ProgramData\Anaconda3\envs\emo\python.exe E:\CSE3200_06_118\emotion_fast\emotion_phase3\swaps.py
+late-frozen-wavlm_large_clip_b16_roberta_large: done
+late-ft-wavlm_large_clip_b16_roberta_large: done
+late-ftctx-wavlm_large_clip_b16_roberta_large: done
+-> E:\CSE3200_06_118\emotion_out_fast\results\phase3\swaps.md
+######## phase 3 step 3 done (0 failed)
+
+######## phase 3 step 4
+C:\ProgramData\Anaconda3\envs\emo\python.exe E:\CSE3200_06_118\emotion_fast\emotion_phase3\calibration.py
+fus-generic-late-cosine-wce: done
+late-ft-wavlm_large_clip_b16_roberta_large: done
+late-ftctx-wavlm_large_clip_b16_roberta_large: done
+-> E:\CSE3200_06_118\emotion_out_fast\results\phase3\calibration.md
+######## phase 3 step 4 done (0 failed)
+
+######## phase 3 step 5
+C:\ProgramData\Anaconda3\envs\emo\python.exe E:\CSE3200_06_118\emotion_fast\emotion_phase3\report3.py
+-> E:\CSE3200_06_118\emotion_out_fast\results\phase3\phase3.md
+######## phase 3 step 5 done (0 failed)
