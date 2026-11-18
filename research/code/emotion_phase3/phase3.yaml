@@ -1,0 +1,68 @@
+# Phase 3: close the single-encoder track. Everything here reads Phase 1 / Phase 2 outputs (out_dir/preds, out_dir/features);
+# no encoder is run and nothing is retrained, except the three late fusions in step 1 (seconds, CPU).
+
+upgrades_dir: "../emotion_upgrades"          # Phase 2 code folder (its common.py finds Phase 1)
+gpu: 1                                       # only set for safety: Phase 3 runs on the CPU
+
+# ---- step 1: lock the baseline (lock_baseline.py) ----
+fusions:                                     # late fusions (re)built in step 1, each with its own temperature on val
+  - name: late-frozen-wavlm_large_clip_b16_roberta_large
+    runs: [uni-audio-wavlm_large-mlp-ce, uni-video-clip_b16-mlp-ce, uni-text-roberta_large-mlp-ce]
+  - name: late-ft-wavlm_large_clip_b16_roberta_large
+    runs: [ft-audio-wavlm_large-mlp-ce, ft-video-clip_b16-mlp-ce, ft-text-roberta_large-mlp-ce]
+  - name: late-ftctx-wavlm_large_clip_b16_roberta_large    # fine-tuned audio + video with the 3-turn-context text model
+    runs: [ft-audio-wavlm_large-mlp-ce, ft-video-clip_b16-mlp-ce, uni-text-roberta_large@ctx3-mlp-ce]
+baseline:
+  candidates:                                # chosen on mean val macro-F1, test / MELD reported
+    - fus-generic-late-cosine-wce            # Phase 1 clean winner (trained late fusion)
+    - late-frozen-wavlm_large_clip_b16_roberta_large
+    - late-ft-wavlm_large_clip_b16_roberta_large
+    - late-ftctx-wavlm_large_clip_b16_roberta_large
+
+# ---- step 2: shortcut probes (probes.py) ----
+probes:
+  index_run: fus-generic-late-cosine-wce     # its test files give every clip's label, corpus, speaker group and fold
+  encoders: [wavlm_large, whisper_large_v3, clip_b16, maedfer_b, roberta_large, deberta_v3_large]   # frozen features
+  emb_runs:                                  # embeddings saved in the prediction files (the trained models' own space)
+    - fus-generic-late-cosine-wce
+    - ft-audio-wavlm_large-mlp-ce
+    - ft-video-clip_b16-mlp-ce
+    - ft-text-roberta_large-mlp-ce
+    - uni-audio-wavlm_large-mlp-ce
+    - uni-video-clip_b16-mlp-ce
+    - uni-text-roberta_large-mlp-ce
+  pca: 256                                   # PCA before the logistic-regression probe (fit on the probe's train part)
+  min_clips_per_speaker: 20                  # speaker probe: speakers with at least this many clips ...
+  max_speakers: 100                          # ... at most this many per corpus (the largest)
+
+# ---- step 3: modality swaps and disagreement (swaps.py) ----
+swaps:
+  runs:                                      # late fusions of unimodal runs (their per-modality predictions are saved)
+    - late-frozen-wavlm_large_clip_b16_roberta_large
+    - late-ft-wavlm_large_clip_b16_roberta_large
+    - late-ftctx-wavlm_large_clip_b16_roberta_large
+  repeats: 5                                 # random donor clips per clip and modality
+
+# ---- step 4: calibration, abstention and conformal sets under shift (calibration.py) ----
+calibration:
+  runs:                                      # + their leave-one-corpus-out twins <run>-loco_<corpus>, when they exist
+    - fus-generic-late-cosine-wce
+    - late-ft-wavlm_large_clip_b16_roberta_large
+    - late-ftctx-wavlm_large_clip_b16_roberta_large
+  alpha: 0.1                                 # conformal: target 90% coverage
+  coverages: [1.0, 0.9, 0.8, 0.7, 0.5]       # selective accuracy when the model answers on this share of clips
+  curves:                                    # risk-coverage figure: these conditions of the first run
+    - test
+    - external
+    - test__babble_snr0
+    - test__miss_50
+    - loco_cremad
+    - loco_ravdess
+    - loco_iemocap
+    - loco_mosei
+
+# ---- step 6: reliability-gate pilot (gate.py) ----
+gate:
+  bases:                                     # late fusions whose per-modality predictions are re-weighted per clip
+    - late-ftctx-wavlm_large_clip_b16_roberta_large      # the locked baseline (1 seed x 5 folds)
+    - late-frozen-wavlm_large_clip_b16_roberta_large     # frozen twins (3 seeds x 5 folds: more pairs for the test)
