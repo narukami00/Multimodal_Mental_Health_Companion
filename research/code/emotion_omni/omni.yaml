@@ -1,0 +1,44 @@
+# Phase 4: omni model on the same clips, folds and classes as Phases 1-3. Paths, classes, data and folds come from
+# Phase 1's config.yaml (phase1_dir); only omni-specific settings live here.
+
+phase1_dir: "../emotion"
+fold_index_run: fus-generic-late-cosine-wce   # Phase 1 run whose val / test / MELD files define the folds
+                                              # (sklearn versions differ between envs, so folds are read, never re-split)
+gpu: 1                                        # CUDA_VISIBLE_DEVICES (with CUDA_DEVICE_ORDER=PCI_BUS_ID)
+
+model:
+  path: "E:/CSE3200_06_118/models/Qwen2.5-Omni-7B"     # local copy (huggingface-cli download); or the hub id
+  dtype: bfloat16
+  attn: sdpa                                  # flash_attention_2 if flash-attn is installed (hard on Windows)
+
+input:
+  n_frames: 8                                 # frames per clip, uniform inside the clip window (Phase 1 also used 8)
+  frame_short_side: 336                       # frames resized so the short side is this (fewer visual tokens)
+  max_seconds: 10                             # same clip window as Phase 1
+  use_text: true                              # gold transcript where Phase 1 had text (not CREMA-D / RAVDESS)
+
+lora:                                         # Phase 4.2 plain LoRA (lora.py); Phase 5 reuses these settings
+  r: 16
+  alpha: 32
+  dropout: 0.05                               # adapters on attention + MLP of the language model only
+  lr: 1.0e-4
+  epochs: 1
+  accum: 8                                    # 1 clip per forward, gradient accumulated over 8 clips
+  train_clips: 6000                           # random clips from each fold's training part (cost: about 2-3 s/clip)
+  val_clips: 1500                             # val clips scored per fold (temperature + conformal calibration)
+  ckpt_every: 400                             # checkpoint for resume (multiple of accum)
+  log_every: 50
+  folds: [0, 1, 2, 3, 4]
+
+reliable:                                     # Phase 5 (reliable.py), on top of the lora settings above
+  p_drop: 0.25                                # aug: remove one available modality
+  p_corrupt: 0.25                             # aug: degrade one (audio noise 0-10 dB, video blur+dark, text word drop)
+  p_swap: 0.4                                 # swap: extra pass with audio or video from a same-emotion clip of
+                                              # another corpus (costs one more forward + backward on those clips)
+  lambda_kl: 1.0                              # swap: weight of KL(clean prediction || swapped prediction)
+  lambda_gate: 0.2                            # gate: push the gate of a corrupted modality towards 0
+  gate_lr: 1.0e-3
+
+prompt:
+  system: "You are Qwen, a virtual human developed by the Qwen Team, Alibaba Group, capable of perceiving auditory and visual inputs, as well as generating text and speech."
+  question: "What emotion does the speaker express in this clip? Answer with exactly one word from this list: neutral, happy, sad, angry, fear, disgust, surprise."
