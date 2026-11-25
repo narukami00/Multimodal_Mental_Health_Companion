@@ -1,0 +1,36 @@
+
+== baseline: coverage / mean set size / worst-class coverage (target 0.90), mean of 5 folds
+  test     LAC pooled                 cov 0.898  size 2.22  worst-class 0.431
+  test     LAC class                  cov 0.904  size 2.98  worst-class 0.873
+  test     LAC worst-corpus           cov 0.925  size 2.52  worst-class 0.483
+  test     LAC class x worst-corpus   cov 0.974  size 4.58  worst-class 0.925
+  test     APS pooled                 cov 0.902  size 2.52  worst-class 0.482
+  test     APS class                  cov 0.908  size 3.35  worst-class 0.878
+  test     APS worst-corpus           cov 0.920  size 2.72  worst-class 0.509
+  test     APS class x worst-corpus   cov 0.982  size 4.92  worst-class 0.929
+  external LAC pooled                 cov 0.702  size 2.19  worst-class 0.032
+  external LAC class                  cov 0.764  size 2.92  worst-class 0.174
+  external LAC worst-corpus           cov 0.755  size 2.45  worst-class 0.048
+  external LAC class x worst-corpus   cov 0.886  size 4.72  worst-class 0.341
+  external APS pooled                 cov 0.729  size 2.45  worst-class 0.068
+  external APS class                  cov 0.777  size 3.38  worst-class 0.253
+  external APS worst-corpus           cov 0.766  size 2.68  worst-class 0.084
+  external APS class x worst-corpus   cov 0.918  size 5.06  worst-class 0.441
+
+== plain LoRA: coverage / mean set size / worst-class coverage (target 0.90), mean of 5 folds
+  test     LAC pooled                 cov 0.900  size 2.12  worst-class 0.414
+  test     LAC class                  cov 0.913  size 3.10  worst-class 0.863
+  test     LAC worst-corpus           cov 0.932  size 2.50  worst-class 0.468
+  test     LAC class x worst-corpus   cov 0.957  size 3.89  worst-class 0.907
+  test     APS pooled                 cov 0.905  size 2.47  worst-class 0.459
+  test     APS class                  cov 0.912  size 3.47  worst-class 0.848
+  test     APS worst-corpus           cov 0.950  size 3.11  worst-class 0.595
+  test     APS class x worst-corpus   cov 0.972  size 4.48  worst-class 0.912
+  external LAC pooled                 cov 0.801  size 2.43  worst-class 0.416
+  external LAC class                  cov 0.838  size 3.65  worst-class 0.728
+  external LAC worst-corpus           cov 0.872  size 3.06  worst-class 0.496
+  external LAC class x worst-corpus   cov 0.930  size 4.89  worst-class 0.856
+  external APS pooled                 cov 0.871  size 3.28  worst-class 0.512
+  external APS class                  cov 0.888  size 4.31  worst-class 0.768
+  external APS worst-corpus           cov 0.936  size 4.15  worst-class 0.648
+  external APS class x worst-corpus   cov 0.961  size 5.37  worst-class 0.864
