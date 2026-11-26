@@ -1,0 +1,35 @@
+
+=== fold 0, test (same clips for all runs) ===
+                        n  macro_f1    uar    acc    wf1  ece_cal    cov    set  cov_worstcorpus  set_worstcorpus
+model                                                                                                            
+baseline (encoders)  7113     0.616  0.569  0.669  0.658    0.031  0.887  2.096            0.917            2.425
+plain LoRA           7113     0.625  0.584  0.683  0.675    0.019  0.909  2.145            0.948            2.759
+reliable (full)      7113     0.620  0.579  0.682  0.674    0.018  0.907  2.119            0.932            2.459
+reliable no-swap     7113     0.582  0.541  0.653  0.641    0.017  0.911  2.279            0.938            2.695
+balanced LoRA        7113     0.597  0.601  0.653  0.656    0.038  0.918  2.493            0.941            2.822
+
+=== fold 0, MELD (same clips for all runs) ===
+                        n  macro_f1    uar    acc    wf1  ece_cal    cov    set  cov_worstcorpus  set_worstcorpus
+model                                                                                                            
+baseline (encoders)  2610     0.191  0.236  0.318  0.300    0.307  0.686  2.144            0.752            2.413
+plain LoRA           2610     0.375  0.394  0.438  0.436    0.124  0.809  2.548            0.918            3.658
+reliable (full)      2610     0.339  0.363  0.418  0.412    0.131  0.829  2.508            0.902            3.096
+reliable no-swap     2610     0.361  0.379  0.424  0.421    0.126  0.833  2.618            0.902            3.317
+balanced LoRA        2610     0.396  0.438  0.452  0.448    0.075  0.843  2.860            0.887            3.369
+
+=== test UAR per corpus ===
+corpus               cremad  iemocap  mosei  ravdess
+model                                               
+baseline (encoders)   0.836    0.613  0.281    0.875
+plain LoRA            0.816    0.550  0.335    0.887
+reliable (full)       0.823    0.541  0.329    0.890
+reliable no-swap      0.755    0.538  0.306    0.833
+balanced LoRA         0.815    0.574  0.385    0.901
+
+=== MELD prediction share ===
+  true                 neut 0.48 happ 0.15 sad 0.08 angr 0.13 fear 0.02 disg 0.03 surp 0.11
+  baseline (encoders)  neut 0.16 happ 0.72 sad 0.02 angr 0.09 fear 0.00 disg 0.00 surp 0.01
+  plain LoRA           neut 0.19 happ 0.48 sad 0.05 angr 0.22 fear 0.01 disg 0.01 surp 0.05
+  reliable (full)      neut 0.18 happ 0.53 sad 0.05 angr 0.20 fear 0.00 disg 0.00 surp 0.03
+  reliable no-swap     neut 0.18 happ 0.53 sad 0.04 angr 0.20 fear 0.01 disg 0.01 surp 0.03
+  balanced LoRA        neut 0.20 happ 0.32 sad 0.07 angr 0.24 fear 0.02 disg 0.01 surp 0.15
