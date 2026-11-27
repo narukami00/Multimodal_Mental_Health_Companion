@@ -78,7 +78,7 @@ It is stored under `models/llm/`.
 | `SOLACE_TTS` | `auto` | `auto`, `piper`, `kokoro`, `edge`, `local`, `mock`. `auto` uses local Kokoro/Piper weights when present, otherwise the cloud Edge voice unless `SOLACE_TTS_LOCAL_ONLY=1`. |
 | `SOLACE_TTS_LOCAL_ONLY` | `0` | `1` disables cloud Edge TTS fallback on the server (`EdgeTtsEngine`). Clients can also set `tts.local_only: true` in `session.configure`. |
 | `SOLACE_ESPEAK_DATA` | `models/tts/espeak-ng-data` | The espeak-ng data folder local voices need. |
-| `SOLACE_LLM_MODEL` | `Qwen/Qwen2.5-0.5B-Instruct` | Any Qwen2 / Llama-style chat model. A 1.5B model is affordable on a GPU. |
+| `SOLACE_LLM_MODEL` | `Qwen/Qwen2.5-0.5B-Instruct` | Built-in fallback only. The deployed setup (`start_solace.bat`) serves **Qwen3.5-2B-Q4_K_M** (GGUF, 4-bit) through an external `llama-server` and points `SOLACE_LLAMACPP_URL` at it; the fallback is used only when that server is missing. |
 | `SOLACE_LLM_BACKEND` | `auto` | `hf` forces the slower Transformers path. |
 | `SOLACE_WHISPER_MODEL` | `base.en` | Any faster-whisper model name. |
 | `SOLACE_DEBUG_RECORDINGS` | `0` | `1` writes each turn's audio to `debug_recordings/`. |
