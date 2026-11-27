@@ -16,7 +16,7 @@ void main() {
       ),
     );
 
-    expect(find.textContaining('A calm space to'), findsOneWidget);
+    expect(find.text('Hi, this is Solace.'), findsOneWidget);
     expect(find.text('Get started'), findsOneWidget);
     expect(find.text('Skip'), findsOneWidget);
   });

@@ -25,20 +25,12 @@ void main() {
 
     await tester.tap(find.text('Get started'));
     await tester.pumpAndSettle();
-    expect(find.text('Check in your way.'), findsOneWidget);
+    expect(find.text('Text is always enough.'), findsOneWidget);
 
     expect(find.text('Allow access'), findsOneWidget);
     await tester.tap(find.text("I'll use text"));
     await tester.pumpAndSettle();
-    expect(find.textContaining('Your own tiny'), findsOneWidget);
     expect(repository.usesMedia, isFalse);
-
-    await tester.tap(find.text('Continue'));
-    await tester.pumpAndSettle();
-    expect(find.textContaining('Talk it through'), findsOneWidget);
-
-    await tester.tap(find.text('Continue'));
-    await tester.pumpAndSettle();
     expect(find.textContaining('Want a daily'), findsOneWidget);
 
     await tester.tap(find.text('Not now'));
@@ -47,15 +39,11 @@ void main() {
 
     await tester.tap(find.text('Skip for now'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('A little about'), findsOneWidget);
+    expect(find.textContaining('What should Sol call you'), findsOneWidget);
 
     await tester.tap(find.text('Continue on this device'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('Your data is'), findsOneWidget);
-
-    await tester.tap(find.text('Continue'));
-    await tester.pumpAndSettle();
-    expect(find.textContaining('Help is always'), findsOneWidget);
+    expect(find.text('Before you start'), findsOneWidget);
 
     await tester.tap(find.text('Start checking in'));
     await tester.pumpAndSettle();
@@ -75,7 +63,7 @@ void main() {
       ),
     );
 
-    expect(find.text('Check in your way.'), findsOneWidget);
+    expect(find.text('Text is always enough.'), findsOneWidget);
     expect(find.text('Allow access'), findsOneWidget);
     expect(find.text("I'll use text"), findsOneWidget);
   });
@@ -95,7 +83,7 @@ Future<ProfileController> _reachSleepPage(
     repository: InMemoryProfileRepository(),
   );
   await profileController.load();
-  await repository.setCurrentPage(7);
+  await repository.setCurrentPage(5);
 
   await tester.pumpWidget(
     SolaceApp(
@@ -123,7 +111,7 @@ void _sleepPageTests() {
 
     expect(profile.profile.sleepHoursSkipped, isTrue);
     expect(profile.profile.sleepHoursSet, isFalse);
-    expect(find.textContaining('A little about'), findsOneWidget);
+    expect(find.textContaining('What should Sol call you'), findsOneWidget);
   });
 
   testWidgets('the top Skip on the sleep page is the same honest skip', (
@@ -136,7 +124,7 @@ void _sleepPageTests() {
     await tester.pumpAndSettle();
 
     expect(profile.profile.sleepHoursSkipped, isTrue);
-    expect(find.textContaining('A little about'), findsOneWidget);
+    expect(find.textContaining('What should Sol call you'), findsOneWidget);
   });
 
   testWidgets('choosing hours saves them and moves on', (tester) async {
@@ -154,7 +142,7 @@ void _sleepPageTests() {
     expect(profile.profile.sleepStartMinutes, 23 * 60);
     expect(profile.profile.sleepEndMinutes, 7 * 60);
     expect(profile.profile.sleepHoursSkipped, isFalse);
-    expect(find.textContaining('A little about'), findsOneWidget);
+    expect(find.textContaining('What should Sol call you'), findsOneWidget);
   });
 
   testWidgets('dismissing a picker saves nothing and stays on the page', (
@@ -195,7 +183,7 @@ void _countryPageTests() {
     final repository = InMemoryOnboardingRepository();
     final profile = ProfileController(repository: InMemoryProfileRepository());
     await profile.load();
-    await repository.setCurrentPage(8);
+    await repository.setCurrentPage(6);
     await tester.pumpWidget(
       SolaceApp(
         onboardingRepository: repository,
@@ -205,7 +193,7 @@ void _countryPageTests() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.textContaining('A little about'), findsOneWidget);
+    expect(find.textContaining('What should Sol call you'), findsOneWidget);
     expect(profile.profile.countryCode, 'BD');
     expect(find.text('Emergency number 999'), findsOneWidget);
 
@@ -226,7 +214,7 @@ void _namePageTests() {
     final repository = InMemoryOnboardingRepository();
     final profile = ProfileController(repository: InMemoryProfileRepository());
     await profile.load();
-    await repository.setCurrentPage(8);
+    await repository.setCurrentPage(6);
     await tester.pumpWidget(
       SolaceApp(
         onboardingRepository: repository,
@@ -240,12 +228,12 @@ void _namePageTests() {
 
   testWidgets('a name typed here is kept, and moves on to the data page', (tester) async {
     final profile = await reach(tester);
-    expect(find.textContaining('A little about'), findsOneWidget);
+    expect(find.textContaining('What should Sol call you'), findsOneWidget);
     await tester.enterText(find.byKey(const ValueKey('onboarding-name')), '  Rafsan ');
     await tester.tap(find.text('Continue on this device'));
     await tester.pumpAndSettle();
     expect(profile.profile.displayName, 'Rafsan');
-    expect(find.textContaining('Your data is'), findsOneWidget);
+    expect(find.text('Before you start'), findsOneWidget);
   });
 
   testWidgets('leaving the name blank, or skipping, keeps nothing and is fine', (tester) async {
@@ -253,7 +241,7 @@ void _namePageTests() {
     await tester.tap(find.text('Continue on this device'));
     await tester.pumpAndSettle();
     expect(profile.profile.displayName, anyOf(isNull, isEmpty));
-    expect(find.textContaining('Your data is'), findsOneWidget);
+    expect(find.text('Before you start'), findsOneWidget);
   });
 }
 
@@ -282,8 +270,6 @@ void _voiceAndVideoPageTests() {
     final (repository, consent) = await start(tester);
     await tester.tap(find.text('Allow access'));
     await tester.pumpAndSettle();
-    await _tapContinue(tester, 2); // the forest and the chat pages
-
     expect(find.textContaining('What may Solace'), findsOneWidget);
     expect(consent.isGranted(ConsentKey.emotionEstimate), isFalse);
     expect(consent.isGranted(ConsentKey.faceFeatures), isFalse);
@@ -307,7 +293,7 @@ void _voiceAndVideoPageTests() {
     final (_, consent) = await start(tester);
     await tester.tap(find.text('Allow access'));
     await tester.pumpAndSettle();
-    await _tapContinue(tester, 3); // the forest, the chat and the reading pages
+    await _tapContinue(tester); // the reading page
 
     Future<void> panelLoads() async {
       for (var i = 0; i < 20 && find.byKey(const ValueKey('models-panel')).evaluate().isEmpty; i++) {
@@ -337,7 +323,6 @@ void _voiceAndVideoPageTests() {
     await start(tester);
     await tester.tap(find.text("I'll use text"));
     await tester.pumpAndSettle();
-    await _tapContinue(tester, 2); // the forest and the chat pages
     expect(find.textContaining('What may Solace'), findsNothing);
     expect(find.textContaining('Journal anywhere'), findsNothing);
     expect(find.textContaining('Want a daily'), findsOneWidget);
@@ -349,7 +334,7 @@ void _reminderPageTests() {
     final repository = InMemoryOnboardingRepository();
     final profile = ProfileController(repository: InMemoryProfileRepository());
     await profile.load();
-    await repository.setCurrentPage(6);
+    await repository.setCurrentPage(4);
     await tester.pumpWidget(SolaceApp(
       onboardingRepository: repository,
       sessionController: _testSessionController(),

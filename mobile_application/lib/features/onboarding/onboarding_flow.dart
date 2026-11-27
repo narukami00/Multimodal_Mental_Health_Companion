@@ -10,7 +10,6 @@ import '../../services/check_in_reminder_service.dart';
 import '../checkin/check_in_mode_page.dart';
 import '../consent/consent_controller.dart';
 import 'onboarding_choices.dart';
-import '../../core/widgets/visual_kit.dart';
 import '../art/checkin_art.dart';
 import '../../data/contracts/onboarding_repository.dart';
 import '../profile/country_picker.dart';
@@ -20,6 +19,8 @@ import '../footprint/phone_patterns_controller.dart';
 import 'onboarding_art.dart';
 import '../account/account_page.dart';
 
+/// First-run onboarding. Pages that only describe the app were kept to two (a welcome and a short
+/// "before you start"); every other page asks for one real choice, and its controls are the page.
 class OnboardingFlow extends StatefulWidget {
   const OnboardingFlow({
     required this.repository,
@@ -49,25 +50,25 @@ class OnboardingFlow extends StatefulWidget {
 }
 
 class _OnboardingFlowState extends State<OnboardingFlow> {
-  static const _pageCount = 11;
+  static const _pageCount = 8;
 
   /// The ways to check in, where voice and video access is chosen or declined.
   static const _mediaPage = 1;
 
   /// "What may Solace notice": voice and face for someone who chose media, and phone patterns for anyone.
-  static const _readingPage = 4;
+  static const _readingPage = 2;
 
   /// Offline models, only for someone who chose voice or video.
-  static const _modelsPage = 5;
+  static const _modelsPage = 3;
 
   /// The optional daily reminder.
-  static const _reminderPage = 6;
+  static const _reminderPage = 4;
 
   /// Where the sleep question sits.
-  static const _sleepPage = 7;
+  static const _sleepPage = 5;
 
   /// Name and country, both optional.
-  static const _aboutPage = 8;
+  static const _aboutPage = 6;
 
   ConsentController? get _consent => widget.consent ?? CheckInModePage.consent;
 
@@ -109,11 +110,7 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
     while (next < _pageCount - 1 && !_shows(next)) {
       next++;
     }
-    await _pageController.animateToPage(
-      next,
-      duration: const Duration(milliseconds: 420),
-      curve: Curves.easeOutCubic,
-    );
+    await _pageController.animateToPage(next, duration: const Duration(milliseconds: 420), curve: Curves.easeOutCubic);
   }
 
   /// Offers the daily reminder: a time, then notification permission. Nothing is claimed unless it was really set.
@@ -136,9 +133,13 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
     }
     if (!mounted) return;
     if (!worked) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-        content: Text('No reminder was set, because notifications are off for Solace. You can turn it on later in Settings.'),
-      ));
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'No reminder was set, because notifications are off for Solace. You can turn it on later in Settings.',
+          ),
+        ),
+      );
     }
     await _next();
   }
@@ -169,10 +170,7 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
   Future<void> _chooseSleep() async {
     final window = await pickSleepWindow(context);
     if (window == null || !mounted) return;
-    await widget.profileController.setSleepHours(
-      startMinutes: window.startMinutes,
-      endMinutes: window.endMinutes,
-    );
+    await widget.profileController.setSleepHours(startMinutes: window.startMinutes, endMinutes: window.endMinutes);
     if (mounted) await _next();
   }
 
@@ -185,74 +183,67 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: DecoratedBox(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            colors: [Color(0xFFFFF9E8), Color(0xFFFEFCE8), Color(0xFFFFF3EC)],
-            stops: [0.0, 0.45, 1.0],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-          ),
-        ),
-        child: SafeArea(
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 480),
-              child: Column(
-                children: [
-                  _TopBar(
-                    currentPage: _currentPage,
-                    onSkip: _currentPage == _pageCount - 1
-                        ? null
-                        : _currentPage == _sleepPage
-                            ? _skipSleep
-                            : _next,
+      backgroundColor: const Color(0xFFFFFBF2),
+      body: SafeArea(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 480),
+            child: Column(
+              children: [
+                _TopBar(
+                  step: [
+                    for (var p = 0; p <= _currentPage; p++)
+                      if (_shows(p)) p,
+                  ].length,
+                  steps: [
+                    for (var p = 0; p < _pageCount; p++)
+                      if (_shows(p)) p,
+                  ].length,
+                  onSkip: _currentPage == _pageCount - 1
+                      ? null
+                      : _currentPage == _sleepPage
+                      ? _skipSleep
+                      : _next,
+                ),
+                Expanded(
+                  child: PageView(
+                    controller: _pageController,
+                    physics: const NeverScrollableScrollPhysics(),
+                    onPageChanged: (page) {
+                      setState(() => _currentPage = page);
+                      unawaited(widget.repository.setCurrentPage(page));
+                    },
+                    children: [
+                      const _WelcomePage(),
+                      const _WaysToCheckInPage(),
+                      _ReadingPage(
+                        consent: _consent,
+                        phonePatterns: widget.phonePatterns,
+                        showMedia: widget.repository.usesMedia == true,
+                      ),
+                      _ModelsPage(consent: _consent),
+                      _ReminderPage(controller: widget.profileController),
+                      _SleepPage(controller: widget.profileController),
+                      _AboutPage(controller: widget.profileController, field: _name, onDone: _saveName),
+                      const _BeforeYouStartPage(),
+                    ],
                   ),
-                  Expanded(
-                    child: PageView(
-                      controller: _pageController,
-                      physics: const NeverScrollableScrollPhysics(),
-                      onPageChanged: (page) {
-                        setState(() => _currentPage = page);
-                        unawaited(widget.repository.setCurrentPage(page));
-                      },
-                      children: [
-                        const _WelcomePage(),
-                        const _WaysToCheckInPage(),
-                        const _ForestPage(),
-                        const _ChatPage(),
-                        _ReadingPage(
-                          consent: _consent,
-                          phonePatterns: widget.phonePatterns,
-                          showMedia: widget.repository.usesMedia == true,
-                        ),
-                        _ModelsPage(consent: _consent),
-                        _ReminderPage(controller: widget.profileController),
-                        _SleepPage(controller: widget.profileController),
-                        _AboutPage(controller: widget.profileController, field: _name, onDone: _saveName),
-                        const _DataPage(),
-                        const _SupportPage(),
-                      ],
-                    ),
-                  ),
-                  _BottomControls(
-                    currentPage: _currentPage,
-                    dotCount: [for (var p = 0; p < _pageCount; p++) if (_shows(p)) p].length,
-                    dotIndex: [for (var p = 0; p < _currentPage; p++) if (_shows(p)) p].length,
-                    pageCount: _pageCount,
-                    mediaPage: _mediaPage,
-                    sleepPage: _sleepPage,
-                    namePage: _aboutPage,
-                    reminderPage: _reminderPage,
-                    onSetReminder: _setReminder,
-                    onSaveName: _saveName,
-                    onNext: _next,
-                    onChooseMedia: _chooseMedia,
-                    onChooseSleep: _chooseSleep,
-                    onSkipSleep: _skipSleep,
-                  ),
-                ],
-              ),
+                ),
+                _BottomControls(
+                  currentPage: _currentPage,
+                  pageCount: _pageCount,
+                  mediaPage: _mediaPage,
+                  sleepPage: _sleepPage,
+                  namePage: _aboutPage,
+                  reminderPage: _reminderPage,
+                  onSetReminder: _setReminder,
+                  onSaveName: _saveName,
+                  onNext: _next,
+                  onChooseMedia: _chooseMedia,
+                  onChooseSleep: _chooseSleep,
+                  onSkipSleep: _skipSleep,
+                ),
+              ],
             ),
           ),
         ),
@@ -261,83 +252,50 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
   }
 }
 
+/// A plain step counter and Skip. The step count replaces the row of dots.
 class _TopBar extends StatelessWidget {
-  const _TopBar({
-    required this.currentPage,
-    required this.onSkip,
-  });
+  const _TopBar({required this.step, required this.steps, required this.onSkip});
 
-  final int currentPage;
+  final int step;
+  final int steps;
   final VoidCallback? onSkip;
 
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(22, 16, 22, 4),
+      padding: const EdgeInsets.fromLTRB(24, 14, 12, 0),
       child: Row(
         children: [
-          const _SolaceMark(size: 38),
-          const SizedBox(width: 10),
           Text(
-            'SOLACE',
-            style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                  letterSpacing: 2.4,
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.ink,
-                ),
+            '$step of $steps',
+            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.mutedInk),
           ),
-          const Spacer(),
-          if (onSkip != null)
-            TextButton(
-              onPressed: onSkip,
-              style: TextButton.styleFrom(
-                foregroundColor: AppColors.mutedInk,
-                textStyle: const TextStyle(
-                  fontWeight: FontWeight.w700,
-                  fontSize: 14,
-                ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(99),
+              child: LinearProgressIndicator(
+                value: steps == 0 ? 0 : step / steps,
+                minHeight: 4,
+                backgroundColor: const Color(0xFFF0E6D2),
+                color: AppColors.amber,
               ),
-              child: const Text('Skip'),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-class _KickerPillBadge extends StatelessWidget {
-  const _KickerPillBadge({required this.label});
-
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-      decoration: BoxDecoration(
-        color: const Color(0x1FFF7F50),
-        borderRadius: BorderRadius.circular(100),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            width: 7,
-            height: 7,
-            decoration: const BoxDecoration(
-              color: Color(0xFFFFB534),
-              shape: BoxShape.circle,
             ),
           ),
-          const SizedBox(width: 8),
-          Text(
-            label.toUpperCase(),
-            style: const TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w800,
-              letterSpacing: 1.4,
-              color: Color(0xFFFF7F50),
-            ),
+          const SizedBox(width: 4),
+          SizedBox(
+            width: 64,
+            height: 48,
+            child: onSkip == null
+                ? null
+                : TextButton(
+                    onPressed: onSkip,
+                    style: TextButton.styleFrom(
+                      foregroundColor: AppColors.mutedInk,
+                      textStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+                    ),
+                    child: const Text('Skip'),
+                  ),
           ),
         ],
       ),
@@ -346,33 +304,38 @@ class _KickerPillBadge extends StatelessWidget {
 }
 
 class _PrimaryCtaButton extends StatelessWidget {
-  const _PrimaryCtaButton({
-    required this.label,
-    required this.icon,
-    required this.onPressed,
-  });
+  const _PrimaryCtaButton({required this.label, required this.onPressed});
 
   final String label;
-  final IconData icon;
   final VoidCallback onPressed;
 
   @override
   Widget build(BuildContext context) => SizedBox(
     width: double.infinity,
-    child: FilledButton.icon(
-      onPressed: onPressed,
-      iconAlignment: IconAlignment.end,
-      icon: Icon(icon, size: 18),
-      label: Text(label),
+    child: FilledButton(onPressed: onPressed, child: Text(label)),
+  );
+}
+
+class _QuietButton extends StatelessWidget {
+  const _QuietButton({required this.label, required this.onPressed});
+
+  final String label;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => TextButton(
+    onPressed: onPressed,
+    style: TextButton.styleFrom(
+      foregroundColor: AppColors.mutedInk,
+      textStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
     ),
+    child: Text(label),
   );
 }
 
 class _BottomControls extends StatelessWidget {
   const _BottomControls({
     required this.currentPage,
-    required this.dotCount,
-    required this.dotIndex,
     required this.pageCount,
     required this.mediaPage,
     required this.sleepPage,
@@ -387,8 +350,6 @@ class _BottomControls extends StatelessWidget {
   });
 
   final int currentPage;
-  final int dotCount;
-  final int dotIndex;
   final int pageCount;
   final int mediaPage;
   final int sleepPage;
@@ -403,230 +364,264 @@ class _BottomControls extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
+    final Widget controls;
+    if (currentPage == mediaPage) {
+      controls = Column(
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: List.generate(
-              dotCount,
-              (index) => AnimatedContainer(
-                duration: const Duration(milliseconds: 220),
-                margin: const EdgeInsets.symmetric(horizontal: 4),
-                width: index == dotIndex ? 24 : 8,
-                height: 8,
-                decoration: BoxDecoration(
-                  color: index == dotIndex
-                      ? const Color(0xFFFFB534)
-                      : const Color(0xFFEBDCC0),
-                  borderRadius: BorderRadius.circular(100),
-                ),
+          _PrimaryCtaButton(label: "I'll use text", onPressed: () => onChooseMedia(false)),
+          const SizedBox(height: 4),
+          _QuietButton(label: 'Allow access', onPressed: () => onChooseMedia(true)),
+        ],
+      );
+    } else if (currentPage == reminderPage) {
+      controls = Column(
+        children: [
+          _PrimaryCtaButton(label: 'Set a reminder', onPressed: onSetReminder),
+          const SizedBox(height: 4),
+          _QuietButton(label: 'Not now', onPressed: onNext),
+        ],
+      );
+    } else if (currentPage == namePage) {
+      controls = _PrimaryCtaButton(label: 'Continue on this device', onPressed: onSaveName);
+    } else if (currentPage == sleepPage) {
+      controls = Column(
+        children: [
+          _PrimaryCtaButton(label: 'Set my sleep hours', onPressed: onChooseSleep),
+          const SizedBox(height: 4),
+          _QuietButton(label: 'Skip for now', onPressed: onSkipSleep),
+        ],
+      );
+    } else {
+      controls = _PrimaryCtaButton(
+        label: currentPage == 0
+            ? 'Get started'
+            : currentPage == pageCount - 1
+            ? 'Start checking in'
+            : 'Continue',
+        onPressed: onNext,
+      );
+    }
+    return Padding(padding: const EdgeInsets.fromLTRB(24, 8, 24, 20), child: controls);
+  }
+}
+
+/// The page frame: an optional picture, then a left-aligned title, a short paragraph and the page's own controls.
+class _OnboardingPage extends StatelessWidget {
+  const _OnboardingPage({required this.title, required this.body, this.illustration, this.extra});
+
+  final Widget? illustration;
+  final String title;
+  final String body;
+  final Widget? extra;
+
+  @override
+  Widget build(BuildContext context) {
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: const Duration(milliseconds: 500),
+      curve: Curves.easeOutCubic,
+      builder: (context, t, child) => Opacity(
+        opacity: t,
+        child: Transform.translate(offset: Offset(0, 10 * (1 - t)), child: child),
+      ),
+      // The content sits in the middle of the space between the progress bar and the buttons, so short pages
+      // do not leave one large gap above the buttons.
+      child: LayoutBuilder(
+        builder: (context, constraints) => SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(24, 16, 24, 16),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: (constraints.maxHeight - 32).clamp(0.0, double.infinity)),
+            child: _content(context),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _content(BuildContext context) {
+    return Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (illustration != null) ...[illustration!, const SizedBox(height: 28)],
+        Text(
+          title,
+          style: Theme.of(
+            context,
+          ).textTheme.headlineMedium?.copyWith(height: 1.15, fontWeight: FontWeight.w800, letterSpacing: -0.4),
+        ),
+        const SizedBox(height: 12),
+        Text(
+          body,
+          style: Theme.of(context).textTheme.bodyLarge?.copyWith(color: AppColors.mutedInk, height: 1.5, fontSize: 15),
+        ),
+        if (extra != null) ...[const SizedBox(height: 22), extra!],
+      ],
+    );
+  }
+}
+
+/// A faithful preview of the real reminder: the same title, question and reply field the phone shows.
+class _NotificationPreview extends StatelessWidget {
+  const _NotificationPreview();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: const Color(0xFFF0E6D2)),
+        boxShadow: const [BoxShadow(color: Color(0x14000000), blurRadius: 18, offset: Offset(0, 6))],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Row(
+            children: [
+              CircleAvatar(
+                radius: 11,
+                backgroundColor: AppColors.amber,
+                child: Icon(Icons.wb_sunny_rounded, size: 13, color: Colors.white),
               ),
+              SizedBox(width: 8),
+              Text(
+                'Solace',
+                style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: AppColors.ink),
+              ),
+              Text('  ·  9:00 PM', style: TextStyle(fontSize: 12.5, color: AppColors.mutedInk)),
+            ],
+          ),
+          const SizedBox(height: 10),
+          const Text(
+            'How are you, in one word?',
+            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.ink),
+          ),
+          const SizedBox(height: 12),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+            decoration: BoxDecoration(color: const Color(0xFFF7F2E8), borderRadius: BorderRadius.circular(14)),
+            child: const Row(
+              children: [
+                Expanded(
+                  child: Text('One word is enough', style: TextStyle(fontSize: 14, color: AppColors.mutedInk)),
+                ),
+                Icon(Icons.send_rounded, size: 18, color: AppColors.coral),
+              ],
             ),
           ),
-          const SizedBox(height: 18),
-          if (currentPage == mediaPage)
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton(
-                    onPressed: () => onChooseMedia(true),
-                    child: const Text('Allow access'),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: OutlinedButton(
-                    onPressed: () => onChooseMedia(false),
-                    child: const Text("I'll use text"),
-                  ),
-                ),
-              ],
-            )
-          else if (currentPage == reminderPage)
-            Column(
-              children: [
-                _PrimaryCtaButton(
-                  label: 'Set a reminder',
-                  icon: Icons.notifications_active_rounded,
-                  onPressed: onSetReminder,
-                ),
-                const SizedBox(height: 6),
-                TextButton(
-                  onPressed: onNext,
-                  style: TextButton.styleFrom(
-                    foregroundColor: AppColors.mutedInk,
-                    textStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
-                  ),
-                  child: const Text('Not now'),
-                ),
-              ],
-            )
-          else if (currentPage == namePage)
-            _PrimaryCtaButton(
-              label: 'Continue on this device',
-              icon: Icons.arrow_forward_rounded,
-              onPressed: onSaveName,
-            )
-          else if (currentPage == sleepPage)
-            Column(
-              children: [
-                _PrimaryCtaButton(
-                  label: 'Set my sleep hours',
-                  icon: Icons.bedtime_rounded,
-                  onPressed: onChooseSleep,
-                ),
-                const SizedBox(height: 6),
-                TextButton(
-                  onPressed: onSkipSleep,
-                  style: TextButton.styleFrom(
-                    foregroundColor: AppColors.mutedInk,
-                    textStyle: const TextStyle(
-                      fontWeight: FontWeight.w700,
-                      fontSize: 14,
-                    ),
-                  ),
-                  child: const Text('Skip for now'),
-                ),
-              ],
-            )
-          else
-            _PrimaryCtaButton(
-              label: currentPage == 0
-                  ? 'Get started'
-                  : currentPage == pageCount - 1
-                      ? 'Start checking in'
-                      : 'Continue',
-              icon: currentPage == pageCount - 1
-                  ? Icons.check_rounded
-                  : Icons.arrow_forward_rounded,
-              onPressed: onNext,
-            ),
         ],
       ),
     );
   }
 }
 
-class _SunriseArtwork extends StatelessWidget {
-  const _SunriseArtwork();
+/// A 24-hour strip, noon to noon, with the night shaded: the person's own hours once saved, otherwise an example.
+class _NightStrip extends StatelessWidget {
+  const _NightStrip({required this.controller});
+
+  final ProfileController controller;
 
   @override
   Widget build(BuildContext context) {
-    return const SizedBox(
-      height: 180,
-      width: 240,
-      child: CustomPaint(
-        painter: _SunrisePainter(),
-      ),
+    return ListenableBuilder(
+      listenable: controller,
+      builder: (context, _) {
+        final saved = controller.profile.sleepWindowFor(weekend: false);
+        final start = saved?.startMinutes ?? 23 * 60 + 30;
+        final end = saved?.endMinutes ?? 7 * 60;
+        // Positions on a noon-to-noon axis, so a night that crosses midnight is one block.
+        double pos(int minutes) => ((minutes - 12 * 60) % (24 * 60)) / (24 * 60);
+        final from = pos(start);
+        var to = pos(end);
+        if (to <= from) to += 1;
+        String label(int m) => TimeOfDay(hour: m ~/ 60, minute: m % 60).format(context);
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            LayoutBuilder(
+              builder: (context, c) => SizedBox(
+                height: 54,
+                child: Stack(
+                  children: [
+                    Positioned.fill(
+                      top: 14,
+                      bottom: 14,
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(99),
+                          gradient: const LinearGradient(
+                            colors: [Color(0xFFFFE3B0), Color(0xFFFFF3DA), Color(0xFFFFE3B0)],
+                          ),
+                        ),
+                      ),
+                    ),
+                    Positioned(
+                      left: c.maxWidth * from,
+                      width: c.maxWidth * (to.clamp(0.0, 1.0) - from),
+                      top: 14,
+                      bottom: 14,
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF3E4C7A),
+                          borderRadius: BorderRadius.circular(99),
+                        ),
+                        child: const Center(child: Icon(Icons.nightlight_round, size: 15, color: Color(0xFFFFE3B0))),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text('Noon', style: TextStyle(fontSize: 12, color: AppColors.mutedInk)),
+                Text('Midnight', style: TextStyle(fontSize: 12, color: AppColors.mutedInk)),
+                Text('Noon', style: TextStyle(fontSize: 12, color: AppColors.mutedInk)),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Text(
+              saved == null
+                  ? 'For example, ${label(start)} to ${label(end)}.'
+                  : 'Saved: ${label(start)} to ${label(end)}.',
+              style: const TextStyle(fontSize: 14, color: AppColors.ink, fontWeight: FontWeight.w600),
+            ),
+          ],
+        );
+      },
     );
   }
 }
 
-class _SunrisePainter extends CustomPainter {
-  const _SunrisePainter();
+/// One plain line with a small icon. No card around it.
+class _Note extends StatelessWidget {
+  const _Note({required this.icon, required this.text});
+
+  final IconData icon;
+  final String text;
 
   @override
-  void paint(Canvas canvas, Size size) {
-    final scaleX = size.width / 240.0;
-    final scaleY = size.height / 196.0;
-    canvas.save();
-    canvas.scale(scaleX, scaleY);
-
-    // Outer sun aura
-    final outerAuraPaint = Paint()
-      ..color = const Color(0xFFFFB534).withValues(alpha: 0.08)
-      ..style = PaintingStyle.fill;
-    canvas.drawCircle(const Offset(120, 92), 86, outerAuraPaint);
-
-    // Inner sun aura
-    final innerAuraPaint = Paint()
-      ..color = const Color(0xFFFFB534).withValues(alpha: 0.12)
-      ..style = PaintingStyle.fill;
-    canvas.drawCircle(const Offset(120, 92), 66, innerAuraPaint);
-
-    // Sun core
-    final sunCorePaint = Paint()
-      ..color = const Color(0xFFFFB534)
-      ..style = PaintingStyle.fill;
-    canvas.drawCircle(const Offset(120, 84), 34, sunCorePaint);
-
-    // Sun inner highlight
-    final highlightPaint = Paint()
-      ..color = const Color(0xFFFFD98A).withValues(alpha: 0.70)
-      ..style = PaintingStyle.fill;
-    canvas.drawCircle(const Offset(131, 74), 10, highlightPaint);
-
-    // Coral hill (Left): M20 158 c18-30 44-46 74-46 s56 16 74 46 H20 Z
-    final coralHillPath = Path()
-      ..moveTo(20, 158)
-      ..cubicTo(38, 128, 64, 112, 94, 112)
-      ..cubicTo(124, 112, 150, 128, 168, 158)
-      ..lineTo(20, 158)
-      ..close();
-    final coralHillPaint = Paint()
-      ..color = const Color(0xFFFF7F50).withValues(alpha: 0.90)
-      ..style = PaintingStyle.fill;
-    canvas.drawPath(coralHillPath, coralHillPaint);
-
-    // Amber hill (Right): M96 158 c14-22 34-34 58-34 c30 0 52 14 66 34 H96 Z
-    final amberHillPath = Path()
-      ..moveTo(96, 158)
-      ..cubicTo(110, 136, 130, 124, 154, 124)
-      ..cubicTo(184, 124, 206, 138, 220, 158)
-      ..lineTo(96, 158)
-      ..close();
-    final amberHillPaint = Paint()
-      ..color = const Color(0xFFFFB534).withValues(alpha: 0.55)
-      ..style = PaintingStyle.fill;
-    canvas.drawPath(amberHillPath, amberHillPaint);
-
-    // Ground line: rect x="10" y="156" width="220" height="8" rx="4" fill="#F4E7C8"
-    final groundPaint = Paint()
-      ..color = const Color(0xFFF4E7C8)
-      ..style = PaintingStyle.fill;
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        const Rect.fromLTWH(10, 156, 220, 8),
-        const Radius.circular(4),
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 7),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(top: 1),
+            child: Icon(icon, size: 19, color: AppColors.coral),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(text, style: const TextStyle(color: AppColors.ink, fontSize: 14, height: 1.45)),
+          ),
+        ],
       ),
-      groundPaint,
     );
-
-    // Floating Sparkles & Dots
-    final dot1 = Paint()
-      ..color = const Color(0xFFFF7F50).withValues(alpha: 0.50)
-      ..style = PaintingStyle.fill;
-    canvas.drawCircle(const Offset(38, 52), 5, dot1);
-
-    final dot2 = Paint()
-      ..color = const Color(0xFFFFB534).withValues(alpha: 0.55)
-      ..style = PaintingStyle.fill;
-    canvas.drawCircle(const Offset(203, 66), 6.5, dot2);
-
-    final dot3 = Paint()
-      ..color = const Color(0xFFFF7F50).withValues(alpha: 0.40)
-      ..style = PaintingStyle.fill;
-    canvas.drawCircle(const Offset(184, 34), 3.5, dot3);
-
-    // Sparkle arc: path d="M52 96c4-8 12-12 20-10"
-    final arcPath = Path()
-      ..moveTo(52, 96)
-      ..cubicTo(56, 88, 64, 84, 72, 86);
-    final arcPaint = Paint()
-      ..color = const Color(0xFFFF7F50).withValues(alpha: 0.35)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 3
-      ..strokeCap = StrokeCap.round;
-    canvas.drawPath(arcPath, arcPaint);
-
-    canvas.restore();
   }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
 class _WelcomePage extends StatelessWidget {
@@ -635,10 +630,12 @@ class _WelcomePage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return const _OnboardingPage(
-      illustration: _SunriseArtwork(),
-      eyebrow: 'Welcome to Solace',
-      title: 'A calm space to\ncheck in with yourself.',
-      body: 'Reflect on your day in your own words, at your own pace, with no streaks to keep up.',
+      illustration: OnboardingForestScene(),
+      title: 'Hi, this is Solace.',
+      body:
+          'A private journal for how you are doing. Write a line, say a few words or record a short video. '
+          'Each check-in waters a small tree, and missing a day costs you nothing.\n\n'
+          'When you want to think out loud, you can also talk to Sol.',
     );
   }
 }
@@ -651,115 +648,10 @@ class _WaysToCheckInPage extends StatelessWidget {
   Widget build(BuildContext context) {
     return const _OnboardingPage(
       illustration: _ModeChoices(),
-      eyebrow: 'Your pace',
-      title: 'Check in your way.',
-      body: 'Write, speak or record a short video. Text is always enough.',
-      extra: Column(
-        children: [
-          _PromiseRow(
-            icon: Icons.mic_none_rounded,
-            text: 'Camera and microphone are never required. Pick text, voice or video each time.',
-          ),
-          SizedBox(height: 10),
-          _PromiseRow(
-            icon: Icons.lock_outline_rounded,
-            text: 'Access is asked for only when a mode needs it, and you can change it in Settings.',
-            accent: AppColors.coral,
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// The forest: each check-in waters a tree, with no streaks to lose.
-class _ForestPage extends StatelessWidget {
-  const _ForestPage();
-
-  @override
-  Widget build(BuildContext context) {
-    return const _OnboardingPage(
-      illustration: OnboardingForestScene(),
-      eyebrow: 'Something to grow',
-      title: 'Your own tiny\nforest.',
-      body: 'Each check-in waters a tree, so your progress becomes something you can see.',
-      extra: Column(
-        children: [
-          _PromiseRow(icon: Icons.eco_rounded, text: 'No streaks. Missing a day never sets you back.', accent: Color(0xFF4F8A52)),
-          SizedBox(height: 10),
-          _PromiseRow(icon: Icons.wb_twilight_rounded, text: 'Weather and light follow how you have been lately.', accent: Color(0xFF4F86B8)),
-        ],
-      ),
-    );
-  }
-}
-
-/// The companion chat and the ideas library, with its guided exercises.
-class _ChatPage extends StatelessWidget {
-  const _ChatPage();
-
-  @override
-  Widget build(BuildContext context) {
-    return const _OnboardingPage(
-      illustration: OnboardingChatScene(),
-      eyebrow: 'When you need it',
-      title: 'Talk it through,\ntry something small.',
-      body: 'Chat with the companion when you want to think out loud, or try a short idea that fits the moment.',
-      extra: Column(
-        children: [
-          _PromiseRow(
-            icon: Icons.chat_bubble_outline_rounded,
-            text: 'Every conversation comes with a gentle breakdown of the emotions in it.',
-            accent: AppColors.coral,
-          ),
-          SizedBox(height: 10),
-          _PromiseRow(
-            icon: Icons.air_rounded,
-            text: 'Guided exercises for breathing, grounding and reframing, with calm animation.',
-          ),
-          SizedBox(height: 10),
-          _PromiseRow(
-            icon: Icons.favorite_border_rounded,
-            text: 'Solace notices which ideas lift your mood over time.',
-            accent: Color(0xFF4F8A52),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Where the person's data lives and what they can do with it.
-class _DataPage extends StatelessWidget {
-  const _DataPage();
-
-  @override
-  Widget build(BuildContext context) {
-    return const _OnboardingPage(
-      illustration: OnboardingDataScene(),
-      eyebrow: 'Yours to keep',
-      title: 'Your data is\nyours.',
-      body: 'Everything is stored on this phone, and you decide what happens to it.',
-      extra: Column(
-        children: [
-          _PromiseRow(
-            icon: Icons.ios_share_rounded,
-            text: 'Save a copy and restore it on another phone.',
-            accent: Color(0xFF4F8A52),
-          ),
-          SizedBox(height: 10),
-          _PromiseRow(
-            icon: Icons.description_outlined,
-            text: 'A one-page summary for a therapist. Your own words are included only if you choose.',
-          ),
-          SizedBox(height: 10),
-          _PromiseRow(
-            icon: Icons.delete_outline_rounded,
-            text: 'Erase everything whenever you like, from one place.',
-            accent: AppColors.coral,
-          ),
-        ],
-      ),
+      title: 'Text is always enough.',
+      body:
+          'Voice and video are there if you want them. Solace only asks for the microphone or camera when '
+          'you pick one of them, and you can change your mind later in Settings.',
     );
   }
 }
@@ -776,11 +668,11 @@ class _ReadingPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final consent = this.consent;
     return _OnboardingPage(
-      illustration: const _Scene(HeroScene.privacy),
-      eyebrow: 'Only if you want',
-      title: 'What may Solace\nnotice?',
-      body: 'Optional signals that make your journal more useful. Every switch can be changed later.',
-      extra: consent == null ? null : ReadingChoices(consent: consent, phonePatterns: phonePatterns, showMedia: showMedia),
+      title: 'What may Solace notice?',
+      body: 'A few optional signals that can make your journal more useful.',
+      extra: consent == null
+          ? null
+          : ReadingChoices(consent: consent, phonePatterns: phonePatterns, showMedia: showMedia),
     );
   }
 }
@@ -795,10 +687,8 @@ class _ModelsPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final consent = this.consent;
     return _OnboardingPage(
-      illustration: const _Scene(HeroScene.settings),
-      eyebrow: 'Works without the server',
-      title: 'Journal anywhere,\neven offline.',
-      body: 'Keep a small model on this phone so voice and video entries are written down even when your server is off.',
+      title: 'Journal anywhere, even offline.',
+      body: 'A small model on this phone can write down voice and video entries when your server is off.',
       extra: consent == null
           ? const OfflineModelChoices()
           : ListenableBuilder(
@@ -817,20 +707,10 @@ class _ReminderPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return _OnboardingPage(
-      illustration: const _Scene(HeroScene.memory),
-      eyebrow: 'A gentle nudge',
-      title: 'Want a daily\nreminder?',
-      body: 'A quiet reminder at a time that suits you. It fades away on its own if you are busy.',
-      extra: Column(
-        children: [
-          ReminderChoice(controller: controller),
-          const SizedBox(height: 10),
-          const _PromiseRow(
-            icon: Icons.reply_rounded,
-            text: 'Reply without opening the app: type from the notification, or from the home-screen widget.',
-          ),
-        ],
-      ),
+      illustration: const _NotificationPreview(),
+      title: 'Want a daily reminder?',
+      body: 'You can answer it straight from the notification or the home-screen widget, without opening the app.',
+      extra: ReminderChoice(controller: controller),
     );
   }
 }
@@ -843,34 +723,11 @@ class _SleepPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return _OnboardingPage(
-      illustration: const _Scene(HeroScene.rhythm),
-      eyebrow: 'Your own rhythm',
-      title: 'When do you usually\nsleep?',
-      body: 'So ideas can fit your energy. It stays on this phone and you can change it in Settings.',
-      extra: ListenableBuilder(
-        listenable: controller,
-        builder: (context, _) {
-          final window = controller.profile.sleepWindowFor(weekend: false);
-          if (window == null) {
-            return const _PromiseRow(
-              icon: Icons.lock_outline_rounded,
-              text: 'Optional. Skipping changes nothing about how Solace works.',
-            );
-          }
-          final start = TimeOfDay(
-            hour: window.startMinutes ~/ 60,
-            minute: window.startMinutes % 60,
-          ).format(context);
-          final end = TimeOfDay(
-            hour: window.endMinutes ~/ 60,
-            minute: window.endMinutes % 60,
-          ).format(context);
-          return _PromiseRow(
-            icon: Icons.check_circle_outline_rounded,
-            text: 'Saved: $start to $end.',
-          );
-        },
-      ),
+      title: 'When do you usually sleep?',
+      body:
+          'Suggestions then fit the time of day for you: shorter, gentler ideas late at night. '
+          'This stays on the phone, and skipping is fine.',
+      extra: _NightStrip(controller: controller),
     );
   }
 }
@@ -886,62 +743,58 @@ class _AboutPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final border = OutlineInputBorder(
-      borderRadius: BorderRadius.circular(22),
+      borderRadius: BorderRadius.circular(16),
       borderSide: const BorderSide(color: Color(0xFFEBDCC0)),
     );
     return _OnboardingPage(
-      illustration: const _Scene(HeroScene.about),
-      eyebrow: 'Just between us',
-      title: 'A little about\nyou.',
-      body: 'A name to greet you, and your country so the right support lines appear. '
-          'Both stay on this phone and both are optional.',
+      title: 'What should Sol call you?',
+      body:
+          'A name and your country, both optional and both kept on this phone. '
+          'The country decides which emergency and support numbers you see.',
       extra: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          AccountEntryCard(
-            profile: controller,
-            onProfileSaved: () {
-              field.text = controller.profile.displayName ?? '';
-            },
-          ),
-          const SizedBox(height: 14),
           ListenableBuilder(
             listenable: controller,
             builder: (context, _) {
               final path = controller.profile.avatarPath;
               final image = path != null && File(path).existsSync() ? FileImage(File(path)) : null;
-              return Column(children: [
-                CircleAvatar(
-                  radius: 30,
-                  foregroundImage: image,
-                  onForegroundImageError: image == null ? null : (_, _) {},
-                  child: const Icon(Icons.person_outline_rounded),
-                ),
-                TextButton.icon(
-                  onPressed: () async {
-                    try {
-                      final picked = await ImagePicker().pickImage(
-                        source: ImageSource.gallery,
-                        maxWidth: 512,
-                        maxHeight: 512,
-                        imageQuality: 85,
-                      );
-                      if (picked == null) return;
-                      final path = await copyProfilePhoto(File(picked.path));
-                      await controller.saveIdentity(avatarPath: path);
-                    } catch (_) {
-                      if (context.mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-                          content: Text('Could not save that photo. You can add one later.'),
-                        ));
+              return Row(
+                children: [
+                  CircleAvatar(
+                    radius: 26,
+                    foregroundImage: image,
+                    onForegroundImageError: image == null ? null : (_, _) {},
+                    child: const Icon(Icons.person_outline_rounded),
+                  ),
+                  const SizedBox(width: 8),
+                  TextButton(
+                    onPressed: () async {
+                      try {
+                        final picked = await ImagePicker().pickImage(
+                          source: ImageSource.gallery,
+                          maxWidth: 512,
+                          maxHeight: 512,
+                          imageQuality: 85,
+                        );
+                        if (picked == null) return;
+                        final path = await copyProfilePhoto(File(picked.path));
+                        await controller.saveIdentity(avatarPath: path);
+                      } catch (_) {
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(content: Text('Could not save that photo. You can add one later.')),
+                          );
+                        }
                       }
-                    }
-                  },
-                  icon: const Icon(Icons.add_a_photo_outlined),
-                  label: const Text('Add or change photo (optional)'),
-                ),
-              ]);
+                    },
+                    child: const Text('Add a photo (optional)'),
+                  ),
+                ],
+              );
             },
           ),
+          const SizedBox(height: 12),
           TextField(
             key: const ValueKey('onboarding-name'),
             controller: field,
@@ -949,174 +802,64 @@ class _AboutPage extends StatelessWidget {
             textInputAction: TextInputAction.done,
             maxLength: 24,
             onSubmitted: (_) => onDone(),
-            textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.ink),
+            style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: AppColors.ink),
             decoration: InputDecoration(
               hintText: 'Your name or a nickname',
               counterText: '',
               filled: true,
               fillColor: Colors.white,
-              contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+              contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
               border: border,
               enabledBorder: border,
               focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(22),
+                borderRadius: BorderRadius.circular(16),
                 borderSide: const BorderSide(color: AppColors.amber, width: 1.8),
               ),
             ),
           ),
           const SizedBox(height: 14),
           CountryPicker(controller: controller),
+          const SizedBox(height: 18),
+          AccountEntryCard(
+            profile: controller,
+            onProfileSaved: () {
+              field.text = controller.profile.displayName ?? '';
+            },
+          ),
         ],
       ),
     );
   }
 }
 
-class _SupportPage extends StatelessWidget {
-  const _SupportPage();
+/// The last page: where the data lives, what Solace is not, and where help is.
+class _BeforeYouStartPage extends StatelessWidget {
+  const _BeforeYouStartPage();
 
   @override
   Widget build(BuildContext context) {
     return const _OnboardingPage(
-      illustration: _Scene(HeroScene.support),
-      eyebrow: 'Support, always',
-      title: 'Help is always\nwithin reach.',
-      body: 'Solace is a space for reflection, not medical care. Support lines and emergency numbers are one tap away.',
-      extra: _SupportPreview(),
-    );
-  }
-}
-
-class _OnboardingPage extends StatelessWidget {
-  const _OnboardingPage({
-    required this.illustration,
-    required this.eyebrow,
-    required this.title,
-    required this.body,
-    this.extra,
-  });
-
-  final Widget illustration;
-  final String eyebrow;
-  final String title;
-  final String body;
-  final Widget? extra;
-
-  @override
-  Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        // The page settles in: the picture first, then the words.
-        return TweenAnimationBuilder<double>(
-          tween: Tween(begin: 0, end: 1),
-          duration: const Duration(milliseconds: 650),
-          curve: Curves.easeOutCubic,
-          builder: (context, t, _) => SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(22, 6, 22, 12),
-            child: ConstrainedBox(
-              constraints: BoxConstraints(minHeight: (constraints.maxHeight - 18).clamp(0.0, double.infinity)),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Opacity(
-                    opacity: t,
-                    child: Transform.scale(scale: 0.94 + 0.06 * t, child: illustration),
-                  ),
-                  const SizedBox(height: 18),
-                  Opacity(
-                    opacity: t,
-                    child: Transform.translate(
-                      offset: Offset(0, 14 * (1 - t)),
-                      child: Column(
-                        children: [
-                          _KickerPillBadge(label: eyebrow),
-                          const SizedBox(height: 14),
-                          Text(
-                            title,
-                            style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                                  height: 1.15,
-                                  fontWeight: FontWeight.w800,
-                                  letterSpacing: -0.4,
-                                ),
-                            textAlign: TextAlign.center,
-                          ),
-                          const SizedBox(height: 10),
-                          Text(
-                            body,
-                            style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                                  color: AppColors.mutedInk,
-                                  height: 1.45,
-                                  fontSize: 14.5,
-                                ),
-                            textAlign: TextAlign.center,
-                          ),
-                          if (extra != null) ...[
-                            const SizedBox(height: 20),
-                            extra!,
-                          ],
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
+      title: 'Before you start',
+      body: 'Three things worth knowing.',
+      extra: Column(
+        children: [
+          _Note(
+            icon: Icons.phone_android_rounded,
+            text:
+                'Everything you write stays on this phone. From the You tab you can save a copy, make a '
+                'one-page summary for a therapist, or erase it all.',
           ),
-        );
-      },
-    );
-  }
-}
-
-/// A painted, gently moving scene from the app's own picture set, in a soft frame.
-class _Scene extends StatefulWidget {
-  const _Scene(this.scene);
-
-  final HeroScene scene;
-
-  @override
-  State<_Scene> createState() => _SceneState();
-}
-
-class _SceneState extends State<_Scene> with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(seconds: 10));
-
-  @override
-  void initState() {
-    super.initState();
-    if (!_still) _c.repeat();
-  }
-
-  @override
-  void dispose() {
-    _c.dispose();
-    super.dispose();
-  }
-
-  static bool get _still {
-    try {
-      return Platform.environment.containsKey('FLUTTER_TEST');
-    } catch (_) {
-      return false;
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      height: 190,
-      width: double.infinity,
-      clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(32),
-        boxShadow: const [BoxShadow(color: Color(0x1FB0782A), blurRadius: 24, spreadRadius: -8, offset: Offset(0, 12))],
-      ),
-      child: RepaintBoundary(
-        child: AnimatedBuilder(
-          animation: _c,
-          builder: (context, _) => CustomPaint(painter: HeroPainter(widget.scene, _still ? 0.35 : _c.value)),
-        ),
+          _Note(
+            icon: Icons.info_outline_rounded,
+            text:
+                'Solace is for reflection. It is not medical care, and its readings of your mood are guesses '
+                'you can correct.',
+          ),
+          _Note(
+            icon: Icons.favorite_border_rounded,
+            text: 'If things get heavy, support lines and emergency numbers are one tap away: You tab, then Support.',
+          ),
+        ],
       ),
     );
   }
@@ -1127,11 +870,7 @@ class _ModeChoices extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const modes = [
-      (CheckInKind.text, 'Text', 'Type it out'),
-      (CheckInKind.voice, 'Voice', 'Say what is there'),
-      (CheckInKind.video, 'Video', 'Be seen too'),
-    ];
+    const modes = [(CheckInKind.text, 'Text'), (CheckInKind.voice, 'Voice'), (CheckInKind.video, 'Video')];
     return Row(
       children: [
         for (var index = 0; index < modes.length; index++) ...[
@@ -1139,160 +878,17 @@ class _ModeChoices extends StatelessWidget {
           Expanded(
             child: Column(
               children: [
-                AspectRatio(
-                  aspectRatio: 0.82,
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(26),
-                      boxShadow: const [BoxShadow(color: Color(0x1FB0782A), blurRadius: 16, spreadRadius: -6, offset: Offset(0, 8))],
-                    ),
-                    child: CheckInArt(kind: modes[index].$1, radius: 26),
-                  ),
-                ),
-                const SizedBox(height: 10),
-                Text(modes[index].$2, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: AppColors.ink)),
-                const SizedBox(height: 2),
+                AspectRatio(aspectRatio: 0.9, child: CheckInArt(kind: modes[index].$1, radius: 20)),
+                const SizedBox(height: 8),
                 Text(
-                  modes[index].$3,
-                  style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: AppColors.mutedInk),
-                  textAlign: TextAlign.center,
+                  modes[index].$2,
+                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.ink),
                 ),
               ],
             ),
           ),
         ],
       ],
-    );
-  }
-}
-
-class _PromiseRow extends StatelessWidget {
-  const _PromiseRow({
-    required this.icon,
-    required this.text,
-    this.accent = AppColors.amber,
-  });
-
-  final IconData icon;
-  final String text;
-  final Color accent;
-
-  @override
-  Widget build(BuildContext context) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Row(
-          children: [
-            DecoratedBox(
-              decoration: BoxDecoration(
-                color: accent.withValues(alpha: 0.14),
-                borderRadius: BorderRadius.circular(13),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.all(10),
-                child: Icon(icon, color: accent, size: 21),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(
-                text,
-                style: const TextStyle(
-                  color: AppColors.ink,
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w700,
-                  height: 1.35,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _SupportPreview extends StatelessWidget {
-  const _SupportPreview();
-
-  @override
-  Widget build(BuildContext context) {
-    return Card(
-      color: AppColors.coral.withValues(alpha: 0.08),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 15, 16, 12),
-        child: Column(
-          children: [
-            const Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(Icons.schedule_rounded, size: 16, color: AppColors.coral),
-                SizedBox(width: 6),
-                Flexible(
-                  child: Text(
-                    'Available whenever you need it',
-                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            DecoratedBox(
-              decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.8),
-                borderRadius: BorderRadius.circular(99),
-              ),
-              child: const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(Icons.favorite_border_rounded, size: 16, color: AppColors.coral),
-                    SizedBox(width: 7),
-                    Flexible(
-                      child: Text(
-                        'You tab  →  Support',
-                        style: TextStyle(color: AppColors.coral, fontWeight: FontWeight.w800),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _SolaceMark extends StatelessWidget {
-  const _SolaceMark({required this.size});
-
-  final double size;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [AppColors.amber, AppColors.coral],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(size * 0.34),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.coral.withValues(alpha: 0.22),
-            blurRadius: 12,
-            offset: const Offset(0, 5),
-          ),
-        ],
-      ),
-      child: Icon(Icons.wb_sunny_rounded, size: size * 0.54, color: Colors.white),
     );
   }
 }
