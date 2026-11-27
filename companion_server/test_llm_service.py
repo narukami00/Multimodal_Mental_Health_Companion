@@ -1,9 +1,16 @@
-"""Unit test for LlmService streaming generation."""
+"""Integration test for LlmService streaming generation with a real local model.
+
+It needs torch and transformers (the full requirements), so it is skipped in the lightweight CI environment.
+"""
 
 import asyncio
 import time
 import pytest
-from llm_service import LlmService
+
+pytest.importorskip("torch", reason="real-model test: needs the full requirements")
+pytest.importorskip("transformers", reason="real-model test: needs the full requirements")
+
+from llm_service import LlmService  # noqa: E402
 
 
 @pytest.fixture(scope="module")

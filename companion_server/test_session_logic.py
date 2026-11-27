@@ -42,7 +42,8 @@ class EnergyVadModel:
     """Silero stand-in: a loud window is speech, a quiet one is not."""
 
     def __call__(self, window, sample_rate):
-        rms = float(window.abs().mean()) * 32768.0
+        # Accepts a torch tensor (full install) or a numpy array (lightweight CI without torch).
+        rms = float(abs(window).mean()) * 32768.0
         return _Prob(0.95 if rms > 1000 else 0.02)
 
     def reset_states(self) -> None:

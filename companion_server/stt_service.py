@@ -122,7 +122,9 @@ class StreamingVad:
             offset += take
             if self._filled < VAD_WINDOW:
                 break
-            prob = float(self._model(torch.from_numpy(self._buffer), self._sample_rate).item())
+            # Silero needs a torch tensor; without torch (lightweight CI) an injected stand-in model gets the array.
+            window = torch.from_numpy(self._buffer) if torch is not None else self._buffer.copy()
+            prob = float(self._model(window, self._sample_rate).item())
             self._filled = 0
             self._record(prob)
         return prob
