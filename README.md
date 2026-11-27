@@ -1,106 +1,233 @@
-# Solace: Local-First Reflective Journaling & Adaptive Self-Care Companion
+# Solace
 
-Solace is a privacy-preserving, local-first mobile self-care application and optional authenticated AI companion architecture built with **Flutter (Android)** and **Python (FastAPI / WebSockets)**. It combines structured self-care journaling, behavioral pattern awareness, source-aware affective reflection, adaptive on-device personalization, and optional real-time voice/text dialogue with an AI companion ("Sol").
+**A local-first self-care journal for Android, with an optional voice companion and consent-gated emotion estimation.**
 
-> **Research & Non-Clinical Scope**
-> Solace is a reflective self-care research software platform. Emotion estimates are presented explicitly as uncertain, optional hypotheses (preserving model abstention) rather than clinical assessments. Crisis-phrase detection surfaces static support resources and never replaces emergency care or human clinical judgment. Standard HTTPS/WSS + AES-GCM local storage protect transit and device rest, while ordinary companion/emotion server inference processes requests in plaintext on the host running inference.
+[![Solace CI](https://github.com/narukami00/Multimodal_Mental_Health_Companion/actions/workflows/ci.yml/badge.svg)](https://github.com/narukami00/Multimodal_Mental_Health_Companion/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+![Flutter](https://img.shields.io/badge/Flutter-Android-02569B?logo=flutter)
+![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)
+
+Solace lets a person check in with a mood word, keep a text, voice or video journal, look back at their own patterns
+and try short self-care activities. Everything works offline, without an account, and stays encrypted on the phone.
+If the person wants more, an optional companion called **Sol** can talk with them by text or live voice call, and,
+with separate consent, a server can estimate how they sound or look. That estimate is treated as a rough, calibrated
+guess: it can abstain, it is never shown to the language model as an emotion label, and the person can always correct
+it.
+
+> **Scope.** Solace is a reflection tool, not a medical device. It makes no diagnostic or clinical claims and does not
+> replace professional care or emergency services. Crisis language opens local support resources (Bangladesh: 999 and
+> Kaan Pete Roi) on the phone and on the server, independently of any model.
+
+<p align="center">
+  <img src=".github/readme/on_welcome.jpg" width="16%" alt="Onboarding">
+  <img src=".github/readme/text_checkin.jpg" width="16%" alt="Text check-in">
+  <img src=".github/readme/reading.jpg" width="16%" alt="Mood reading with user review">
+  <img src=".github/readme/breakdown.jpg" width="16%" alt="Conversation breakdown">
+  <img src=".github/readme/insights_weeks.jpg" width="16%" alt="Weekly recaps">
+  <img src=".github/readme/forest.jpg" width="16%" alt="The forest">
+</p>
 
 ---
 
-## Architecture Overview
+## Contents
 
-Solace decouples local self-care from optional cloud identity and heavier GPU inference:
+- [What it does](#what-it-does)
+- [Architecture](#architecture)
+- [The emotion engine](#the-emotion-engine)
+- [Repository layout](#repository-layout)
+- [Getting started](#getting-started)
+- [Testing and CI](#testing-and-ci)
+- [Privacy and safety](#privacy-and-safety)
+- [Status and roadmap](#status-and-roadmap)
+- [Team](#team)
+- [Citing and license](#citing-and-license)
 
-| Component | Path | Responsibility |
+## What it does
+
+**On the phone, with no server and no account**
+
+- Mood check-ins and a text, voice or video journal. Voice can be transcribed on the device (Whisper-base via
+  sherpa-onnx).
+- A small forest that grows with each check-in. There are no streaks; a missed day costs nothing.
+- Insights: a 30-day mood calendar, weekly recaps, and, with usage-access permission, phone rhythm with a personal
+  baseline that notices sustained changes (robust median/MAD baseline and CUSUM, confirmed across feature families).
+- 154 short activities, offered according to the person's current capacity and adjusted by whether they helped.
+- Export, restore and erase everything; a one-page summary that can be shared with a therapist.
+- A home-screen widget and a daily reminder that can be answered from the notification.
+
+**With the optional companion server**
+
+- Text chat and full-duplex voice calls with Sol: Silero VAD, faster-whisper, a 4-bit Qwen3.5-2B served by llama.cpp,
+  and local Kokoro or Piper speech synthesis. About 1.2 s from the end of speech to the first audio on an 8 GB GPU.
+- Memory the person controls. Confirmed moments and a short profile snippet reach Sol only with consent, and the
+  *What Sol remembers* page shows exactly what is sent.
+- Selective fact retrieval (BM25 with semantic clusters) that keeps prompts small, and a priority scheduler that keeps
+  live turns responsive while background jobs run on the same GPU.
+- Mood readings for journal entries and conversations, with a *Does this fit?* review that is stored separately from
+  the model's estimate.
+
+## Architecture
+
+<p align="center"><img src=".github/readme/architecture.png" width="760" alt="System architecture"></p>
+
+| Component | Path | Role |
 |---|---|---|
-| **Mobile Client** | `mobile_application/` | Local-first Flutter Android app: check-ins & reflective journal, growing forest metaphor, keyword-searchable chat history, on-device Android Keystore encryption, source-aware mood confirmation/calibration, gentle periodic check-ins, and consent controls. |
-| **Companion Gateway** | `companion_server/` | FastAPI + WebSocket server (`/v1/sessions`, `/ws/v1/session`, `/ws/v1/video`, `/v1/journal/*`): Firebase ID token verification (owner-bound ephemeral leases), Silero VAD + turn detection, Faster-Whisper STT, LLM response streaming with sanitized consented memory, local/cloud TTS (`local_only` toggle), and safety gating. |
-| **Emotion Reference Engine** | `emotion_server/` | Extracted multimodal affect service (audio/text/face heads + hedged cue builder & manifest SHA-256 verification) kept strictly on loopback behind the authenticated companion gateway. |
-| **Release & Verification** | `scripts/`, `publication/` | Model-free reproducible verification (`scripts/verify_release.py`, `scripts/verify_emotion_consent.dart`) and SoftwareX readiness & evaluation notes (`publication/README.md`). |
+| Mobile app | [`mobile_application/`](mobile_application) | Flutter app with a Kotlin layer for audio, CameraX, Android Keystore, usage access and the widget. Local-first and encrypted at rest (AES-GCM, key in the Keystore). |
+| Companion server | [`companion_server/`](companion_server) | FastAPI and WebSockets. Firebase ID-token verification with owner-bound session leases, the voice pipeline, memory, priority LLM gate, safety gate. |
+| Emotion server | [`emotion_server/`](emotion_server) | Loopback-only FastAPI sidecar. Audio, text and face features, fusion heads, per-pattern calibration, per-user baseline and cue builder. Model artefacts are verified by SHA-256. |
+| Release tooling | [`scripts/`](scripts) | One-command, model-free verification of all suites (`verify_release.py`) and data validation scripts. |
 
----
+The app never depends on the servers. The companion talks to the emotion server only over loopback, with a 0.8 s
+budget per turn and a circuit breaker, so any failure there simply means "no cue".
 
-## Key Privacy, Provenance, and Personalization Guarantees
+## The emotion engine
 
-1. **Local-First & Optional Identity**
-   - Manual journaling, mood tracking, coping activities, insights, and backup export/import work fully offline with no Firebase account or remote server.
-   - Signing in with Firebase Auth (Email/Password or Google) unlocks companion/emotion inference and enforces **device-account ownership isolation** so local records never silently merge across accounts.
-2. **Encrypted Storage & Fail-Closed Consent**
-   - Sensitive repositories (journals, chats, moments, profile, therapist contact, consent ledger, safety events) and queued offline recordings (`.pcm.enc`, `.face.enc`) use `AES/GCM/NoPadding` keys in **Android Keystore** with atomic `.tmp` write-readback-rename persistence and Android Auto Backup / device-transfer exclusion.
-   - Emotion (`v2.0`) and face (`v2.0`) scopes require explicit versioned agreement and are rechecked both client-side before queued upload and server-side via `X-Solace-Consent-*` headers.
-3. **Human-in-the-Loop Mood Provenance & Calibration**
-   - Model predictions remain immutable in `EmotionResult` while user reviews (*Yes* / *Not quite* / *Skip* / *None fits* and *How did you feel then?*) are stored separately in `MoodReview`.
-   - Conversation breakdowns independently track trajectory shift fit and proposed-context agreement with explicit denominators.
-   - Once at least 5 non-skipped journal reviews accumulate, an on-device **personalization calibration profile** (`PersonalPatternProfile`) surfaces gentle tailored reading hints and reorders correction choices without altering raw model estimates.
-4. **Transparent Consented Context ("What Sol Remembers")**
-   - Periodic (~36h) gentle *"Everything alright? Anything on your mind?"* check-ins (`LifePulseController`), confirmed moments, and recurring confirmed shift contexts flow into companion LLM prompts **only when `ConsentKey.profileSnippet` / `ConsentKey.memoryMoments` are granted**, mirroring the exact text shown on *What Sol remembers*.
+The deployed model is deliberately small: frozen pretrained encoders and a light fusion network trained on top.
 
----
+- **Data.** A frozen, checksummed release of 55,485 clips from CMU-MOSEI, IEMOCAP, CREMA-D, RAVDESS and MELD, with media
+  QC, a corrected MOSEI label alignment, a leakage audit (person- and video-disjoint splits, duplicate removal) and a
+  datasheet. MELD is held out as a test set that no training step reads.
+- **Features.** WavLM-Large and the Whisper-small encoder for audio (10,752-d), the EmbeddingGemma 2 text tower
+  (3,072-d), and YuNet + EfficientNet-B0 + MediaPipe for the face (1,400-d).
+- **Model.** Modality-masked projections and a fusion layer with three heads: 7 emotion classes, valence and arousal.
+  Trained with modality dropout on 33,066 labelled clips, 5 seeds averaged.
+- **Calibration.** One temperature per available-modality pattern; ECE falls from 0.11–0.31 to 0.04–0.10. The engine
+  abstains on neutral, uncertain and face-only turns, and the companion only ever receives a valence-based mood word.
 
-## Quickstart & Setup
+| Evaluation | Setting | 7-class macro-F1 |
+|---|---|---|
+| Person-grouped out-of-fold | RAVDESS (audio + face) | 0.85 |
+| | CREMA-D (audio + face) | 0.73 |
+| | IEMOCAP (audio + text + face) | 0.59 |
+| | CMU-MOSEI (audio + text + face) | 0.31 |
+| Pre-registered held-out test | MELD, default normalisation | 0.27 |
+| | MELD, label-free domain normalisation | 0.32 |
 
-### 1. Reproducible Offline Checks (No GPU or External Assets Required)
+The model works well on the clean, single-speaker speech it was trained on and much less well on sitcom dialogue with a
+laughter track, overlapping speakers and off-speaker faces (MELD). We report that result as it is; the MELD metrics
+per modality pattern, with confidence intervals and the evaluation notes, are in
+[`emotion_server/evaluation/`](emotion_server/evaluation). Trained weights and datasets are not distributed: several
+corpora are research-only, so the heads are research artefacts. See [`emotion_server/README.md`](emotion_server/README.md)
+for the asset list and checksums.
 
-From the repository root, run the unified verification suite:
+## Repository layout
 
-```powershell
+```
+.
+├── mobile_application/     Flutter app (lib/features, lib/domain, lib/core) and Android/Kotlin layer
+├── companion_server/       FastAPI companion: auth, sessions, VAD, STT, LLM gate, memory, safety, TTS
+├── emotion_server/         Emotion API, engine, fusion heads, cue builder, asset checker, MELD results
+├── scripts/                verify_release.py and data validation tools
+├── publication/            Release notes and evaluation planning
+├── docker-compose.yml      Hardened two-service stack (mock models by default)
+└── .github/workflows/      CI: companion, emotion, Flutter and Docker Compose jobs
+```
+
+## Getting started
+
+### Mobile app
+
+Requires Flutter (Dart SDK 3.8+) and an Android device or emulator (minimum Android 6).
+
+```bash
+cd mobile_application
+flutter pub get
+flutter run
+```
+
+The app is fully usable at this point. Sign-in is only needed for the companion. To enable it, register
+`com.sysmentalhealth.solace_mobile` in a Firebase project (Email/Password and Google providers, plus your signing SHA
+fingerprints) and place the downloaded `google-services.json` in `mobile_application/android/app/`. Do not commit it.
+
+### Servers with Docker (mock models)
+
+```bash
+docker compose up --build
+curl http://127.0.0.1:8000/healthz
+```
+
+The default Compose stack runs both services with mock speech, language and emotion models, so it starts anywhere
+without a GPU. To use real models, copy `docker-compose.override.example.yml` to `docker-compose.override.yml`, mount
+your model and artefact folders, and point `SOLACE_LLAMACPP_URL` at a llama.cpp server.
+
+### Servers on the host (real models)
+
+```bash
+pip install -r companion_server/requirements.txt
+cd companion_server
+python -m uvicorn main:app --host 127.0.0.1 --port 8000
+```
+
+The companion verifies Firebase ID tokens (`SOLACE_AUTH_MODE=firebase` with `SOLACE_FIREBASE_PROJECT_ID`), or uses the
+local Firebase Auth emulator for development (`SOLACE_AUTH_MODE=emulator`). For the emotion server, set
+`SOLACE_EMOTION_MODELS_DIR` and `SOLACE_EMOTION_ARTIFACTS_DIR`, verify the files, and keep it on loopback:
+
+```bash
+cd emotion_server
+python check_assets.py --verify-hashes
+python -m uvicorn emotion_api:app --host 127.0.0.1 --port 8766
+```
+
+Then start the companion with `SOLACE_EMOTION=1` and `SOLACE_EMOTION_URL=http://127.0.0.1:8766`. Put a TLS proxy in
+front of port 8000 for anything beyond a local network. Details are in
+[`companion_server/README.md`](companion_server/README.md) and [`emotion_server/README.md`](emotion_server/README.md).
+
+## Testing and CI
+
+All suites run without GPUs, models or network; external services are replaced by fakes.
+
+```bash
 python scripts/verify_release.py
 ```
 
-This runs Dart consent-migration checks, `emotion_server` cue tests, `companion_server` unit/auth/HTTP tests, `flutter analyze`, and the full `flutter test` suite. Pass `--skip-flutter-tests` for a fast check of analyzer + Dart/Python suites.
+| Suite | Result |
+|---|---|
+| `flutter analyze` | 0 issues |
+| Flutter unit and widget tests | 1,657 passed, 2 skipped |
+| Companion server (auth, sessions, memory, safety, turn detection, journal API, LLM streaming) | 151 passed |
+| Emotion server cue rules | 23 passed |
 
-To run component suites individually:
+GitHub Actions runs four jobs on every push to `main`: the companion tests and memory benchmark, the emotion tests with
+a mock API boot, Flutter analysis and tests, and a Docker Compose smoke test that waits for both health checks.
 
-```powershell
-# 1) Emotion consent migration checks
-dart scripts/verify_emotion_consent.dart
+## Privacy and safety
 
-# 2) Companion server unit, prompt, safety, journal API, and auth tests
-cd companion_server
-python -m pytest test_memory_prompt.py test_turn_detector.py test_session_logic.py test_conversation_memory.py test_tts_chunker.py test_journal_api.py test_auth_service.py test_auth_http.py
+- Journals, chats, moments, the profile and the consent ledger are encrypted on the device and excluded from cloud
+  backup. Nothing is synced to a server.
+- Each kind of data that could leave the phone has its own versioned consent, and the server re-checks it on every
+  request. Anything other than "granted" counts as no.
+- Camera frames never leave the phone when the on-device face models are used; only a numeric face vector is sent.
+- Server sessions are bound to the verified user and purpose and expire within an hour. Tokens never appear in URLs,
+  and user text is not written to logs.
+- The safety gate runs before the language model on every turn. An urgent match returns a fixed supportive reply and
+  shows local support resources; it does not depend on the emotion model, which is not a crisis detector.
 
-# 3) Reference emotion cue tests
-cd ..\emotion_server
-python -m unittest discover -s . -p "test_cue.py" -v
+## Status and roadmap
 
-# 4) Flutter static analysis & widget/domain tests
-cd ..\mobile_application
-flutter analyze
-flutter test
-```
+Solace has been developed over the 2026 autumn semester as a system development project. It currently stands at more
+than 350 commits, with a working app, both servers, a frozen dataset release and a full test and CI setup.
 
-### 2. Mobile Application (`mobile_application/`)
+Next steps:
 
-- **SDK**: Flutter (Dart SDK `^3.8.1`), Android target (`com.sysmentalhealth.solace_mobile`).
-- **Offline mode**: `flutter pub get` and `flutter run` (or `flutter build apk --debug`).
-- **Live Firebase Authentication** *(external configuration required)*:
-  Register `com.sysmentalhealth.solace_mobile` in Firebase Console (Email/Password & Google providers + SHA fingerprints) and place your downloaded `google-services.json` into `mobile_application/android/app/`. Do **not** commit credentials. See [mobile_application/README.md](mobile_application/README.md).
+- An ethics-approved study with real users, using the built-in ablation switches and research export.
+- Naturalistic and Bangla speech data, so the emotion model can be evaluated and adapted for local users.
+- A Bangla interface.
+- Smaller audio and text emotion models that can run on mid-range phones.
+- An omni-model research track (code in progress) that could replace the current engine behind the same API.
+- Shared session state and rate limiting for multi-replica deployment.
 
-### 3. Companion Server (`companion_server/`)
+## Team
 
-- Install dependencies (`pip install -r companion_server/requirements.txt`).
-- Configure Firebase Auth (`SOLACE_AUTH_MODE=firebase`, `SOLACE_FIREBASE_PROJECT_ID`, and host `GOOGLE_APPLICATION_CREDENTIALS`) or explicit loopback Firebase Auth Emulator (`SOLACE_AUTH_MODE=emulator`).
-- Start with `python -m uvicorn main:app --host 127.0.0.1 --port 8000` (behind TLS for non-local use) and verify `/healthz`. See [companion_server/README.md](companion_server/README.md).
+Developed at the Department of Computer Science and Engineering, Khulna University of Engineering & Technology (KUET),
+for CSE 3200: System Development Project.
 
-### 4. Reference Emotion Backend (`emotion_server/`)
+- **Rafsan Riasat**: mobile application, companion server, security, packaging and CI.
+- **Dadhichi Sarker**: datasets, emotion pipeline, training, evaluation and integration.
 
-- Install runtime bounds (`pip install -r emotion_server/requirements.txt`) inside an isolated environment.
-- Supply `SOLACE_EMOTION_MODELS_DIR` and `SOLACE_EMOTION_ARTIFACTS_DIR`, verify artifact integrity with `python emotion_server/check_assets.py --verify-hashes [--face]`, and run on localhost (`python -m uvicorn emotion_api:app --host 127.0.0.1 --port 8766`). See [emotion_server/README.md](emotion_server/README.md) and [emotion_server/evaluation/README.md](emotion_server/evaluation/README.md) for MELD baseline limits.
+Supervised by **Kazi Saeed Alam**, Assistant Professor, Department of CSE, KUET.
 
----
+## Citing and license
 
-## Testing & Verification Boundaries
-
-Automated verification in this repository uses fake/mock identity boundaries and model-free harnesses for deterministic CI/offline reproducibility. The following **cannot** be attested by offline unit tests alone and remain explicit release/evaluation boundaries:
-
-- Live device sign-in and Google credential exchange against a configured Firebase project (`google-services.json`).
-- Live end-to-end GPU model loading, capture-to-result latency, and quantized inference inside `emotion_server/` and `companion_server/`.
-- Ethically approved target-user human evaluation of longitudinal retention, usability, and qualitative personalization benefit (see [publication/README.md](publication/README.md)).
-
----
-
-## License & Citation
-
-Source code created in this repository is licensed under the [MIT License](LICENSE). Third-party pretrained model backbones and external assets remain under their respective upstream licenses.
-
-If referencing this software, please cite it using [CITATION.cff](CITATION.cff).
+The source code is released under the [MIT License](LICENSE). Pretrained models and datasets used by the emotion engine
+remain under their own licences and are not included. If you use this work, please cite it using
+[`CITATION.cff`](CITATION.cff).
