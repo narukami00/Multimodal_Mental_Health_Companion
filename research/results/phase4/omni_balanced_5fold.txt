@@ -1,0 +1,42 @@
+﻿omni-q25o7b-lora-balanced: paired folds [0, 1, 2, 3, 4]
+
+=== test: mean over folds [0, 1, 2, 3, 4] ===
+                 n  macro_f1    uar    acc    wf1  ece_cal  cov90  set_size
+model                                                                      
+baseline    6912.6     0.598  0.558  0.657  0.646    0.022  0.894     2.192
+plain LoRA  6912.6     0.607  0.570  0.669  0.661    0.017  0.900     2.119
+balanced    6912.6     0.590  0.593  0.640  0.644    0.028  0.902     2.433
+  balanced - plain  macro_f1 per fold [-0.028 -0.012 -0.024 -0.002 -0.016]  mean -0.017
+  balanced - plain  uar      per fold [0.017 0.032 0.023 0.022 0.021]  mean +0.023
+  balanced - plain  wf1      per fold [-0.019 -0.016 -0.028  0.001 -0.021]  mean -0.017
+  balanced - plain  ece_cal  per fold [0.019 0.016 0.01  0.002 0.012]  mean +0.012
+  balanced - plain  cov90    per fold [ 0.009  0.014 -0.002 -0.014 -0.002]  mean +0.001
+
+=== MELD: mean over folds [0, 1, 2, 3, 4] ===
+                 n  macro_f1    uar    acc    wf1  ece_cal  cov90  set_size
+model                                                                      
+baseline    2610.0     0.216  0.261  0.340  0.322    0.292  0.695     2.160
+plain LoRA  2610.0     0.373  0.390  0.433  0.429    0.139  0.801     2.429
+balanced    2610.0     0.420  0.461  0.480  0.477    0.078  0.848     2.721
+  balanced - plain  macro_f1 per fold [0.021 0.041 0.066 0.053 0.054]  mean +0.047
+  balanced - plain  uar      per fold [0.043 0.089 0.087 0.044 0.089]  mean +0.070
+  balanced - plain  wf1      per fold [0.012 0.02  0.09  0.063 0.052]  mean +0.047
+  balanced - plain  ece_cal  per fold [-0.049 -0.054 -0.086 -0.011 -0.105]  mean -0.061
+  balanced - plain  cov90    per fold [0.034 0.066 0.038 0.026 0.071]  mean +0.047
+
+=== test per corpus, UAR ===
+corpus      cremad  iemocap  mosei  ravdess
+model                                      
+baseline     0.815    0.600  0.286    0.833
+plain LoRA   0.818    0.539  0.314    0.857
+balanced     0.830    0.568  0.375    0.881
+
+=== prediction share (mean over folds); MELD true: neut .48 happ .15 sad .08 angr .13 fear .02 disg .03 surp .11 ===
+                     neutral  happy   sad  angry  fear  disgust  surprise
+split    model                                                           
+external balanced       0.22   0.32  0.08   0.21  0.01     0.02      0.14
+         baseline       0.16   0.67  0.04   0.12  0.00     0.00      0.01
+         plain LoRA     0.20   0.50  0.06   0.18  0.01     0.01      0.04
+test     balanced       0.21   0.32  0.17   0.13  0.05     0.11      0.01
+         baseline       0.15   0.49  0.13   0.12  0.04     0.06      0.01
+         plain LoRA     0.18   0.45  0.14   0.12  0.04     0.07      0.01
