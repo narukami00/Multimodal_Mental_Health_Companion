@@ -1,0 +1,29 @@
+                                                        w  macro_f1    uar    acc    wf1  folds
+omni          model             corr        split                                              
+lora-balanced encoder only      -MELD batch external  0.0     0.301  0.348  0.380  0.400      5
+                                raw         external  0.0     0.216  0.261  0.340  0.322      5
+                                            test      0.0     0.598  0.558  0.657  0.646      5
+              fusion (w on val) -MELD batch external  0.4     0.380  0.496  0.429  0.448      5
+                                raw         external  0.4     0.302  0.329  0.401  0.396      5
+                                            test      0.4     0.634  0.599  0.687  0.680      5
+              omni only         -MELD batch external  1.0     0.391  0.519  0.435  0.451      5
+                                raw         external  1.0     0.420  0.461  0.480  0.477      5
+                                            test      1.0     0.590  0.593  0.640  0.644      5
+lora-plain    encoder only      -MELD batch external  0.0     0.301  0.348  0.380  0.400      5
+                                raw         external  0.0     0.216  0.261  0.340  0.322      5
+                                            test      0.0     0.598  0.558  0.657  0.646      5
+              fusion (w on val) -MELD batch external  0.4     0.383  0.485  0.438  0.456      5
+                                raw         external  0.4     0.264  0.299  0.369  0.356      5
+                                            test      0.4     0.628  0.584  0.684  0.673      5
+              omni only         -MELD batch external  1.0     0.399  0.512  0.449  0.467      5
+                                raw         external  1.0     0.373  0.390  0.433  0.429      5
+                                            test      1.0     0.607  0.570  0.669  0.661      5
+zs-avt        encoder only      -MELD batch external  0.0     0.301  0.348  0.380  0.400      5
+                                raw         external  0.0     0.216  0.261  0.340  0.322      5
+                                            test      0.0     0.600  0.568  0.666  0.655      5
+              fusion (w on val) -MELD batch external  0.3     0.377  0.468  0.443  0.462      5
+                                raw         external  0.3     0.262  0.295  0.396  0.389      5
+                                            test      0.3     0.603  0.574  0.659  0.653      5
+              omni only         -MELD batch external  1.0     0.428  0.550  0.491  0.518      5
+                                raw         external  1.0     0.482  0.485  0.614  0.614      5
+                                            test      1.0     0.330  0.341  0.363  0.347      5
