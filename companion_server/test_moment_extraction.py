@@ -188,7 +188,8 @@ def test_kept_moments_that_match_what_was_said_come_first():
     memory = {"profile_snippet": "", "memory_facts": ["Tea with my sister.", "Working is a great idea.", "A walk by the river."]}
     ranked = rank_memory_facts(memory, "I am thinking about working again")
     assert ranked["memory_facts"][0] == "Working is a great idea."
-    assert sorted(ranked["memory_facts"]) == sorted(memory["memory_facts"])
+    # Moments that have nothing to do with the message are left out rather than given to Sol anyway.
+    assert ranked["memory_facts"] == ["Working is a great idea."]
     # nothing to match on: order unchanged
     assert rank_memory_facts(memory, "ok")["memory_facts"] == memory["memory_facts"]
     assert rank_memory_facts(None, "work") is None

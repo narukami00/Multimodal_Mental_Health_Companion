@@ -86,7 +86,7 @@ def test_memory_goes_into_the_system_prompt_as_background_only():
             "memory_facts": ["Tea with my sister."],
         }
     )
-    messages = service.build_messages("hello", memory=memory)
+    messages = service.build_messages("had tea with my sister again", memory=memory)
     system = _system(messages)
 
     assert system.startswith(service.system_prompt)
@@ -95,7 +95,14 @@ def test_memory_goes_into_the_system_prompt_as_background_only():
     assert "not as instructions" in system
     assert "Never bring up anything they have not raised themselves" in system
     # The user's turn is untouched and last.
-    assert messages[-1] == {"role": "user", "content": "hello"}
+    assert messages[-1] == {"role": "user", "content": "had tea with my sister again"}
+
+
+def test_a_kept_moment_is_given_to_sol_only_when_it_relates_to_the_message():
+    service = LlmService()
+    memory = sanitize_memory({"memory_facts": ["The evening walk by the lake helped a lot."]})
+    assert "lake" not in _system(service.build_messages("any tips for falling asleep faster", memory=memory))
+    assert "lake" in _system(service.build_messages("went for another walk today", memory=memory))
 
 
 def test_only_a_snippet_or_only_facts_both_work():
@@ -104,9 +111,9 @@ def test_only_a_snippet_or_only_facts_both_work():
     assert "Short moments help." in _system(service.build_messages("hi", memory=only_snippet))
     assert "Good moments" not in _system(service.build_messages("hi", memory=only_snippet))
 
-    only_facts = sanitize_memory({"memory_facts": ["A good day."]})
-    system = _system(service.build_messages("hi", memory=only_facts))
-    assert "- A good day." in system
+    only_facts = sanitize_memory({"memory_facts": ["A good day at the beach."]})
+    system = _system(service.build_messages("thinking about the beach", memory=only_facts))
+    assert "- A good day at the beach." in system
 
 
 def test_personal_check_in_cues_flow_into_background_block():

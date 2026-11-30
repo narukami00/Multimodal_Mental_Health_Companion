@@ -110,9 +110,14 @@ def rank_selective_items(
     recency_scores: Optional[Sequence[float]] = None,
     top_k: Optional[int] = None,
     max_chars: Optional[int] = None,
+    relevant_only: bool = False,
 ) -> List[str]:
     """Rank items using BM25-style IDF word overlap + semantic clusters + recency,
-    while keeping `pinned_count` leading items protected and packing within budgets."""
+    while keeping `pinned_count` leading items protected and packing within budgets.
+
+    With [relevant_only], an unpinned item that shares no word and no topic cluster with [query] is left out
+    altogether instead of filling a slot: given every kept moment on every turn, the small model kept bringing an
+    unrelated one up ("glad you enjoyed the evening walk" in reply to a sleep question)."""
     n = len(items)
     if n == 0:
         return []
@@ -159,7 +164,10 @@ def rank_selective_items(
         return [(i, -rel, text) for rel, _, i, text in scored]
 
     pinned_ranked = [text for _, _, text in _score_slice(range(0, raw_pinned))] if raw_pinned > 0 else []
-    rest_ranked = [text for _, _, text in _score_slice(range(raw_pinned, n))]
+    rest_scored = _score_slice(range(raw_pinned, n))
+    if relevant_only and (q_words or q_clusters):
+        rest_scored = [row for row in rest_scored if row[1] > 0]
+    rest_ranked = [text for _, _, text in rest_scored]
     ordered = pinned_ranked + rest_ranked
 
     if top_k is not None:

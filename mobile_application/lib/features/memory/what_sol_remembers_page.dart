@@ -523,7 +523,7 @@ class _WhatSolRemembersPageState extends State<WhatSolRemembersPage> {
             icon: Icons.bookmark_border_rounded,
             color: const Color(0xFFB57A12),
             title: 'Let Sol remember my moments',
-            subtitle: 'Your few most recent kept moments, word for word.',
+            subtitle: 'Your few most recent kept moments, word for word, when they relate to what you are talking about.',
             value: on,
             onChanged: (v) => v ? consent.grant(ConsentKey.memoryMoments) : consent.revoke(ConsentKey.memoryMoments),
           ),

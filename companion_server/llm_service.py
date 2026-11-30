@@ -195,6 +195,7 @@ def rank_memory_facts(memory: Optional[Dict[str, Any]], user_message: str) -> Op
             user_message,
             pinned_count=pinned_count,
             top_k=MAX_FACTS,
+            relevant_only=True,
         )
 
     if has_user_facts:

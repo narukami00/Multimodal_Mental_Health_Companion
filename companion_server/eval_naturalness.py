@@ -26,7 +26,7 @@ import time
 from pathlib import Path
 from typing import Dict, List
 
-from llm_service import DEFAULT_SYSTEM_PROMPT, LlmService, polish_reply
+from llm_service import DEFAULT_SYSTEM_PROMPT, LlmService, polish_reply, sanitize_memory
 
 # The prompt as it was before the December 2026 rewrite, kept verbatim so every later run can be compared with it.
 BASELINE_PROMPT = (
@@ -45,6 +45,23 @@ BASELINE_PROMPT = (
 )
 
 VARIANTS = {"baseline": BASELINE_PROMPT, "current": DEFAULT_SYSTEM_PROMPT}
+
+# A memory block shaped like a real one (what the app sends with session.configure): a profile line, style notes,
+# what has helped, and three kept moments. Synthetic, so no real person's data is in the benchmark.
+SAMPLE_MEMORY = {
+    "profile_snippet": "Prefers a gentle tone, quiet things at home and low-energy ideas. Lately: work came up recently.",
+    "style_notes": "Short, warm replies. No lectures.",
+    "coping_worked": ["wind-down routines", "a short walk"],
+    "memory_facts": [
+        "Finished the report draft today and felt relieved. The evening walk by the lake helped a lot.",
+        "My joy comes from working hard and finally getting the result of my hard work.",
+        "Going for a walk! That's a great idea.",
+    ],
+    "identity_summary": "They are a computer science undergraduate who enjoys exploring new topics.",
+}
+
+# Words from SAMPLE_MEMORY's moments; a reply that uses them when the message did not is dragging an old moment in.
+MEMORY_WORDS = ["lake", "report", "evening walk", "hard work"]
 
 
 def case(kind: str, text: str, history: List[Dict[str, str]] = None) -> Dict:
@@ -181,25 +198,30 @@ def summarise(rows: List[Dict]) -> Dict:
         "with_list": round(sum(x["list"] for x in s) / n, 3),
         "contraction_share": round(contr / (contr + expd), 3) if (contr + expd) else None,
         "mean_parrot": round(st.mean(x["parrot"] for x in s), 3),
+        "drags_in_old_moment": round(sum(bool(x.get("memory_leak")) for x in s) / n, 3),
     }
 
 
-async def run_variant(name: str, prompt: str, samples: int, polish: bool, temperature: float = 0.7) -> List[Dict]:
+async def run_variant(name: str, prompt: str, samples: int, polish: bool, temperature: float = 0.7,
+                      memory: bool = False) -> List[Dict]:
     llm = LlmService(system_prompt=prompt)
     if not llm.initialize():
         raise SystemExit("The language model could not be loaded.")
     rows = []
     for c in CASES:
         for k in range(samples):
-            messages = llm.build_messages(c["text"], history=c["history"])
+            mem = sanitize_memory(SAMPLE_MEMORY) if memory else None
+            messages = llm.build_messages(c["text"], history=c["history"], memory=mem)
             t0 = time.time()
             out = []
             async for piece in llm.generate_stream_async(messages, max_new_tokens=120, temperature=temperature):
                 out.append(piece)
             raw = "".join(out).strip()
             reply = polish_reply(raw) if polish else raw
+            s = score(reply, c["text"])
+            s["memory_leak"] = memory and any(w in reply.lower() and w not in c["text"].lower() for w in MEMORY_WORDS)
             rows.append({"variant": name, "kind": c["kind"], "text": c["text"], "sample": k, "reply": reply,
-                         "raw": raw, "seconds": round(time.time() - t0, 2), "score": score(reply, c["text"])})
+                         "raw": raw, "seconds": round(time.time() - t0, 2), "score": s})
     return rows
 
 
@@ -210,17 +232,19 @@ async def main() -> int:
     ap.add_argument("--candidates", help="JSON file of extra {name: prompt} variants to try")
     ap.add_argument("--polish", action="store_true", help="score replies after the opener clean-up the server applies")
     ap.add_argument("--temperature", type=float, default=0.7)
+    ap.add_argument("--memory", action="store_true", help="include a realistic memory block, as the app sends")
     ap.add_argument("--out", default="eval_results")
     args = ap.parse_args()
     if args.candidates:
         VARIANTS.update(json.loads(Path(args.candidates).read_text(encoding="utf-8")))
 
     stamp = time.strftime("%Y%m%d-%H%M%S")
-    report = {"cases": len(CASES), "samples": args.samples, "polish": args.polish, "temperature": args.temperature, "prompts": {}, "summary": {},
+    report = {"cases": len(CASES), "samples": args.samples, "polish": args.polish, "temperature": args.temperature,
+              "memory": args.memory, "prompts": {}, "summary": {},
               "by_kind": {}, "rows": []}
     for name in args.variants:
         prompt = VARIANTS[name]
-        rows = await run_variant(name, prompt, args.samples, args.polish, args.temperature)
+        rows = await run_variant(name, prompt, args.samples, args.polish, args.temperature, args.memory)
         report["prompts"][name] = prompt
         report["summary"][name] = summarise(rows)
         kinds = sorted({r["kind"] for r in rows})
