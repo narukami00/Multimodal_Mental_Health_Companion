@@ -1000,9 +1000,10 @@ class CompanionWebSocketService {
   final Map<String, Completer<String?>> _pendingMoments = {};
 
   /// Asks the companion to quote one good moment from [text], a chat message
-  /// the person just sent. Resolves to the quoted sentence, or null when there
-  /// is none, the server did not answer in time, or it is not reachable. Never
-  /// throws. The server validates its answer; the caller validates it again.
+  /// the person just sent. Resolves to the quoted sentence, to '' when the
+  /// server read it and found nothing to keep, or to null when the server did
+  /// not answer in time or is not reachable. Never throws. The server validates
+  /// its answer; the caller validates it again.
   Future<String?> requestMoment(
     String text, {
     List<MomentContextLine> context = const [],
@@ -1122,9 +1123,8 @@ class CompanionWebSocketService {
         case 'moment.proposal':
           final momentId = data['request_id'] as String?;
           final quoted = (data['text'] as String?)?.trim();
-          _pendingMoments[momentId]?.complete(
-            quoted == null || quoted.isEmpty ? null : quoted,
-          );
+          // '' (not null): the server answered, and found nothing to keep.
+          _pendingMoments[momentId]?.complete(quoted ?? '');
           break;
 
         case 'summary.result':

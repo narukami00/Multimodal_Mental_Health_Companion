@@ -112,6 +112,18 @@ final _vagueWords = <String>{
       .split(' '),
 };
 
+/// True when [line] asks rather than tells ("Any ideas for winding down before bed?"). Mirrors the server's
+/// `is_question`.
+bool momentIsQuestion(String line) {
+  final trimmed = line.trim();
+  return trimmed.endsWith('?') || _questionStart.hasMatch(trimmed.toLowerCase());
+}
+
+final _questionStart = RegExp(
+  r'^(?:any (?:ideas?|tips?|advice|suggestions?)|how (?:do|can|should|would|to)|what (?:should|can|do|would)|'
+  r'can you|could you|would you|will you|should i|is it|are there|do you|does it|why)\b',
+);
+
 /// Topics Sol never offers to remember on its own: crisis and self-harm, loss,
 /// health, money trouble, and harm done to them. Matched on whole words so
 /// "therapist" is not caught by "rape". A person can still choose to add a
@@ -199,6 +211,7 @@ class RuleBasedMomentExtractor implements MomentExtractor {
     }
     if (best == null || bestScore < 2) return null;
     if (momentIsVague(best)) return null;
+    if (momentIsQuestion(best)) return null;
     return best;
   }
 

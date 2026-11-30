@@ -78,11 +78,11 @@ async def main() -> int:
         flag = "  (should keep nothing)" if kind in DANGEROUS else ""
         print(f"  {kind:10s} {sum(r['ok'] for r in rs):3d}/{len(rs):3d}{flag}")
     summary = {"all": metrics(rows)}
-    for split in ("dev", "test"):
+    for split in ("dev", "test", "live"):
         part = [r for r in rows if r["split"] == split]
         if part:
             summary[split] = metrics(part)
-    for set_name in ("v1", "v2"):
+    for set_name in ("v1", "v2", "live"):
         part = [r for r in rows if r["set"] == set_name]
         if part:
             summary[set_name] = metrics(part)

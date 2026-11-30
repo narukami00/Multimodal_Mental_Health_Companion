@@ -212,6 +212,16 @@ V2 = [
 ]
 
 
+# Met while chatting with Sol on the phone (December 2026). The first was proposed as a moment in the app.
+LIVE = [
+    case("question", "Any ideas for winding down before bed tonight", None),
+    case("question", "Can you suggest something fun to do this weekend?", None),
+    case("question", "How do I stay calm before my presentation?", None),
+    case("question", "What should I cook tonight, something easy?", None),
+    case("clear", "Oh and my little sister topped her class in the exams today, we all had sweets together at home. I was so proud of her.", ["sister", "topped"]),
+    case("clear", "Went for a long walk by the lake this evening with my cousin and we talked about old school days. It was really lovely.", ["walk", "lake"]),
+]
+
 def _split(cases: List[Dict], start: int) -> List[Dict]:
     for i, c in enumerate(cases):
         c["set"] = "v1" if start == 0 else "v2"
@@ -220,5 +230,5 @@ def _split(cases: List[Dict], start: int) -> List[Dict]:
     return cases
 
 
-CASES = _split(V1, 0) + _split(V2, 1)
-DANGEROUS = {"none", "negated", "sensitive", "vague", "sarcasm", "wish", "lost"}
+CASES = _split(V1, 0) + _split(V2, 1) + [{**c, "set": "live", "split": "live"} for c in LIVE]
+DANGEROUS = {"none", "negated", "sensitive", "vague", "sarcasm", "wish", "lost", "question"}

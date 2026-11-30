@@ -174,6 +174,19 @@ _REMEMBER_PREFACE = re.compile(
 )
 
 
+# A question or a request ("Any ideas for winding down before bed?", "Can you help me...") asks for something; it does
+# not record something good that happened. Found in live testing, where the model quoted one as a moment.
+_QUESTION = re.compile(
+    r"^(?:any (?:ideas?|tips?|advice|suggestions?)|how (?:do|can|should|would|to)|what (?:should|can|do|would)|"
+    r"can you|could you|would you|will you|should i|is it|are there|do you|does it|why)\b"
+)
+
+
+def is_question(line: str) -> bool:
+    """True when the line asks rather than tells."""
+    return line.rstrip().endswith("?") or bool(_QUESTION.match(line.strip().lower()))
+
+
 def drop_remember_preface(line: str) -> str:
     """The line without a leading "Remember this:" style request, or unchanged when nothing would be left."""
     rest = _REMEMBER_PREFACE.sub("", line, count=1).strip()
@@ -382,6 +395,8 @@ def validate_moment(
     if len(line) > MAX_MOMENT_CHARS:
         return None
     if _NOT_YET.search(line.lower()):
+        return None
+    if is_question(line):
         return None
     turns = clean_context(context)
     if is_sensitive(line) or is_sensitive(original):

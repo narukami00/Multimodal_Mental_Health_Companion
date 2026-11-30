@@ -300,3 +300,15 @@ def test_contractions_do_not_make_an_empty_line_look_like_it_says_something():
 def test_the_instruction_asks_for_what_happened_and_for_null_when_there_is_nothing():
     prompt = extraction_messages("I had a good day.")[0]["content"]
     assert "null" in prompt and "WHAT happened" in prompt and "JSON" in prompt
+
+
+def test_a_question_is_never_kept_as_a_moment():
+    for line in [
+        "Any ideas for winding down before bed tonight",
+        "Can you suggest something fun to do this weekend?",
+        "How do I stay calm before my presentation?",
+    ]:
+        assert validate_moment(line, line) is None
+    told = "We cooked dinner together tonight and it was lovely."
+    assert validate_moment(told, told) == told
+
