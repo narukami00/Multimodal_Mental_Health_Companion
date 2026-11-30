@@ -40,7 +40,7 @@ from fastapi import WebSocket, WebSocketDisconnect
 
 import safety_gate
 from conversation_memory import clean_summary, sanitize_resume, sanitize_turns
-from llm_service import LlmService, _clean_line, sanitize_memory
+from llm_service import LlmService, _clean_line, polish_stream, sanitize_memory
 from moment_extraction import clean_context
 from stt_service import VAD_WINDOW, SttService, StreamingVad
 from text_chunker import TextChunker
@@ -1346,7 +1346,8 @@ class Session:
         if reply.fixed_text:
             yield reply.fixed_text
             return
-        async for chunk in self.llm.generate_stream_async(messages, max_new_tokens=max_tokens, cancel=reply.llm_cancel):
+        stream = self.llm.generate_stream_async(messages, max_new_tokens=max_tokens, cancel=reply.llm_cancel)
+        async for chunk in polish_stream(stream):
             yield chunk
 
     async def _run_reply(self, reply: Reply) -> None:

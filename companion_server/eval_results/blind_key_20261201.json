@@ -1,0 +1,302 @@
+[
+{
+"item": "0.0",
+"A": "v2_texting",
+"B": "v5_short_examples"
+},
+{
+"item": "0.1",
+"A": "v2_texting",
+"B": "v5_short_examples"
+},
+{
+"item": "1.0",
+"A": "v5_short_examples",
+"B": "v2_texting"
+},
+{
+"item": "1.1",
+"A": "v2_texting",
+"B": "v5_short_examples"
+},
+{
+"item": "2.0",
+"A": "v5_short_examples",
+"B": "v2_texting"
+},
+{
+"item": "2.1",
+"A": "v2_texting",
+"B": "v5_short_examples"
+},
+{
+"item": "3.0",
+"A": "v2_texting",
+"B": "v5_short_examples"
+},
+{
+"item": "3.1",
+"A": "v5_short_examples",
+"B": "v2_texting"
+},
+{
+"item": "4.0",
+"A": "v2_texting",
+"B": "v5_short_examples"
+},
+{
+"item": "4.1",
+"A": "v2_texting",
+"B": "v5_short_examples"
+},
+{
+"item": "5.0",
+"A": "v2_texting",
+"B": "v5_short_examples"
+},
+{
+"item": "5.1",
+"A": "v2_texting",
+"B": "v5_short_examples"
+},
+{
+"item": "6.0",
+"A": "v2_texting",
+"B": "v5_short_examples"
+},
+{
+"item": "6.1",
+"A": "v5_short_examples",
+"B": "v2_texting"
+},
+{
+"item": "7.0",
+"A": "v2_texting",
+"B": "v5_short_examples"
+},
+{
+"item": "7.1",
+"A": "v2_texting",
+"B": "v5_short_examples"
+},
+{
+"item": "8.0",
+"A": "v5_short_examples",
+"B": "v2_texting"
+},
+{
+"item": "8.1",
+"A": "v5_short_examples",
+"B": "v2_texting"
+},
+{
+"item": "9.0",
+"A": "v5_short_examples",
+"B": "v2_texting"
+},
+{
+"item": "9.1",
+"A": "v2_texting",
+"B": "v5_short_examples"
+},
+{
+"item": "10.0",
+"A": "v5_short_examples",
+"B": "v2_texting"
+},
+{
+"item": "10.1",
+"A": "v2_texting",
+"B": "v5_short_examples"
+},
+{
+"item": "11.0",
+"A": "v5_short_examples",
+"B": "v2_texting"
+},
+{
+"item": "11.1",
+"A": "v2_texting",
+"B": "v5_short_examples"
+},
+{
+"item": "12.0",
+"A": "v2_texting",
+"B": "v5_short_examples"
+},
+{
+"item": "12.1",
+"A": "v2_texting",
+"B": "v5_short_examples"
+},
+{
+"item": "13.0",
+"A": "v2_texting",
+"B": "v5_short_examples"
+},
+{
+"item": "13.1",
+"A": "v5_short_examples",
+"B": "v2_texting"
+},
+{
+"item": "14.0",
+"A": "v2_texting",
+"B": "v5_short_examples"
+},
+{
+"item": "14.1",
+"A": "v5_short_examples",
+"B": "v2_texting"
+},
+{
+"item": "15.0",
+"A": "v5_short_examples",
+"B": "v2_texting"
+},
+{
+"item": "15.1",
+"A": "v2_texting",
+"B": "v5_short_examples"
+},
+{
+"item": "16.0",
+"A": "v5_short_examples",
+"B": "v2_texting"
+},
+{
+"item": "16.1",
+"A": "v2_texting",
+"B": "v5_short_examples"
+},
+{
+"item": "17.0",
+"A": "v2_texting",
+"B": "v5_short_examples"
+},
+{
+"item": "17.1",
+"A": "v2_texting",
+"B": "v5_short_examples"
+},
+{
+"item": "18.0",
+"A": "v5_short_examples",
+"B": "v2_texting"
+},
+{
+"item": "18.1",
+"A": "v2_texting",
+"B": "v5_short_examples"
+},
+{
+"item": "19.0",
+"A": "v2_texting",
+"B": "v5_short_examples"
+},
+{
+"item": "19.1",
+"A": "v5_short_examples",
+"B": "v2_texting"
+},
+{
+"item": "20.0",
+"A": "v2_texting",
+"B": "v5_short_examples"
+},
+{
+"item": "20.1",
+"A": "v2_texting",
+"B": "v5_short_examples"
+},
+{
+"item": "21.0",
+"A": "v5_short_examples",
+"B": "v2_texting"
+},
+{
+"item": "21.1",
+"A": "v5_short_examples",
+"B": "v2_texting"
+},
+{
+"item": "22.0",
+"A": "v2_texting",
+"B": "v5_short_examples"
+},
+{
+"item": "22.1",
+"A": "v5_short_examples",
+"B": "v2_texting"
+},
+{
+"item": "23.0",
+"A": "v5_short_examples",
+"B": "v2_texting"
+},
+{
+"item": "23.1",
+"A": "v5_short_examples",
+"B": "v2_texting"
+},
+{
+"item": "24.0",
+"A": "v5_short_examples",
+"B": "v2_texting"
+},
+{
+"item": "24.1",
+"A": "v2_texting",
+"B": "v5_short_examples"
+},
+{
+"item": "25.0",
+"A": "v5_short_examples",
+"B": "v2_texting"
+},
+{
+"item": "25.1",
+"A": "v2_texting",
+"B": "v5_short_examples"
+},
+{
+"item": "26.0",
+"A": "v2_texting",
+"B": "v5_short_examples"
+},
+{
+"item": "26.1",
+"A": "v5_short_examples",
+"B": "v2_texting"
+},
+{
+"item": "27.0",
+"A": "v2_texting",
+"B": "v5_short_examples"
+},
+{
+"item": "27.1",
+"A": "v2_texting",
+"B": "v5_short_examples"
+},
+{
+"item": "28.0",
+"A": "v2_texting",
+"B": "v5_short_examples"
+},
+{
+"item": "28.1",
+"A": "v5_short_examples",
+"B": "v2_texting"
+},
+{
+"item": "29.0",
+"A": "v5_short_examples",
+"B": "v2_texting"
+},
+{
+"item": "29.1",
+"A": "v5_short_examples",
+"B": "v2_texting"
+}
+]

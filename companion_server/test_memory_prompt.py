@@ -142,8 +142,9 @@ def test_rank_memory_facts_uses_semantic_clusters_and_protects_pinned():
 
 
 def test_style_notes_and_coping_worked_render_and_prompt_avoids_habit_questions():
-    assert "never out of habit" in DEFAULT_SYSTEM_PROMPT
-    assert "answer directly and kindly" in DEFAULT_SYSTEM_PROMPT
+    # Answers questions instead of deflecting, and does not end every reply on a question out of habit.
+    assert "answer it straight away" in DEFAULT_SYSTEM_PROMPT
+    assert "Usually end with a statement, not a question" in DEFAULT_SYSTEM_PROMPT
 
     memory = sanitize_memory(
         {
@@ -173,3 +174,30 @@ def test_seed_context_flows_once_as_background_without_memory():
 
     plain = _system(service.build_messages("Hey Sol", seed_context="   "))
     assert "How they just opened this chat" not in plain
+
+
+def test_polish_reply_drops_the_therapist_opener_only():
+    from llm_service import polish_reply
+
+    assert polish_reply("It sounds like you've had a long day.") == "You've had a long day."
+    assert polish_reply("Sounds like the night was rough.") == "The night was rough."
+    assert polish_reply("Oh, it sounds like it went well!") == "It went well!"
+    # A friend's "that sounds like" stays, and so does a reply that would be left empty.
+    assert polish_reply("That sounds like a lot.") == "That sounds like a lot."
+    assert polish_reply("It sounds like.") == "It sounds like."
+
+
+def test_polish_stream_fixes_the_opener_across_chunk_boundaries():
+    import asyncio
+
+    from llm_service import polish_stream
+
+    async def chunks():
+        for piece in ["It sou", "nds like y", "ou've been busy", ". Get some rest."]:
+            yield piece
+
+    async def collect():
+        return "".join([c async for c in polish_stream(chunks())])
+
+    assert asyncio.run(collect()) == "You've been busy. Get some rest."
+
