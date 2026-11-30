@@ -207,3 +207,16 @@ def test_a_one_off_event_is_not_a_lasting_fact():
         ["Went for a long walk by the lake this evening.", "Plays guitar most evenings to relax."], turns
     )
     assert kept == ["Plays guitar most evenings to relax."]
+
+
+def test_an_identity_summary_that_moves_a_friends_news_onto_the_user_is_refused():
+    # The portrait written in live testing from a correctly attributed fact (December 2026).
+    from user_facts import clean_identity_summary
+
+    facts = ["Best friend Tanvir got a job offer in Dhaka", "Computer science undergraduate student"]
+    wrong = "They are a computer science undergraduate who recently secured a job offer in Dhaka."
+    right = "They study computer science, and their best friend Tanvir just got a job offer in Dhaka."
+    assert clean_identity_summary(wrong, facts) == ""
+    assert clean_identity_summary(right, facts) == right
+    assert clean_identity_summary("Their sister topped her class.", ["Sister topped her class in exams."])
+    assert clean_identity_summary("They topped their class in exams.", ["Sister topped her class in exams."]) == ""

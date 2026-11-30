@@ -47,6 +47,7 @@ from user_facts import (
     MAX_USER_FACTS_CANDIDATES,
     SEMANTIC_CLUSTERS as _SEMANTIC_CLUSTERS,
     clean_identity_summary,
+    is_other_person_fact,
     estimate_prompt_savings,
     fact_extraction_messages,
     fallback_identity_summary,
@@ -1044,7 +1045,8 @@ class LlmService:
             )
             combined = (new_facts + existing)[:12]
             summary = ""
-            if new_facts and combined:
+            own = [f for f in combined if not is_other_person_fact(f)]
+            if new_facts and own:
                 sum_parts: List[str] = []
                 async with self._schedule(1):
                     async for chunk in self.generate_stream_async(
@@ -1054,9 +1056,9 @@ class LlmService:
                         top_p=0.8,
                     ):
                         sum_parts.append(chunk)
-                summary = clean_identity_summary("".join(sum_parts))
+                summary = clean_identity_summary("".join(sum_parts), combined)
             if not summary:
-                summary = fallback_identity_summary(combined)
+                summary = fallback_identity_summary(own or combined)
             return {"facts": new_facts, "identity_summary": summary, "method": "model"}
         except Exception as e:  # noqa: BLE001 - background extraction never breaks live chat
             logger.warning(f"User fact extraction failed: {e}")

@@ -337,12 +337,27 @@ def fact_extraction_messages(
     ]
 
 
+def is_other_person_fact(fact: str) -> bool:
+    """True for a fact about someone in their life ("Best friend Tanvir got a job", "Sister topped her class")."""
+    return bool(_OTHER_PERSON_FACT_START.match(fact.strip()))
+
+
+_OTHER_PERSON_FACT_START = re.compile(
+    r"^(?:(?:little|older|younger|big|best|elder|baby)\s+)?" + _RELATION + r"\b", re.IGNORECASE
+)
+
+
 def identity_summary_messages(facts: Sequence[str]) -> List[Dict[str, str]]:
-    """Prompt messages to compile atomic user facts into a compact portrait."""
+    """Prompt messages to compile atomic user facts into a compact portrait.
+
+    The portrait is about the person, so it is written only from facts about them. Facts about a sister or a friend
+    stay stored and reach Sol on their own, but given to the small model they were retold as the person's own in
+    8 of 8 runs ("…recently secured a job offer in Dhaka" from a friend's news), so they are left out here.
+    """
     clean_facts = [
         _clean_single_line(f, MAX_USER_FACT_CHARS)
         for f in facts[:12]
-        if isinstance(f, str) and f.strip()
+        if isinstance(f, str) and f.strip() and not is_other_person_fact(f)
     ]
     body = "Known facts:\n" + "\n".join(f"- {f}" for f in clean_facts)
     return [
@@ -351,12 +366,47 @@ def identity_summary_messages(facts: Sequence[str]) -> List[Dict[str, str]]:
     ]
 
 
-def clean_identity_summary(raw: Any) -> str:
-    """Validate an LLM-generated identity summary against safety and length bounds."""
+_OTHER_PERSON_FACT = re.compile(
+    r"^(?:(?:little|older|younger|big|best|elder|baby)\s+)?(" + _RELATION + r")\b(?:\s+([a-z][a-z'-]+))?",
+    re.IGNORECASE,
+)
+
+
+def summary_misattributes(summary: str, facts: Sequence[str]) -> bool:
+    """True when a summary sentence retells a fact about someone else without naming them.
+
+    Seen live: the fact "Best friend Tanvir got a job offer in Dhaka" became "They are a computer science
+    undergraduate who recently secured a job offer in Dhaka". A sentence that shares two or more of such a fact's
+    words but names neither the person nor their relation has moved the fact onto the user.
+    """
+    for fact in facts:
+        if not isinstance(fact, str):
+            continue
+        match = _OTHER_PERSON_FACT.match(fact.strip())
+        if not match:
+            continue
+        who = {match.group(1).lower()}
+        # A capitalised word after the relation is their name ("Best friend Tanvir"); a lower-case one is the verb.
+        name = match.group(2)
+        if name and name[0].isupper() and name.lower() not in _WEAK_FACT_WORDS:
+            who.add(name.lower())
+        key = {w for w in extract_words(fact) if w not in _WEAK_FACT_WORDS and len(w) > 2} - who
+        for sentence in re.split(r"(?<=[.!?;])\s+", summary):
+            words = set(extract_words(sentence))
+            if len(key & words) >= 2 and not (who & words):
+                return True
+    return False
+
+
+def clean_identity_summary(raw: Any, facts: Optional[Sequence[str]] = None) -> str:
+    """Validate an LLM-generated identity summary against safety and length bounds, and, given the [facts] it was
+    written from, against moving someone else's fact onto the user (the caller then uses the plain fact list)."""
     text = _clean_single_line(raw, MAX_IDENTITY_SUMMARY_CHARS)
     if not text or len(text) < 12:
         return ""
     if _INSTRUCTION_RE.search(text) or is_sensitive(text):
+        return ""
+    if facts and summary_misattributes(text, facts):
         return ""
     return text
 
