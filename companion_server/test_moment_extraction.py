@@ -252,10 +252,33 @@ def test_the_pipeline_accepts_a_json_answer_and_still_rejects_what_the_checks_re
 
 
 def test_a_fragment_that_starts_mid_sentence_is_never_kept():
+    # Cut from the middle of a sentence, it is widened back to the whole sentence, so what happened is not lost and a
+    # fragment is never stored.
     original = "I managed to get out of bed early and made pancakes, which felt really good."
-    assert validate_moment(original, "which felt really good.") is None
-    assert validate_moment(original, "and made pancakes, which felt really good.") is None
+    assert validate_moment(original, "which felt really good.") == original
+    assert validate_moment(original, "and made pancakes, which felt really good.") == original
     assert validate_moment(original, original) == original
+    # When it cannot be found in the message as it is, a fragment is still refused.
+    assert validate_moment(original, "which felt good, really.") is None
+    # A sentence that opens with "But" is kept without it.
+    busy = "Work was hard. But on Thursday I went swimming and it was great."
+    assert validate_moment(busy, "on Thursday I went swimming and it was great.") == "On Thursday I went swimming and it was great."
+
+
+def test_a_hope_or_plan_is_not_kept_as_something_that_happened():
+    for line in [
+        "If I pass this exam I'll be so happy.",
+        "Planning to call my grandma this weekend, hopefully it'll be nice.",
+        "I want to start painting again, I think I'd love it.",
+    ]:
+        assert validate_moment(line, line) is None
+    done = "We went to the hills last week and it was amazing."
+    assert validate_moment(done, done) == done
+
+
+def test_a_remember_request_is_dropped_from_the_kept_moment():
+    said = "Remember this: my niece said her first word today and it was my name!"
+    assert validate_moment(said, said) == "My niece said her first word today and it was my name!"
 
 
 def test_praise_that_is_a_complaint_is_never_kept():

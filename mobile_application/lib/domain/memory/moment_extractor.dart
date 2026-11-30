@@ -104,7 +104,11 @@ final _vagueWords = <String>{
   ...'good great nice lovely wonderful amazing awesome happy glad fun enjoy enjoyed enjoying '
           'proud relieved calm better lighter love loved like liked fine okay ok perfect '
           'idea ideas thing things day days time times stuff something anything everything one '
-          'sound sounds sounded seem seems'
+          'sound sounds sounded seem seems '
+          // Filler and thanks (added December 2026, as on the server): none of these says what happened.
+          'lot lots bit much loads honestly actually literally totally super kinda thank thanks thankyou '
+          'suggest suggesting suggested suggestion try trying tried made make makes whole '
+          'today tonight yesterday morning evening night week weekend went go going way how'
       .split(' '),
 };
 
@@ -130,6 +134,9 @@ final _sensitive = [
     r'dead',
     r'death',
     r'funeral',
+    r'grave\w*',
+    r'burial',
+    r'janaza',
     r'passed away',
     r'grie[fv]\w*',
     r'miscarriage',
