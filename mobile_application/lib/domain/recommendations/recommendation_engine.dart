@@ -5,6 +5,7 @@ import '../../core/models/suggestion_record.dart';
 import '../../core/models/user_profile.dart';
 import '../../core/research/ablations.dart';
 import '../capacity/capacity_estimator.dart';
+import '../profile/baseline_leanings.dart';
 import 'activity_safety_policy.dart';
 import 'mood_change.dart';
 
@@ -15,6 +16,7 @@ class RecommendationContext {
     this.safetyActive = false,
     this.profileAgeDays,
     this.preferGentle = false,
+    this.leanings = const {},
     this.capacity,
   });
 
@@ -26,6 +28,10 @@ class RecommendationContext {
   /// True when the user's own baseline screening suggests offering gentler
   /// options first. Deliberately never surfaced as reasoning.
   final bool preferGentle;
+
+  /// What the baseline check suggests trying first. It brings those kinds of ideas forward in the starter tour and
+  /// gives them a head start that fades as the person's own responses build up. Never surfaced as a reason.
+  final Set<BaselineLeaning> leanings;
 
   /// How much the person probably has to give right now, if it could be
   /// estimated. It shapes how much an idea asks for (effort, length, and a lean
@@ -112,6 +118,12 @@ double wilsonLowerBound(double successes, double n, {double z = 1.645}) {
 
 class RecommendationEngine {
   const RecommendationEngine();
+
+  /// How much a baseline leaning is worth to an idea with no evidence yet (see [RecommendationContext.leanings]).
+  static const leaningBonus = 1.5;
+
+  /// How many showings of its kind a baseline-favoured idea is credited in the starter tour.
+  static const leaningTourCredit = 1;
 
   /// Days of curated starter suggestions before any learned pick is offered.
   static const starterTourDays = 14;
@@ -233,7 +245,7 @@ class RecommendationEngine {
 
     final source = _selectSource(records, ageDays);
     final pick = switch (source) {
-      SuggestionSource.starter => _starterPick(pool, records, typeOf),
+      SuggestionSource.starter => _starterPick(pool, records, typeOf, context.leanings),
       SuggestionSource.explore => _explorePick(
         _leanGentle(pool, context.capacity),
         records,
@@ -316,8 +328,9 @@ class RecommendationEngine {
   Activity? _starterPick(
     List<Activity> eligible,
     List<SuggestionRecord> records,
-    Map<String, ActivityType> typeOf,
-  ) {
+    Map<String, ActivityType> typeOf, [
+    Set<BaselineLeaning> leanings = const {},
+  ]) {
     final starterCandidates = eligible
         .where(isStarterCandidate)
         .toList(growable: false);
@@ -340,11 +353,13 @@ class RecommendationEngine {
         .where((record) => typeOf[record.activityId] == type)
         .where((record) => !(record.status == SuggestionStatus.skipped && record.skipReason == SuggestionSkipReason.notNow))
         .length;
-    final fewest = pool.map((a) => typeExposure(a.type)).reduce((a, b) => a < b ? a : b);
-    return _leastExposed(
-      pool.where((a) => typeExposure(a.type) == fewest).toList(growable: false),
-      records,
-    );
+    // What the baseline brings forward counts as seen once less, so it comes round sooner and a little more often
+    // while the tour still visits every kind.
+    int exposure(Activity a) => typeExposure(a.type) - (BaselineLeanings.favours(leanings, a) ? leaningTourCredit : 0);
+    final fewest = pool.map(exposure).reduce((a, b) => a < b ? a : b);
+    final next = pool.where((a) => exposure(a) == fewest).toList(growable: false);
+    final favoured = next.where((a) => BaselineLeanings.favours(leanings, a)).toList(growable: false);
+    return _leastExposed(favoured.isEmpty ? next : favoured, records);
   }
 
   Activity? _explorePick(List<Activity> eligible, List<SuggestionRecord> records) {
@@ -712,6 +727,12 @@ class RecommendationEngine {
 
     if (context.preferGentle && activity.effort == ActivityEffort.low) {
       score += 1;
+    }
+
+    // The baseline's head start fades as evidence about this idea builds: with no evidence it is worth
+    // [leaningBonus]; once the idea's own confidence is high it is worth almost nothing.
+    if (BaselineLeanings.favours(context.leanings, activity)) {
+      score += leaningBonus * (1 - confidence.clamp(0.0, 1.0));
     }
 
     // profile.constraints is deliberately not interpreted here. The values are

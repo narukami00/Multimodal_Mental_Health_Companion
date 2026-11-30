@@ -1111,6 +1111,15 @@ class _PreferenceChips extends StatelessWidget {
                 ],
               ),
             ),
+        for (final leaning in profile.baseline.leanings)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: _InfoRow(
+              icon: Icons.checklist_rounded,
+              color: _blue,
+              text: 'From your short check: ${leaning.description}',
+            ),
+          ),
         if (!profile.preferences.completed)
           const _InfoRow(
             icon: Icons.pending_outlined,

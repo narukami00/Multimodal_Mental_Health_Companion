@@ -30,6 +30,7 @@ class UserProfile {
     this.quietEndMinutes = defaultQuietEndMinutes,
     this.emergencyContacts = const [],
     this.restDays = const [],
+    this.activeDays = const [],
     this.welcomeBackShownAt,
     this.lastActiveAt,
     this.recapSeenWeek,
@@ -115,6 +116,12 @@ class UserProfile {
   /// Rest is a choice the user owns; nothing ever infers it, caps it, or
   /// rewards it.
   final List<String> restDays;
+
+  /// The days ('yyyy-MM-dd', oldest first) the app was opened, newest kept up to [UserProfile.maxActiveDays]. The
+  /// getting-to-know-you period counts these, so a fortnight away does not use it up.
+  final List<String> activeDays;
+
+  static const maxActiveDays = 90;
 
   /// When the welcome-back line was last shown, so a lapse surfaces it once.
   final DateTime? welcomeBackShownAt;
@@ -228,6 +235,7 @@ class UserProfile {
     int? quietEndMinutes,
     List<EmergencyContact>? emergencyContacts,
     List<String>? restDays,
+    List<String>? activeDays,
     DateTime? welcomeBackShownAt,
     DateTime? lastActiveAt,
     String? recapSeenWeek,
@@ -268,6 +276,7 @@ class UserProfile {
       quietEndMinutes: quietEndMinutes ?? this.quietEndMinutes,
       emergencyContacts: emergencyContacts ?? this.emergencyContacts,
       restDays: restDays ?? this.restDays,
+      activeDays: activeDays ?? this.activeDays,
       welcomeBackShownAt: welcomeBackShownAt ?? this.welcomeBackShownAt,
       lastActiveAt: lastActiveAt ?? this.lastActiveAt,
       recapSeenWeek: recapSeenWeek ?? this.recapSeenWeek,
@@ -314,6 +323,7 @@ class UserProfile {
           .map((contact) => contact.toMap())
           .toList(),
       'restDays': restDays,
+      'activeDays': activeDays,
       'welcomeBackShownAt': welcomeBackShownAt?.toIso8601String(),
       'lastActiveAt': lastActiveAt?.toIso8601String(),
       'recapSeenWeek': recapSeenWeek,
@@ -362,6 +372,7 @@ class UserProfile {
           (map['quietEndMinutes'] as num?)?.toInt() ?? defaultQuietEndMinutes,
       emergencyContacts: _contacts(map['emergencyContacts']),
       restDays: _strings(map['restDays']),
+      activeDays: _strings(map['activeDays']),
       welcomeBackShownAt: DateTime.tryParse(
         map['welcomeBackShownAt'] as String? ?? '',
       ),

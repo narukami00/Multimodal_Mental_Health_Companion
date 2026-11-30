@@ -659,7 +659,7 @@ class _CompletionView extends StatelessWidget {
             key: const ValueKey('baseline-scores'),
             mainAxisAlignment: MainAxisAlignment.spaceAround,
             children: [
-              _ScoreRing(label: 'Emotion regulation', score: erqScore, maximum: 42, color: const Color(0xFF4F8A52)),
+              _ScoreRing(label: 'Emotion regulation', score: erqScore, maximum: 36, color: const Color(0xFF4F8A52)),
               _ScoreRing(label: 'Worry', score: gadScore, maximum: 21, color: const Color(0xFF6E73C8)),
               _ScoreRing(label: 'Mood', score: phqScore, maximum: 27, color: const Color(0xFFD98A12)),
             ],

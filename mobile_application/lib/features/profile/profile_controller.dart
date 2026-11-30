@@ -351,10 +351,22 @@ class ProfileController extends ChangeNotifier {
   DateTime? get activeBeforeThisVisit => _activeBeforeThisVisit;
 
   /// Records that the app is in use now and returns when it was last in use before.
-  Future<DateTime?> markActive({DateTime? now}) async {
+  ///
+  /// Also adds today to [UserProfile.activeDays]. The first time that list is filled (an install from before it
+  /// existed), [seedDays] — the days of earlier check-ins — stand in for the history it did not record, so nobody is
+  /// sent back to the start of the getting-to-know-you period by an update.
+  Future<DateTime?> markActive({DateTime? now, Iterable<DateTime> seedDays = const []}) async {
+    final at = now ?? DateTime.now();
     final previous = _profile.lastActiveAt;
     _activeBeforeThisVisit = previous;
-    _profile = _profile.copyWith(lastActiveAt: now ?? DateTime.now());
+    var days = _profile.activeDays;
+    if (days.isEmpty) {
+      days = ({for (final day in seedDays) dayKey(day)}.toList()..sort());
+    }
+    final today = dayKey(at);
+    if (!days.contains(today)) days = [...days, today];
+    if (days.length > UserProfile.maxActiveDays) days = days.sublist(days.length - UserProfile.maxActiveDays);
+    _profile = _profile.copyWith(lastActiveAt: at, activeDays: List.unmodifiable(days));
     await _persist();
     return previous;
   }

@@ -128,7 +128,9 @@ Future<void> main() async {
   // nobody is nudged for weeks while away. The reminder only ever gets quieter, never louder.
   await CheckInReminderService.instance.initialize();
   Future<void> refreshReminder() async {
-    final previousActive = await profileController.markActive();
+    final previousActive = await profileController.markActive(
+      seedDays: sessionController.sessions.map((session) => session.createdAt),
+    );
     final daysAway = ReminderLapsePolicy.daysSince(
       ReminderLapsePolicy.lastPresence(sessionController.lastCheckInAt, previousActive),
     );

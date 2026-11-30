@@ -4,6 +4,8 @@ import '../../core/models/user_profile.dart';
 import '../../domain/capacity/capacity_estimator.dart';
 import '../../domain/capacity/mood_trend.dart';
 import '../../domain/recommendations/event_tagging.dart';
+import '../../core/day_key.dart';
+import '../../domain/profile/baseline_leanings.dart';
 import '../../domain/profile/quiz_bank.dart';
 import '../../domain/recommendations/mood_change.dart';
 import '../../domain/recommendations/recommendation_engine.dart';
@@ -45,6 +47,7 @@ RecommendationContext buildRecommendationContext({
     ],
     profileAgeDays: profileAgeInDays(profile, now: current),
     preferGentle: prefersGentleStart(profile),
+    leanings: BaselineLeanings.of(profile),
     capacity: !Ablations.current.capacity
         ? null
         : estimateCapacity(
@@ -57,9 +60,17 @@ RecommendationContext buildRecommendationContext({
   );
 }
 
-/// How long the app has been in use, used for the early-day suggestion cap.
+/// How long the app has been in use: the number of earlier days it was opened on. It drives the starter tour, the
+/// early one-a-day suggestion cap and how fast exploring settles, so a person who used the app for two days and then
+/// went quiet for twelve comes back still in their first fortnight rather than "graduated" with almost nothing learned.
+/// Before any active day is recorded it falls back to calendar days since the first run.
 int? profileAgeInDays(UserProfile profile, {DateTime? now}) {
+  final current = now ?? DateTime.now();
+  if (profile.activeDays.isNotEmpty) {
+    final today = dayKey(current);
+    return profile.activeDays.where((day) => day.compareTo(today) < 0).length;
+  }
   final started = profile.firstRunAt;
   if (started == null) return null;
-  return (now ?? DateTime.now()).difference(started).inDays;
+  return current.difference(started).inDays;
 }
