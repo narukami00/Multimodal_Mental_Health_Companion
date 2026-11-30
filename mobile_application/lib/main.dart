@@ -122,29 +122,35 @@ Future<void> main() async {
   final habitController = HabitController(preferences: preferences);
   await habitController.load();
 
-  // Restore the daily reminder in case the OS dropped it (for example after a
-  // reboot or an app update). If the user has been away a long time, stop
-  // nudging them instead: the reminder only ever gets quieter, never louder.
+  // Keep the daily reminder's run of single notifications topped up while the app is in use, and stop it once
+  // someone has been away for the lapse period. "Away" means no check-in *and* no use of the app: someone who only
+  // talks with Sol is still around. The run itself also expires on its own if the app is never opened again, so
+  // nobody is nudged for weeks while away. The reminder only ever gets quieter, never louder.
   await CheckInReminderService.instance.initialize();
-  final daysSinceLastCheckIn = ReminderLapsePolicy.daysSince(
-    sessionController.lastCheckInAt,
-  );
-  if (ReminderLapsePolicy.shouldPauseReminder(daysSinceLastCheckIn)) {
-    if (profileController.profile.reminderEnabled) {
-      await profileController.setReminderEnabled(false);
-    }
-    await CheckInReminderService.instance.cancel();
-  } else if (profileController.profile.reminderEnabled) {
-    final result = await CheckInReminderService.instance.scheduleDaily(
-      minutesPastMidnight: profileController.profile.reminderMinutes,
-      displayName: profileController.profile.displayName,
+  Future<void> refreshReminder() async {
+    final previousActive = await profileController.markActive();
+    final daysAway = ReminderLapsePolicy.daysSince(
+      ReminderLapsePolicy.lastPresence(sessionController.lastCheckInAt, previousActive),
     );
-    if (!result.isScheduled) {
-      // Keep the stored preference honest rather than claiming a reminder that
-      // is not actually registered with Android.
-      await profileController.setReminderEnabled(false);
+    if (ReminderLapsePolicy.shouldPauseReminder(daysAway)) {
+      if (profileController.profile.reminderEnabled) {
+        await profileController.setReminderEnabled(false);
+      }
+      await CheckInReminderService.instance.cancel();
+    } else if (profileController.profile.reminderEnabled) {
+      final result = await CheckInReminderService.instance.scheduleDaily(
+        minutesPastMidnight: profileController.profile.reminderMinutes,
+        displayName: profileController.profile.displayName,
+      );
+      if (!result.isScheduled) {
+        // Keep the stored preference honest rather than claiming a reminder that
+        // is not actually registered with Android.
+        await profileController.setReminderEnabled(false);
+      }
     }
   }
+
+  await refreshReminder();
   final suggestionController = SuggestionController(
     libraryRepository: AssetActivityLibraryRepository(),
     suggestionRepository: SharedPreferencesSuggestionRepository(preferences),
@@ -521,6 +527,7 @@ Future<void> main() async {
       chatController.notifyConversationIdle();
     },
     onResume: () {
+      unawaited(refreshReminder());
       unawaited(refreshCheckInWidget());
       unawaited(writeDownWaiting());
       unawaited(quickReplies.run());

@@ -16,6 +16,14 @@ abstract final class ReminderLapsePolicy {
     return today.difference(dateOnly(lastCheckIn)).inDays;
   }
 
+  /// The last sign that someone was around: the later of their last check-in and the last time the app was in use.
+  /// Null only when there is neither.
+  static DateTime? lastPresence(DateTime? lastCheckIn, DateTime? lastActive) {
+    if (lastCheckIn == null) return lastActive;
+    if (lastActive == null) return lastCheckIn;
+    return lastActive.isAfter(lastCheckIn) ? lastActive : lastCheckIn;
+  }
+
   /// Whether the reminder should be paused.
   ///
   /// A user who has never checked in is not "lapsing", so null means no.

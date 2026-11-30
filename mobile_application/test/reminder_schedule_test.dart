@@ -58,4 +58,34 @@ void main() {
       }
     });
   });
+
+  group('ReminderSchedule.upcomingRun', () {
+    const evening = 21 * 60;
+
+    test('covers the next fourteen days and no further', () {
+      final now = DateTime(2026, 12, 1, 9, 0);
+      final run = ReminderSchedule.upcomingRun(evening, days: 14, now: now);
+
+      expect(run, hasLength(14));
+      expect(run.first, DateTime(2026, 12, 1, 21, 0));
+      expect(run.last, DateTime(2026, 12, 14, 21, 0));
+    });
+
+    test('starts tomorrow when the time has passed, and still ends inside the window', () {
+      final now = DateTime(2026, 12, 1, 22, 0);
+      final run = ReminderSchedule.upcomingRun(evening, days: 14, now: now);
+
+      expect(run.first, DateTime(2026, 12, 2, 21, 0));
+      expect(run, hasLength(13));
+      expect(run.last, DateTime(2026, 12, 14, 21, 0));
+    });
+
+    test('keeps the wall-clock time across a month boundary', () {
+      final now = DateTime(2026, 1, 25, 8, 0);
+      final run = ReminderSchedule.upcomingRun(7 * 60 + 35, days: 14, now: now);
+
+      expect(run.every((at) => at.hour == 7 && at.minute == 35), isTrue);
+      expect(run.last, DateTime(2026, 2, 7, 7, 35));
+    });
+  });
 }

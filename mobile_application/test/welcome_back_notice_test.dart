@@ -134,5 +134,30 @@ void main() {
 
       expect(find.textContaining('No catch-up needed'), findsNothing);
     });
+
+    testWidgets('stays silent for someone who has kept using the app without checking in', (tester) async {
+      final repository = InMemorySessionRepository();
+      await repository.save(
+        SessionRecord(
+          id: 'old',
+          createdAt: DateTime.now().subtract(const Duration(days: 30)),
+          mode: CaptureMode.text,
+          mood: 'Steady',
+        ),
+      );
+      sessionController = SessionController(
+        repository: repository,
+        emotionAnalyzer: const MockEmotionAnalyzer(),
+      );
+      await sessionController.load();
+      await profileController.load();
+      // They were in the app yesterday (talking with Sol, say), then opened it again now.
+      await profileController.markActive(now: DateTime.now().subtract(const Duration(days: 1)));
+      await profileController.markActive();
+
+      await pumpNotice(tester);
+
+      expect(find.textContaining('No catch-up needed'), findsNothing);
+    });
   });
 }

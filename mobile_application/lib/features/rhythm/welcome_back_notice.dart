@@ -37,12 +37,16 @@ class _WelcomeBackNoticeState extends State<WelcomeBackNotice> {
   void initState() {
     super.initState();
 
-    final lastCheckIn = widget.sessionController.lastCheckInAt;
-    final daysSince = ReminderLapsePolicy.daysSince(lastCheckIn);
+    // Away means no check-in and no use of the app since; someone who only talks with Sol is not welcomed back.
+    final lastSeen = ReminderLapsePolicy.lastPresence(
+      widget.sessionController.lastCheckInAt,
+      widget.profileController.activeBeforeThisVisit,
+    );
+    final daysSince = ReminderLapsePolicy.daysSince(lastSeen);
 
     final shouldShow = WelcomeBackLadder.shouldShow(
       daysSinceLastCheckIn: daysSince,
-      lastCheckIn: lastCheckIn,
+      lastCheckIn: lastSeen,
       lastShownAt: widget.profileController.profile.welcomeBackShownAt,
     );
     if (!shouldShow) return;

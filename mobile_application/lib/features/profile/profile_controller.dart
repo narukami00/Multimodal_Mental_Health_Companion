@@ -345,6 +345,20 @@ class ProfileController extends ChangeNotifier {
     await _persist();
   }
 
+  DateTime? _activeBeforeThisVisit;
+
+  /// When the app was last in use before this visit (the value [markActive] replaced), or null on a first run.
+  DateTime? get activeBeforeThisVisit => _activeBeforeThisVisit;
+
+  /// Records that the app is in use now and returns when it was last in use before.
+  Future<DateTime?> markActive({DateTime? now}) async {
+    final previous = _profile.lastActiveAt;
+    _activeBeforeThisVisit = previous;
+    _profile = _profile.copyWith(lastActiveAt: now ?? DateTime.now());
+    await _persist();
+    return previous;
+  }
+
   /// Marks the welcome-back line as shown, so a lapse surfaces it once.
   Future<void> markWelcomeBackShown() async {
     _profile = _profile.copyWith(welcomeBackShownAt: DateTime.now());

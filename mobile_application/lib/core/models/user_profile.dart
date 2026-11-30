@@ -31,6 +31,7 @@ class UserProfile {
     this.emergencyContacts = const [],
     this.restDays = const [],
     this.welcomeBackShownAt,
+    this.lastActiveAt,
     this.recapSeenWeek,
     this.sleepStartMinutes,
     this.sleepEndMinutes,
@@ -117,6 +118,10 @@ class UserProfile {
 
   /// When the welcome-back line was last shown, so a lapse surfaces it once.
   final DateTime? welcomeBackShownAt;
+
+  /// When the app was last opened or brought back to the front. Together with the last check-in it says how long
+  /// someone has really been away: a person who only talks with Sol is still around.
+  final DateTime? lastActiveAt;
 
   /// The Monday ('yyyy-MM-dd') of the newest week whose recap was opened or dismissed on Today, so it is offered once.
   final String? recapSeenWeek;
@@ -224,6 +229,7 @@ class UserProfile {
     List<EmergencyContact>? emergencyContacts,
     List<String>? restDays,
     DateTime? welcomeBackShownAt,
+    DateTime? lastActiveAt,
     String? recapSeenWeek,
     int? sleepStartMinutes,
     int? sleepEndMinutes,
@@ -263,6 +269,7 @@ class UserProfile {
       emergencyContacts: emergencyContacts ?? this.emergencyContacts,
       restDays: restDays ?? this.restDays,
       welcomeBackShownAt: welcomeBackShownAt ?? this.welcomeBackShownAt,
+      lastActiveAt: lastActiveAt ?? this.lastActiveAt,
       recapSeenWeek: recapSeenWeek ?? this.recapSeenWeek,
       sleepStartMinutes: sleepStartMinutes ?? this.sleepStartMinutes,
       sleepEndMinutes: sleepEndMinutes ?? this.sleepEndMinutes,
@@ -308,6 +315,7 @@ class UserProfile {
           .toList(),
       'restDays': restDays,
       'welcomeBackShownAt': welcomeBackShownAt?.toIso8601String(),
+      'lastActiveAt': lastActiveAt?.toIso8601String(),
       'recapSeenWeek': recapSeenWeek,
       'sleepStartMinutes': sleepStartMinutes,
       'sleepEndMinutes': sleepEndMinutes,
@@ -357,6 +365,7 @@ class UserProfile {
       welcomeBackShownAt: DateTime.tryParse(
         map['welcomeBackShownAt'] as String? ?? '',
       ),
+      lastActiveAt: DateTime.tryParse(map['lastActiveAt'] as String? ?? ''),
       recapSeenWeek: map['recapSeenWeek'] as String?,
       sleepStartMinutes: _minuteOfDay(map['sleepStartMinutes']),
       sleepEndMinutes: _minuteOfDay(map['sleepEndMinutes']),
