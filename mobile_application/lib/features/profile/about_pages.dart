@@ -334,6 +334,18 @@ class AboutSolacePage extends StatelessWidget {
             'Talk with Sol, by text, voice or a call.',
             lead: 'Talk',
           ),
+          _Line(
+            Icons.graphic_eq_rounded,
+            kitCoral,
+            'Rough readings of how you sound, write or look, only if you allow them.',
+            lead: 'Notice',
+          ),
+          _Line(
+            Icons.park_outlined,
+            _green,
+            'A forest that grows as you check in, and good moments you choose to keep.',
+            lead: 'Grow',
+          ),
         ]),
         const KitLabel('WHAT IT IS NOT'),
         const _Grid([
@@ -364,7 +376,7 @@ class AboutSolacePage extends StatelessWidget {
           _Line(
             Icons.delete_outline_rounded,
             kitCoral,
-            'Delete entries and conversations one by one.',
+            'Delete any entry or conversation, or erase everything at once.',
             lead: 'Yours to remove',
           ),
         ]),
@@ -433,6 +445,16 @@ class AboutSolacePage extends StatelessWidget {
           style: TextStyle(
             fontSize: 11.5,
             fontWeight: FontWeight.w700,
+            color: kitMuted,
+          ),
+        ),
+        const SizedBox(height: 4),
+        const SelectableText(
+          'Open source (MIT): github.com/narukami00/Multimodal_Mental_Health_Companion',
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontSize: 11,
+            fontWeight: FontWeight.w600,
             color: kitMuted,
           ),
         ),
@@ -596,8 +618,6 @@ class FaqPage extends StatelessWidget {
       title: 'Frequently asked',
       subtitle: 'Tap a question.',
       children: const [
-        _DraftBanner('These questions are placeholders.'),
-        SizedBox(height: 12),
         _Faq(
           icon: Icons.psychology_alt_outlined,
           color: kitCoral,
@@ -611,32 +631,74 @@ class FaqPage extends StatelessWidget {
           color: _green,
           question: 'Where are my reflections stored?',
           answer:
-              'On this device. An optional Firebase account identifies you to online features; signing in does not upload or restore your history. Conversations '
-              'with Sol are sent to the companion service to be answered.',
+              'On this device, encrypted. An optional account identifies you to online features; signing in does not '
+              'upload or restore your history. Conversations with Sol are sent to the companion server to be answered.',
         ),
         _Faq(
-          icon: Icons.ios_share_rounded,
+          icon: Icons.dns_outlined,
           color: _blue,
-          question: 'Can I take my data somewhere else?',
+          question: 'What is the companion server?',
           answer:
-              'Yes. Export gives you a formatted journal or a complete '
-              'backup.',
+              'The computer that runs Sol\'s conversations, voice calls and emotion readings. It can be your own '
+              'computer on your network. Without it, check-ins, journals, suggestions and the forest all still work.',
+        ),
+        _Faq(
+          icon: Icons.graphic_eq_rounded,
+          color: kitCoral,
+          question: 'How accurate are the emotion readings?',
+          answer:
+              'They are rough estimates, not facts. They are fairly good on clear speech and much less sure in '
+              'everyday conversation, so the app stays quiet when it is unsure and Sol only uses them as soft hints. '
+              'You can correct any reading, or turn readings off in What Sol remembers.',
+        ),
+        _Faq(
+          icon: Icons.videocam_off_outlined,
+          color: _blue,
+          question: 'Does the camera record me?',
+          answer:
+              'No. Only if you allow it, live frames are read in memory to estimate emotion and are never saved as '
+              'pictures or video. Turn it off any time in What Sol remembers.',
+        ),
+        _Faq(
+          icon: Icons.bookmark_border_rounded,
+          color: kitAmber,
+          question: 'What are moments?',
+          answer:
+              'Good things you mentioned. Sol may ask whether you want to keep one; nothing is saved unless you say '
+              'yes, and you can delete any moment. Sol never offers to keep anything about health, loss or money.',
+        ),
+        _Faq(
+          icon: Icons.park_outlined,
+          color: _green,
+          question: 'How does the forest grow?',
+          answer:
+              'Each check-in waters it, and a voice or video journal waters it a little more. Days away never make '
+              'it smaller, and deleting an entry does not take any growth back.',
         ),
         _Faq(
           icon: Icons.lightbulb_outline_rounded,
           color: kitAmber,
           question: 'Why am I seeing this suggestion?',
           answer:
-              'The How Solace decides page explains the reasoning, and '
-              'lists anything currently withheld from you.',
+              'In your first two weeks of use, ideas are a varied tour, nudged by your answers to the short check. '
+              'After that they follow what has helped you. The How Solace decides page explains the reasoning and '
+              'lists anything currently withheld.',
         ),
         _Faq(
           icon: Icons.replay_rounded,
           color: kitCoral,
           question: 'I said I did not want something. Why is it still here?',
           answer:
-              'Declines are remembered for a set period and then the '
-              'suggestion is allowed to return.',
+              'A "not now" is remembered for a while and then the idea may return. To keep a kind of idea out for '
+              'good, add it to Never suggest in your preferences.',
+        ),
+        _Faq(
+          icon: Icons.notifications_paused_outlined,
+          color: _blue,
+          question: 'Why did my reminder stop?',
+          answer:
+              'If Solace has not been opened for two weeks, the daily reminder goes quiet on its own, so you are not '
+              'nudged while you are away. Turn it back on in the reminder settings whenever you like.',
         ),
         _Faq(
           icon: Icons.wifi_off_rounded,
@@ -648,6 +710,22 @@ class FaqPage extends StatelessWidget {
               'models (Permissions & privacy): they are kept on your phone '
               'and read when your companion server is back. A live '
               'conversation needs a connection.',
+        ),
+        _Faq(
+          icon: Icons.ios_share_rounded,
+          color: _green,
+          question: 'Can I take my data somewhere else, or delete it all?',
+          answer:
+              'Yes. Export gives you a formatted journal or a complete backup you can bring back on a new phone. '
+              'Erase everything removes all of it from this phone and starts fresh.',
+        ),
+        _Faq(
+          icon: Icons.code_rounded,
+          color: kitMuted,
+          question: 'Is the code available?',
+          answer:
+              'Yes. Solace is open source under the MIT licence, at '
+              'github.com/narukami00/Multimodal_Mental_Health_Companion.',
         ),
       ],
     );
