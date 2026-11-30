@@ -61,6 +61,8 @@ FACT_EXTRACTION_INSTRUCTION = (
     "Read ONLY what the USER actually stated about themselves (name, studies/work, pets, living situation, family/friends, hobbies, routines, clear preferences).\n"
     "Rules:\n"
     "- Return concise atomic facts in short third-person style without 'The user' bloat (e.g., 'Has a dog named Milo', 'Studies computer science', 'Prefers herbal tea at night').\n"
+    "- A fact about someone else in their life names that person first ('Sister is studying medicine', 'Best friend Tanvir lives in Sylhet'). Never turn what another person did into the user's own fact.\n"
+    "- Only lasting facts about their life. Skip one-off events of today or this week ('went for a walk this evening').\n"
     "- NEVER include assistant suggestions, temporary feelings ('felt tired today'), clinical diagnoses, medical/crisis topics, or guesses.\n"
     "- Do NOT repeat facts already listed under Existing Facts.\n"
     "- Return at most 4 short facts, each under 100 characters.\n"
@@ -72,7 +74,7 @@ IDENTITY_SUMMARY_INSTRUCTION = (
     "Rules:\n"
     "- Refer to them naturally ('They ...').\n"
     "- Keep it concise (under 220 characters total), plain prose only, no bullet points, no markdown, and no invented details.\n"
-    "- Only state facts present in the list."
+    "- Only state facts present in the list. A fact about someone else stays about them ('Their sister ...')."
 )
 
 
@@ -201,6 +203,52 @@ def parse_extracted_facts(raw: str) -> List[str]:
     return [f for f in facts if isinstance(f, str)]
 
 
+# One-off events are not lasting facts about a life ("Went for a walk by the lake this evening").
+_ONE_OFF = re.compile(
+    r"\b(?:today|tonight|this (?:morning|afternoon|evening)|yesterday|just now|right now|earlier today)\b",
+    re.IGNORECASE,
+)
+
+_RELATION = (
+    r"(?:sister|brother|mum|mom|mother|dad|father|parents?|friend|cousin|wife|husband|partner|girlfriend|boyfriend|"
+    r"son|daughter|aunt|uncle|grandma|grandmother|grandpa|grandfather|nanu|nani|niece|nephew|roommate|flatmate|"
+    r"boss|manager|teacher|colleague|neighbou?r)"
+)
+_THEIR_PERSON = re.compile(r"\bmy\s+(?:(?:little|older|younger|big|best|elder|baby)\s+)?(" + _RELATION + r")\b")
+_FIRST_PERSON = frozenset("i i'm i've i'd i'll we we're we've me".split())
+
+
+def about_someone_else(fact: str, user_text: str) -> Optional[str]:
+    """Who a fact is really about, when the person's own sentence was about someone else.
+
+    "Oh and my little sister topped her class" is about the sister: the first thing the fact describes ("topped")
+    comes after "my little sister" with no "I" or "we" before it. Returns that relation ("sister"), or None when the
+    sentence is about the person themselves ("I took my sister to the park", "Went for a walk with my cousin").
+    """
+    fact_words = [w for w in extract_words(fact) if w not in _WEAK_FACT_WORDS and len(w) > 2]
+    if not fact_words:
+        return None
+    best, best_hits = "", 0
+    for sentence in re.split(r"(?<=[.!?])\s+", user_text):
+        words = set(extract_words(sentence))
+        hits = sum(1 for w in fact_words if w in words)
+        if hits > best_hits:
+            best, best_hits = sentence, hits
+    if not best:
+        return None
+    words = extract_words(best)
+    first = next((i for i, w in enumerate(words) if w in fact_words and not re.fullmatch(_RELATION, w)), None)
+    if first is None:
+        return None
+    before = " ".join(words[:first])
+    match = _THEIR_PERSON.search(before)
+    if not match:
+        return None
+    if any(w in _FIRST_PERSON for w in before[: match.start()].split()):
+        return None
+    return match.group(1)
+
+
 def validate_extracted_facts(
     candidates: Sequence[str],
     turns: Sequence[Dict[str, str]],
@@ -229,6 +277,12 @@ def validate_extracted_facts(
         if len(line) < 8:
             continue
         if _INSTRUCTION_RE.search(line) or is_sensitive(line):
+            continue
+        if _ONE_OFF.search(line):
+            continue
+        # Something a sister or a friend did is theirs: keep it only if the fact says whose it is.
+        relation = about_someone_else(line, user_text)
+        if relation and relation not in extract_words(line):
             continue
         content_words = [
             w for w in extract_words(line)
