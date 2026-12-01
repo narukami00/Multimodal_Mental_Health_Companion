@@ -1,0 +1,71 @@
+=== Step 1, selection on val only: leave-one-training-corpus-out (mean over folds) ===
+           model score                 mode  worst_heldout_cov  mean_cov  mean_size
+   balanced LoRA   APS                class              0.866     0.902      2.592
+   balanced LoRA   APS class x worst-corpus              0.926     0.939      2.868
+   balanced LoRA   APS               pooled              0.872     0.891      2.091
+   balanced LoRA   APS         worst-corpus              0.909     0.936      2.484
+   balanced LoRA   LAC                class              0.716     0.893      2.269
+   balanced LoRA   LAC class x worst-corpus              0.858     0.935      2.491
+   balanced LoRA   LAC               pooled              0.715     0.888      1.594
+   balanced LoRA   LAC         worst-corpus              0.797     0.912      1.761
+   balanced+ctx3   APS                class              0.877     0.903      2.413
+   balanced+ctx3   APS class x worst-corpus              0.923     0.940      2.767
+   balanced+ctx3   APS               pooled              0.875     0.890      2.026
+   balanced+ctx3   APS         worst-corpus              0.911     0.934      2.371
+   balanced+ctx3   LAC                class              0.591     0.865      2.038
+   balanced+ctx3   LAC class x worst-corpus              0.795     0.921      2.398
+   balanced+ctx3   LAC               pooled              0.626     0.869      1.436
+   balanced+ctx3   LAC         worst-corpus              0.740     0.901      1.623
+encoder baseline   APS                class              0.853     0.899      2.564
+encoder baseline   APS class x worst-corpus              0.947     0.962      3.750
+encoder baseline   APS               pooled              0.891     0.903      1.987
+encoder baseline   APS         worst-corpus              0.908     0.919      2.110
+encoder baseline   LAC                class              0.700     0.883      2.070
+encoder baseline   LAC class x worst-corpus              0.897     0.949      3.228
+encoder baseline   LAC               pooled              0.701     0.885      1.654
+encoder baseline   LAC         worst-corpus              0.780     0.910      1.826
+      plain LoRA   APS                class              0.873     0.903      2.641
+      plain LoRA   APS class x worst-corpus              0.929     0.941      2.949
+      plain LoRA   APS               pooled              0.869     0.894      1.926
+      plain LoRA   APS         worst-corpus              0.894     0.927      2.251
+      plain LoRA   LAC                class              0.765     0.898      2.249
+      plain LoRA   LAC class x worst-corpus              0.891     0.937      2.570
+      plain LoRA   LAC               pooled              0.755     0.896      1.612
+      plain LoRA   LAC         worst-corpus              0.885     0.935      1.948
+
+selected (val only, MELD never used): {'balanced LoRA': ('APS', 'worst-corpus'), 'balanced+ctx3': ('APS', 'worst-corpus'), 'encoder baseline': ('APS', 'worst-corpus'), 'plain LoRA': ('APS', 'class x worst-corpus')}
+
+=== Step 2, MELD (unseen), calibrated on all val clips, mean over folds ===
+           model score                 mode   cov  size  worst_class  neutral  happy   sad  angry  fear  disgust  surprise  selected
+   balanced LoRA   APS                class 0.917 4.376        0.778    0.889  0.950 0.847  0.983 0.812    0.885     0.994     False
+   balanced LoRA   APS class x worst-corpus 0.979 5.588        0.850    0.980  0.978 0.952  0.993 0.928    0.947     0.996     False
+   balanced LoRA   APS               pooled 0.913 3.698        0.656    0.904  0.968 0.840  0.974 0.656    0.806     0.927     False
+   balanced LoRA   APS         worst-corpus 0.967 4.788        0.792    0.961  0.989 0.947  0.993 0.792    0.921     0.981      True
+   balanced LoRA   LAC                class 0.845 3.503        0.708    0.784  0.936 0.730  0.928 0.732    0.832     0.996     False
+   balanced LoRA   LAC class x worst-corpus 0.943 4.765        0.822    0.918  0.965 0.938  0.982 0.848    0.938     0.994     False
+   balanced LoRA   LAC               pooled 0.848 2.721        0.545    0.819  0.948 0.728  0.928 0.548    0.709     0.909     False
+   balanced LoRA   LAC         worst-corpus 0.885 3.139        0.584    0.862  0.967 0.791  0.954 0.584    0.785     0.928     False
+   balanced+ctx3   APS                class 0.885 3.743        0.645    0.866  0.952 0.720  0.944 0.668    0.776     0.990     False
+   balanced+ctx3   APS class x worst-corpus 0.959 4.923        0.739    0.959  0.980 0.898  0.982 0.828    0.868     0.989     False
+   balanced+ctx3   APS               pooled 0.866 3.120        0.448    0.862  0.973 0.720  0.934 0.448    0.656     0.880     False
+   balanced+ctx3   APS         worst-corpus 0.933 4.095        0.576    0.933  0.988 0.854  0.975 0.576    0.800     0.958      True
+   balanced+ctx3   LAC                class 0.826 3.108        0.550    0.787  0.951 0.593  0.894 0.564    0.679     0.992     False
+   balanced+ctx3   LAC class x worst-corpus 0.921 4.149        0.677    0.911  0.963 0.842  0.942 0.732    0.829     0.993     False
+   balanced+ctx3   LAC               pooled 0.814 2.402        0.352    0.803  0.965 0.581  0.893 0.352    0.515     0.880     False
+   balanced+ctx3   LAC         worst-corpus 0.855 2.758        0.388    0.848  0.979 0.656  0.921 0.388    0.612     0.912     False
+encoder baseline   APS                class 0.790 3.399        0.259    0.785  0.915 0.603  0.821 0.304    0.276     0.939     False
+encoder baseline   APS class x worst-corpus 0.937 5.258        0.450    0.947  0.996 0.900  0.934 0.756    0.450     0.989     False
+encoder baseline   APS               pooled 0.739 2.494        0.072    0.820  0.983 0.591  0.758 0.072    0.135     0.375     False
+encoder baseline   APS         worst-corpus 0.776 2.735        0.088    0.863  0.988 0.643  0.804 0.088    0.179     0.415      True
+encoder baseline   LAC                class 0.764 2.925        0.174    0.758  0.971 0.514  0.790 0.244    0.176     0.884     False
+encoder baseline   LAC class x worst-corpus 0.886 4.718        0.341    0.863  0.996 0.838  0.929 0.660    0.353     0.987     False
+encoder baseline   LAC               pooled 0.702 2.187        0.032    0.797  0.997 0.490  0.706 0.032    0.065     0.285     False
+encoder baseline   LAC         worst-corpus 0.755 2.450        0.048    0.861  0.999 0.574  0.759 0.048    0.115     0.342     False
+      plain LoRA   APS                class 0.891 4.372        0.756    0.844  0.940 0.845  0.961 0.756    0.921     0.999     False
+      plain LoRA   APS class x worst-corpus 0.966 5.345        0.842    0.959  0.989 0.921  0.977 0.900    0.950     0.995      True
+      plain LoRA   APS               pooled 0.875 3.294        0.528    0.872  0.987 0.834  0.953 0.528    0.753     0.752     False
+      plain LoRA   APS         worst-corpus 0.935 4.062        0.600    0.942  1.000 0.906  0.978 0.600    0.862     0.860     False
+      plain LoRA   LAC                class 0.838 3.654        0.728    0.763  0.937 0.751  0.924 0.796    0.856     0.995     False
+      plain LoRA   LAC class x worst-corpus 0.930 4.887        0.856    0.898  0.972 0.895  0.957 0.940    0.956     0.995     False
+      plain LoRA   LAC               pooled 0.801 2.429        0.416    0.792  0.992 0.705  0.885 0.416    0.606     0.649     False
+      plain LoRA   LAC         worst-corpus 0.872 3.063        0.496    0.871  0.998 0.808  0.936 0.496    0.732     0.765     False
