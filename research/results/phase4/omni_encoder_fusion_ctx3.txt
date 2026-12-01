@@ -1,0 +1,11 @@
+                                                              w  macro_f1    uar    acc    wf1  folds
+omni               model             corr        split                                               
+lora-balanced-ctx3 encoder only      -MELD batch external  0.00     0.301  0.348  0.380  0.400      5
+                                     raw         external  0.00     0.216  0.261  0.340  0.322      5
+                                                 test      0.00     0.598  0.558  0.657  0.646      5
+                   fusion (w on val) -MELD batch external  0.42     0.383  0.485  0.437  0.453      5
+                                     raw         external  0.42     0.310  0.334  0.414  0.411      5
+                                                 test      0.42     0.635  0.601  0.688  0.681      5
+                   omni only         -MELD batch external  1.00     0.397  0.503  0.449  0.464      5
+                                     raw         external  1.00     0.416  0.436  0.494  0.492      5
+                                                 test      1.00     0.594  0.597  0.644  0.648      5
