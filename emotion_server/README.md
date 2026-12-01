@@ -25,6 +25,25 @@ Set `SOLACE_EMOTION_ARTIFACTS_DIR` to the directory containing `heads_s0.pt` thr
 
 The checkpoints use audio vectors of 10,752 values, text vectors of 3,072 values and optional face vectors of 1,400 values. Five production heads are averaged and temperature-scaled for each available-modality pattern. Default inference normalization uses MOSEI reference statistics; this creates domain-shift limitations.
 
+## Quick start (an existing machine)
+
+1. Copy `local.env.example` to `local.env` (gitignored) and fill in the Python that has the runtime packages and the
+   models folder. The trained heads go in `artifacts\` (gitignored; the default `SOLACE_EMOTION_ARTIFACTS_DIR`).
+2. `.\start_emotion_service.ps1 -CheckOnly` verifies the encoders and the heads against `artifact_manifest.json`.
+3. `.\start_emotion_service.ps1` (add `-Face` for the server-side camera model), or start everything with the repo's
+   `start_solace.bat`, which reads the same `local.env` and switches the companion's emotion cue on when the service answers.
+
+`artifacts\model_card.json` (written by the export script) records which recipe and data produced the heads, with their
+validation and test scores. If the heads are missing, the service cannot start: retrain them (below) rather than
+looking for the old ones. Keep a copy of `artifacts\` outside this machine; it is small (about 85 MB).
+
+## Retraining
+
+The training code lives with the research pipeline, outside this repository (path in `local.env` comments on the
+workstation). The order is: feature extraction (`embed_audio_fast.py` for WavLM + Whisper, `embed_full.py --model
+egemma-text`, `cache_faces_v2.py`), then `train_v1.py` (ablations on the val splits, then `--final`), then
+`export_v1.py`, which writes `artifacts\` and updates `artifact_manifest.json`.
+
 ## Setup and run
 
 Use an isolated Python environment. `environment-observed.txt` records versions inspected from source environment metadata; it is **not** a complete tested lock. That environment used Python 3.13.4 with dependencies spread across two environments. `requirements.txt` supplies runtime dependency bounds; a clean installation and exact lock still need validation. CUDA wheel installation depends on the target machine.
