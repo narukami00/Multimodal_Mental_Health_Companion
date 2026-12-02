@@ -393,8 +393,8 @@ class _Step extends StatelessWidget {
   }
 }
 
-/// Every kind of activity with three dots: one filled per try that has a before and an after, up to the
-/// three it waits for. Shows what is still missing instead of leaving the tab blank.
+/// Every kind of activity with a 3-segment progress bar: filled once per try with both before and after
+/// mood words, up to the three tries needed to surface what helped.
 class _ProgressGrid extends StatelessWidget {
   const _ProgressGrid({required this.progress});
 
@@ -402,60 +402,76 @@ class _ProgressGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final readyCount = ActivityType.values
+        .where((t) => (progress[t] ?? 0) >= 3)
+        .length;
     return InsightCard(
       key: const ValueKey('helps-progress'),
-      child: Wrap(
-        alignment: WrapAlignment.spaceEvenly,
-        spacing: 12,
-        runSpacing: 14,
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          for (final type in ActivityType.values)
-            SizedBox(
-              width: 88,
-              child: Column(
-                children: [
-                  SizedBox(
-                    width: 52,
-                    height: 52,
-                    child: ActivityArt(
-                      type: type,
-                      animate: false,
-                      progress: 0.3,
-                      circle: true,
+          Row(
+            children: [
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Try any kind 3 times',
+                      style: TextStyle(
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w800,
+                        color: insightInk,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    _label(type),
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w700,
-                      color: insightInk,
+                    SizedBox(height: 2),
+                    Text(
+                      'Unlocks what tends to lift you',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: insightSoft,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 4),
-                  Row(
-                    key: ValueKey('progress-${type.name}'),
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      for (var i = 0; i < 3; i++)
-                        Container(
-                          width: 9,
-                          height: 9,
-                          margin: const EdgeInsets.symmetric(horizontal: 2),
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: i < (progress[type] ?? 0)
-                                ? const Color(0xFFFFB534)
-                                : const Color(0xFFEDE4CF),
-                          ),
-                        ),
-                    ],
-                  ),
-                ],
+                  ],
+                ),
               ),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
+                decoration: BoxDecoration(
+                  color: readyCount > 0
+                      ? const Color(0xFFFFF3D6)
+                      : const Color(0xFFF5EFE2),
+                  borderRadius: BorderRadius.circular(99),
+                ),
+                child: Text(
+                  '$readyCount/${ActivityType.values.length} ready',
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w800,
+                    color: readyCount > 0
+                        ? const Color(0xFF9C6615)
+                        : insightSoft,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          const Divider(height: 1, color: insightLine),
+          const SizedBox(height: 6),
+          for (var idx = 0; idx < ActivityType.values.length; idx++) ...[
+            if (idx > 0) const Divider(height: 1, color: insightLine),
+            _ProgressRow(
+              type: ActivityType.values[idx],
+              label: _label(ActivityType.values[idx]),
+              count: progress[ActivityType.values[idx]] ?? 0,
             ),
+          ],
         ],
       ),
     );
@@ -470,4 +486,119 @@ class _ProgressGrid extends StatelessWidget {
     ActivityType.learning => 'Learn',
     ActivityType.productivity => 'Small task',
   };
+}
+
+class _ProgressRow extends StatelessWidget {
+  const _ProgressRow({
+    required this.type,
+    required this.label,
+    required this.count,
+  });
+
+  final ActivityType type;
+  final String label;
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    final ready = count >= 3;
+    final clamped = count.clamp(0, 3);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 36,
+            height: 36,
+            child: ActivityArt(
+              type: type,
+              animate: false,
+              progress: 0.3,
+              circle: true,
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  label,
+                  style: const TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w800,
+                    color: insightInk,
+                  ),
+                ),
+                const SizedBox(height: 5),
+                Row(
+                  key: ValueKey('progress-${type.name}'),
+                  children: [
+                    for (var i = 0; i < 3; i++) ...[
+                      if (i > 0) const SizedBox(width: 4),
+                      Expanded(
+                        child: Container(
+                          height: 6,
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(99),
+                            color: i < clamped
+                                ? (ready
+                                      ? const Color(0xFF4B9E68)
+                                      : const Color(0xFFFFB534))
+                                : const Color(0xFFEDE4CF),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 12),
+          if (ready)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              decoration: BoxDecoration(
+                color: const Color(0xFFE6F4EB),
+                borderRadius: BorderRadius.circular(99),
+              ),
+              child: const Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.check_rounded,
+                    size: 13,
+                    color: Color(0xFF2E7D4F),
+                  ),
+                  SizedBox(width: 3),
+                  Text(
+                    'Ready',
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w800,
+                      color: Color(0xFF2E7D4F),
+                    ),
+                  ),
+                ],
+              ),
+            )
+          else
+            SizedBox(
+              width: 44,
+              child: Text(
+                '$clamped/3',
+                textAlign: TextAlign.right,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w800,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                  color: clamped > 0 ? const Color(0xFFB57A12) : insightMuted,
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
 }

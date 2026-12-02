@@ -1,12 +1,16 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:solace_mobile/core/models/activity.dart';
 import 'package:solace_mobile/core/models/suggestion_record.dart';
+import 'package:solace_mobile/data/repositories/asset_activity_library_repository.dart';
+import 'package:solace_mobile/data/repositories/in_memory_suggestion_repository.dart';
 import 'package:solace_mobile/domain/insights/what_helped.dart';
 import 'package:solace_mobile/domain/library/activity_stats.dart';
 import 'package:solace_mobile/features/art/activity_art.dart';
 import 'package:solace_mobile/features/art/checkin_art.dart';
 import 'package:solace_mobile/features/library/activity_library_page.dart';
+import 'package:solace_mobile/features/suggestions/suggestion_controller.dart';
 
 SuggestionRecord _rec(
   String id,
@@ -148,6 +152,56 @@ void main() {
       await tester.tap(tiles.first);
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('idea-art')), findsNothing);
+    });
+
+    testWidgets('hides legacy star ratings even when stored records have ratings', (tester) async {
+      rootBundle.evict(AssetActivityLibraryRepository.assetPath);
+      tester.view.physicalSize = const Size(1080, 2600);
+      tester.view.devicePixelRatio = 2.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      final repo = InMemorySuggestionRepository();
+      await repo.saveRecord(
+        SuggestionRecord(
+          id: 'rated-1',
+          activityId: 'movement-001',
+          shownAt: DateTime(2026, 10, 10),
+          contextTags: const [],
+          status: SuggestionStatus.shown,
+          done: true,
+          rating: 5,
+          moodBefore: 'Wobbly',
+          moodAfter: 'Steady',
+        ),
+      );
+      final controller = SuggestionController(
+        libraryRepository: AssetActivityLibraryRepository(),
+        suggestionRepository: repo,
+      );
+      await controller.load();
+
+      await tester.pumpWidget(
+        MaterialApp(home: ActivityLibraryPage(suggestionController: controller)),
+      );
+      for (var i = 0; i < 10; i++) {
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
+        await tester.pump();
+        if (find.byKey(const ValueKey('idea-movement-001')).evaluate().isNotEmpty) {
+          break;
+        }
+      }
+
+      expect(find.byKey(const ValueKey('library-summary')), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('idea-movement-001')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.byKey(const ValueKey('idea-details')), findsOneWidget);
+      expect(find.byKey(const ValueKey('idea-rating')), findsNothing);
+      expect(find.byIcon(Icons.star_rounded), findsNothing);
+      expect(find.byIcon(Icons.star_outline_rounded), findsNothing);
     });
   });
 }

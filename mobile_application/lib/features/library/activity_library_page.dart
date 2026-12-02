@@ -41,7 +41,7 @@ String _ago(DateTime at, DateTime now) {
 
 /// The reviewed starter ideas as a gallery: a row of kinds to filter by, then each idea by name with
 /// whether (and how often) you have tried it. Tapping one opens its painted scene and what you told
-/// the app about it: how many times, how it was rated, how you said you felt afterwards.
+/// the app about it: how many times and how you said you felt afterwards.
 class ActivityLibraryPage extends StatefulWidget {
   const ActivityLibraryPage({this.suggestionController, super.key});
 
@@ -533,33 +533,6 @@ class _Details extends StatelessWidget {
                   fontWeight: FontWeight.w700,
                   color: AppColors.mutedInk,
                 ),
-              ),
-            ],
-            if (stats.averageRating != null) ...[
-              const SizedBox(height: 10),
-              Row(
-                key: const ValueKey('idea-rating'),
-                children: [
-                  for (var s = 1; s <= 5; s++)
-                    Icon(
-                      s <= stats.averageRating!.round()
-                          ? Icons.star_rounded
-                          : Icons.star_outline_rounded,
-                      size: 20,
-                      color: const Color(0xFFFFB534),
-                    ),
-                  const SizedBox(width: 8),
-                  Text(
-                    stats.ratedCount == 1
-                        ? 'your rating'
-                        : 'average of ${stats.ratedCount} ratings',
-                    style: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.mutedInk,
-                    ),
-                  ),
-                ],
               ),
             ],
             if (stats.compared > 0) ...[

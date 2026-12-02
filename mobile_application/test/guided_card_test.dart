@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:solace_mobile/core/models/activity.dart';
+import 'package:solace_mobile/core/models/suggestion_record.dart';
 import 'package:solace_mobile/data/contracts/activity_library_repository.dart';
 import 'package:solace_mobile/data/repositories/in_memory_suggestion_repository.dart';
 import 'package:solace_mobile/domain/recommendations/recommendation_engine.dart';
@@ -124,5 +125,59 @@ void main() {
       await tester.pumpWidget(MaterialApp(home: Center(child: GuideGlyph(guide: guide))));
       expect(tester.takeException(), isNull, reason: guide.name);
     }
+  });
+
+  testWidgets('renders compact guided grid labels and 3-try progress rows', (tester) async {
+    tester.view.physicalSize = const Size(1080, 2600);
+    tester.view.devicePixelRatio = 2.0;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+
+    final repo = InMemorySuggestionRepository();
+    final c = SuggestionController(
+      libraryRepository: _Library([
+        _activity('breath', guide: ExerciseGuide.breathing),
+        _activity('ground', guide: ExerciseGuide.grounding),
+      ]),
+      suggestionRepository: repo,
+    );
+    await c.load();
+    await c.warmUp();
+
+    await tester.pumpWidget(host(c, start: (_) {}));
+    await tester.pump();
+
+    expect(find.text('5 Breaths'), findsOneWidget);
+    expect(find.text('5-4-3-2-1'), findsOneWidget);
+    expect(find.text('2 quick'), findsOneWidget);
+    expect(find.text('3 min'), findsNWidgets(2));
+    expect(find.byKey(const ValueKey('helps-progress')), findsOneWidget);
+    expect(find.text('0/7 ready'), findsOneWidget);
+    for (final type in ActivityType.values) {
+      expect(find.byKey(ValueKey('progress-${type.name}')), findsOneWidget);
+    }
+
+    for (var i = 0; i < 3; i++) {
+      await repo.saveRecord(
+        SuggestionRecord(
+          id: 'done-$i',
+          activityId: 'breath',
+          shownAt: DateTime(2026, 10, 1 + i),
+          contextTags: const [],
+          status: SuggestionStatus.shown,
+          done: true,
+          moodBefore: 'Wobbly',
+          moodAfter: 'Steady',
+        ),
+      );
+    }
+    await c.load();
+
+    await tester.pumpWidget(host(c, start: (_) {}));
+    await tester.pump();
+    expect(find.text('1/7 ready'), findsOneWidget);
+    expect(find.text('Ready'), findsOneWidget);
   });
 }
