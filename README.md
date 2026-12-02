@@ -192,9 +192,9 @@ python scripts/verify_release.py
 | Suite | Result |
 |---|---|
 | `flutter analyze` | 0 issues |
-| Flutter unit and widget tests | 1,657 passed, 2 skipped |
-| Companion server (auth, sessions, memory, safety, turn detection, journal API, LLM streaming) | 151 passed |
-| Emotion server cue rules | 23 passed |
+| Flutter unit and widget tests | 1,743 passed, 2 skipped |
+| Companion server, every model-free suite (auth, sessions, memory, safety, turn detection, journal API, LLM, TTS text, video socket) | 363 passed |
+| Emotion server (cue rules, pooling, face read, API bounds; mock engine) | 55 passed |
 
 GitHub Actions runs four jobs on every push to `main`: the companion tests and memory benchmark, the emotion tests with
 a mock API boot, Flutter analysis and tests, and a Docker Compose smoke test that waits for both health checks.
