@@ -1,0 +1,74 @@
+{
+  "run": "late-ftctx-wavlm_large_clip_b16_roberta_large",
+  "chosen_on": "mean val macro-F1",
+  "sources": [
+    "ft-audio-wavlm_large-mlp-ce",
+    "ft-video-clip_b16-mlp-ce",
+    "uni-text-roberta_large@ctx3-mlp-ce"
+  ],
+  "encoders": {
+    "audio": "wavlm_large",
+    "video": "clip_b16",
+    "text": "roberta_large@ctx3"
+  },
+  "fusion": "late_prob",
+  "head": "mlp",
+  "loss": "ce",
+  "weights": {
+    "s0_f0": {
+      "ft-audio-wavlm_large-mlp-ce": 0.3,
+      "ft-video-clip_b16-mlp-ce": 0.3,
+      "uni-text-roberta_large@ctx3-mlp-ce": 0.4
+    },
+    "s0_f1": {
+      "ft-audio-wavlm_large-mlp-ce": 0.4,
+      "ft-video-clip_b16-mlp-ce": 0.2,
+      "uni-text-roberta_large@ctx3-mlp-ce": 0.4
+    },
+    "s0_f2": {
+      "ft-audio-wavlm_large-mlp-ce": 0.3,
+      "ft-video-clip_b16-mlp-ce": 0.3,
+      "uni-text-roberta_large@ctx3-mlp-ce": 0.4
+    },
+    "s0_f3": {
+      "ft-audio-wavlm_large-mlp-ce": 0.3,
+      "ft-video-clip_b16-mlp-ce": 0.2,
+      "uni-text-roberta_large@ctx3-mlp-ce": 0.5
+    },
+    "s0_f4": {
+      "ft-audio-wavlm_large-mlp-ce": 0.4,
+      "ft-video-clip_b16-mlp-ce": 0.2,
+      "uni-text-roberta_large@ctx3-mlp-ce": 0.4
+    }
+  },
+  "val_f1": {
+    "mean": 0.6244455368095629,
+    "std": 0.01613281651643561,
+    "n": 5
+  },
+  "test_f1": {
+    "mean": 0.5984265748598789,
+    "std": 0.012745366095355667,
+    "n": 5
+  },
+  "test_uar": {
+    "mean": 0.5578903842821159,
+    "std": 0.008548633420819123,
+    "n": 5
+  },
+  "test_acc": {
+    "mean": 0.6572191123420171,
+    "std": 0.0064642878151320166,
+    "n": 5
+  },
+  "meld_wf1": {
+    "mean": 0.3217308228861809,
+    "std": 0.04398361063082059,
+    "n": 5
+  },
+  "meld_f1": {
+    "mean": 0.21593360299269135,
+    "std": 0.026389727987774777,
+    "n": 5
+  }
+}

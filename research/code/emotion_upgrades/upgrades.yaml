@@ -1,0 +1,94 @@
+# Settings for the extras added after the first Phase 1 run. Paths, classes, folds, seeds and training settings come
+# from Phase 1's config.yaml (or the file in EMOTION_CONFIG); only what is new lives here.
+
+phase1_dir: "../emotion"                     # the Phase 1 code folder (relative to this folder, or absolute)
+
+# ---- Phase 1 clean winners (phase1_final/results/report.md, chosen on val; flagged runs excluded) ----
+gpu: 1                                       # every Phase 2 command runs on this GPU only (CUDA_VISIBLE_DEVICES)
+winners:
+  audio: wavlm_large                         # the generic set: the encoders of the clean winning fusion
+  video: clip_b16
+  text: roberta_large
+  head: mlp                                  # unimodal head and loss (fine-tuning, frozen twins, saliency):
+  loss: ce                                   #   uni-<m>-<enc>-mlp-ce exist for all three from Phase 1 step 2
+  set: generic                               # the clean winning fusion (Phase 1 --clean, test macro-F1 0.579)
+  fusion: late
+  fusion_head: cosine
+  fusion_loss: wce
+  fusion_run: fus-generic-late-cosine-wce    # the best finished fusion run (noise / occlusion / ASD re-evaluation)
+
+# ---- 0. class imbalance (imbalance.py) ----
+imbalance:
+  cb_beta: 0.9999                            # class-balanced focal: effective number of samples (Cui et al. 2019)
+
+# ---- 1. fine-tuning the winners (finetune.py) ----
+finetune:
+  seeds: [0]                                 # x 5 folds = 5 fine-tunings per encoder (Phase 1 used 3 seeds; [0, 1, 2] for the same)
+  epochs: 10
+  patience: 3                                # early stopping on val macro-F1 (epochs)
+  batch: 8                                   # clips per step ...
+  grad_accum: 4                              # ... x this = effective batch 32
+  lr_encoder: 2.0e-5
+  lr_head: 1.0e-3
+  warmup: 0.1                                # share of steps with linear warm-up, then linear decay to 0
+  weight_decay: 0.01
+  freeze_feature_encoder: true               # WavLM / HuBERT: keep the CNN waveform front-end frozen (standard)
+  lora: auto                                 # auto = LoRA for LLM text encoders (qwen3_4b), full fine-tuning otherwise
+  lora_r: 16
+  bf16: true                                 # bf16 autocast on the GPU
+  grad_checkpointing: true
+  workers: 4                                 # data-loading processes
+  video_flip: true                           # random horizontal flip of face frames in training
+  cache: true                                # cut audio and face crops once to out_dir/ft_cache (faces as JPEG)
+  save_models: true                          # needed for --meld; WavLM-large is about 0.6 GB per fold x seed (bf16)
+
+# ---- 2. dialogue context (context.py, encoder names <text encoder>@ctx<N>) ----
+context:
+  corpora: [iemocap, meld]                   # add mosei for the previous segments of the same video
+  max_len: 512                               # tokens; the oldest context is cut first, the utterance is kept
+
+# ---- 3. Whisper transcripts (asr.py, encoder names <text encoder>@asr) ----
+asr:
+  model: openai/whisper-large-v3
+  batch: 16
+  language: en
+  max_new_tokens: 128                        # a 10 s clip is far below this; stops Whisper's repetition loops on noise
+
+# ---- 4. noise and occlusion (encoder names <audio encoder>@<noise>_snr<dB>, <video encoder>@occl_<region>) ----
+perturb:
+  noise: [white, babble]                     # babble = other speakers' clips from the manifest, mixed
+  snr_db: [20, 10, 5, 0]
+  babble_talkers: 4
+  babble_pool: 64                            # clips loaded once as babble material (fixed seed)
+  occlusion: [upper, lower, random]          # upper half (eyes), lower half (mouth), random square
+  random_frac: 0.3                           # area of the random square
+  fill: 0                                    # pixel value of the occluder (0 = black)
+
+# ---- 5. saliency maps (saliency.py) ----
+saliency:
+  ig_steps: 32                               # integrated gradients (text)
+  audio_window_s: 0.4                        # occlusion window (audio) ...
+  audio_hop_s: 0.1                           # ... and its step
+  per_class: 4                               # example clips per emotion in the figures
+  max_clips: 1000                            # clips in the aggregate maps (top words, time profiles)
+  min_word_count: 5                          # a word needs this many occurrences to enter the top-word tables
+
+# ---- 6. MAE-DFER (encoder name maedfer_b) ----
+maedfer:
+  repo: "E:/CSE3200_06_118/MAE-DFER"         # git clone https://github.com/sunlicai/MAE-DFER
+  checkpoint: "E:/CSE3200_06_118/MAE-DFER/checkpoint-49.pth"   # VoxCeleb2 self-supervised (official Google Drive link)
+  model: vit_base_dim512_no_depth_patch16_160
+  depth: 16
+  lg_region_size: [2, 5, 10]
+  size: 160
+  frames: 16
+  tubelet: 2
+
+# ---- 7. MELD active-speaker faces (asd.py, encoder names <video encoder>@asd) ----
+asd:
+  corpora: [meld]
+  fps: 10                                    # frames analysed per second
+  iou: 0.3                                   # face-track linking threshold between frames
+  min_track: 5                               # frames a track needs to count
+  mouth_band: [0.6, 0.95]                    # vertical part of the face box treated as the mouth region
+  max_gap_s: 0.3                             # frames further than this from an ASD box fall back to the largest face

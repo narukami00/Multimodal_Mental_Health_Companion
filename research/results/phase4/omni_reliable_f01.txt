@@ -1,0 +1,56 @@
+omni-q25o7b-lora-reliable: paired folds [0, 1]
+
+=== test: mean over folds [0, 1] ===
+                 n  macro_f1    uar    acc    wf1  ece_cal  cov90  set_size
+model                                                                      
+baseline    6968.5     0.612  0.567  0.663  0.653    0.028  0.887     2.111
+plain LoRA  6968.5     0.615  0.577  0.674  0.666    0.018  0.900     2.088
+reliable    6968.5     0.613  0.577  0.673  0.664    0.018  0.904     2.113
+  reliable - plain  macro_f1 per fold [-0.005  0.   ]  mean -0.002
+  reliable - plain  uar      per fold [-0.006  0.005]  mean -0.000
+  reliable - plain  wf1      per fold [-0.001 -0.003]  mean -0.002
+  reliable - plain  ece_cal  per fold [-0.001  0.001]  mean +0.000
+  reliable - plain  cov90    per fold [-0.002  0.01 ]  mean +0.004
+
+=== MELD: mean over folds [0, 1] ===
+                 n  macro_f1    uar    acc    wf1  ece_cal  cov90  set_size
+model                                                                      
+baseline    2610.0     0.214  0.256  0.340  0.327    0.284  0.699     2.148
+plain LoRA  2610.0     0.384  0.394  0.453  0.454    0.126  0.797     2.366
+reliable    2610.0     0.348  0.370  0.419  0.414    0.155  0.813     2.417
+  reliable - plain  macro_f1 per fold [-0.036 -0.036]  mean -0.036
+  reliable - plain  uar      per fold [-0.031 -0.017]  mean -0.024
+  reliable - plain  wf1      per fold [-0.024 -0.057]  mean -0.040
+  reliable - plain  ece_cal  per fold [0.007 0.051]  mean +0.029
+  reliable - plain  cov90    per fold [0.02  0.011]  mean +0.016
+
+=== test per corpus, UAR ===
+corpus      cremad  iemocap  mosei  ravdess
+model                                      
+baseline     0.818    0.626  0.287    0.891
+plain LoRA   0.809    0.557  0.325    0.892
+reliable     0.816    0.551  0.322    0.899
+
+=== prediction share (mean over folds); MELD true: neut .48 happ .15 sad .08 angr .13 fear .02 disg .03 surp .11 ===
+                     neutral  happy   sad  angry  fear  disgust  surprise
+split    model                                                           
+external baseline       0.17   0.67  0.04   0.11  0.00     0.00      0.01
+         plain LoRA     0.24   0.47  0.05   0.18  0.01     0.01      0.04
+         reliable       0.18   0.54  0.05   0.18  0.00     0.01      0.03
+test     baseline       0.16   0.48  0.14   0.12  0.04     0.05      0.01
+         plain LoRA     0.18   0.45  0.13   0.12  0.04     0.07      0.01
+         reliable       0.18   0.46  0.13   0.12  0.05     0.07      0.01
+
+=== gates (reliable run): mean per corpus ===
+                            n  gate_audio  gate_video  gate_audio_when_right  gate_audio_when_wrong
+fold split    corpus                                                                               
+0    external meld     2610.0       0.733       0.949                  0.743                  0.726
+     test     cremad   1543.0       0.929       0.913                  0.934                  0.908
+              iemocap  1269.0       0.873         NaN                  0.869                  0.885
+              mosei    4001.0       0.735       0.943                  0.738                  0.731
+              ravdess   300.0       0.982       0.863                  0.983                  0.982
+1    external meld     2610.0       0.923       0.997                  0.926                  0.920
+     test     cremad   1475.0       0.993       0.999                  0.994                  0.991
+              iemocap  1049.0       0.982         NaN                  0.980                  0.991
+              mosei    4000.0       0.936       0.991                  0.939                  0.931
+              ravdess   300.0       0.999       0.999                  0.999                  0.999

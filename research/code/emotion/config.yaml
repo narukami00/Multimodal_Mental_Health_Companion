@@ -1,0 +1,130 @@
+# Emotion recognition with separate encoders per modality. Every script reads this file.
+# Edit the paths, then follow README.md.
+
+data_root: "E:/CSE3200_06_118/datasets"        # the remote GPU PC
+out_dir: "E:/CSE3200_06_118/emotion_out_fast"   # own tree: runs beside the still-active old run; make a Features
+                                                # Junction to E:/CSE3200_06_118/emotion_out/features before launch
+
+# ---- data preparation (prepare.py, step 0): raw downloads -> _prepared/manifest.csv ----
+prepare:
+  out_subdir: "_prepared"                      # under data_root: per-corpus CSVs, manifest.csv, report, converted audio
+  raw:                                         # download folder per corpus (relative to data_root, or absolute);
+    mosei: "CMU_MOSEI"                         # null = not used. Each folder is searched recursively, so the unzip
+    cremad: "crema-d-mirror"                   # layout inside it does not matter
+    ravdess: "RAVDESS"
+    iemocap: "IEMOCAP_full_release"            # needs the signed release form; null until you have it
+    meld: "MELD.Raw"                           # only the test set is used (held-out), unless meld.use_train
+  workers: 8                                   # parallel audio conversion and checks
+  ffmpeg: null                                 # path to ffmpeg; null = on PATH, else the imageio-ffmpeg package
+  ravdess_song: false                          # RAVDESS sung takes (off: speech only)
+  mosei:
+    labels: "labels/CMU_MOSEI_Labels.csd"      # SDK label file (HDF5), relative to raw.mosei; or a CSV with columns
+                                               # video_id, start, end, happy, sad, anger, surprise, disgust, fear.
+                                               # Both video layouts work: full videos + segmented transcripts, or
+                                               # pre-cut clips <video_id>/<clip_id>.mp4 + label.csv (MMSA release)
+    label_order: [sentiment, happy, sad, anger, surprise, disgust, fear]   # column order inside the .csd (SDK order)
+    neutral_max: 0.0                           # every emotion intensity <= this -> neutral (MOSEI has no neutral)
+    min_intensity: 0.33                        # else the strongest emotion must reach this (scale 0-3) ...
+    min_margin: 0.0                            # ... and beat the runner-up by at least this (ties always dropped)
+    match_tol: 0.5                             # seconds: label segment <-> transcript segment matching
+  meld:
+    use_train: false                           # true = MELD train/dev become training data (MELD test stays held out)
+  qc:
+    min_seconds: 0.5                           # shorter clips get a warning
+    max_seconds_warn: 30                       # longer clips get a warning (only max_seconds are used anyway)
+    silence_dbfs: -70                          # quieter audio counts as missing (mean level of the clip window:
+                                               # quiet real speech sits around -60, digital silence at -240)
+
+# ---- data ----
+manifests:                                     # CSVs in the manifest format; rows with an emotion label are used
+  - "_prepared/manifest.csv"                   # written by prepare.py
+  # - "release/emotion/v1.0.0/manifest.csv"    # the older hand-built release, if you use that instead
+classes: [neutral, happy, sad, angry, fear, disgust, surprise]
+label_columns: [emo_label, emo_label_raw]      # first one that maps to a class is used
+label_map:                                     # raw label -> class (anything not listed and not a class is dropped)
+  calm: neutral
+  neu: neutral
+  hap: happy
+  happiness: happy
+  exc: happy
+  excited: happy
+  joy: happy
+  ang: angry
+  anger: angry
+  sadness: sad
+  fea: fear
+  fearful: fear
+  dis: disgust
+  disgusted: disgust
+  sur: surprise
+  surprised: surprise
+group_column: group_id                         # speaker / actor id: grouped splits, grouped bootstrap, speaker probe
+heldout_role: standby_test                     # rows with this role are the held-out test (MELD): split "external"
+text_skip_corpora: [cremad, ravdess]           # fixed sentences: text carries no emotion, treated as missing
+video_skip_corpora: [iemocap]                  # split-screen dialogue video
+split:
+  mode: cv                                     # cv = 5-fold cross-validation (speaker-grouped, per corpus);
+                                               # manifest = use the manifest's split column instead
+  n_folds: 5                                   # fold k = test; the other folds = train + val
+  val_frac: 0.15                               # share of the training folds' speakers held out for early stopping
+group_column_by_corpus: {iemocap: session}     # per-corpus grouping column: IEMOCAP by session gives the standard
+                                               # leave-one-session-out (5 sessions = 5 folds; prepare.py fills it)
+max_seconds: 10                                # each clip is cut to its first max_seconds
+video:
+  fps: 4                                       # frames read per second inside the clip window
+  n_frames: 8                                  # frames kept per clip (uniform); clip-level encoders use 16
+  size: 224
+  face_detector: mediapipe                     # mediapipe (Apache-2.0) | none (centre crop)
+  margin: 1.25                                 # face box enlarged by this factor before cropping
+openface_dir: null                             # folder with OpenFace FeatureExtraction CSVs named <sample_id>.csv
+
+# ---- encoders: what extract.py can run (see encoders.py for checkpoints, licences, contamination flags) ----
+encoders:
+  audio: [wavlm_large, whisper_large_v3, hubert_large, wavlm_base_plus, emotion2vec_plus_large, egemaps]
+  video: [clip_b16, siglip2_b16, dinov2_b, videomae_b, marlin_b, hsemotion_b2, openface_au]
+  text: [roberta_large, deberta_v3_large, bge_large, minilm, qwen3_4b, goemotions_roberta, jhartmann_distilroberta]
+
+# ---- encoder sets (step 3). null = modality not used in that set ----
+sets:
+  generic:   {audio: wavlm_large,            video: clip_b16,     text: roberta_large}
+  newest:    {audio: whisper_large_v3,       video: siglip2_b16,  text: qwen3_4b}
+  emotion:   {audio: emotion2vec_plus_large, video: marlin_b,     text: goemotions_roberta}   # flagged: contamination
+  efficient: {audio: wavlm_base_plus,        video: hsemotion_b2, text: minilm}
+  classic:   {audio: egemaps,                video: openface_au,  text: null}
+  best_clean: {audio: whisper_large_v3,     video: clip_b16,     text: deberta_v3_large}   # best unflagged encoder per modality by val macro-F1 (Phase 1 step 2)
+
+# ---- training (train.py) ----
+train:
+  seeds: [0, 1, 2]                             # x 5 folds = 15 trainings per run (raise to 5 seeds for the final table)
+  epochs: 60
+  batch: 64
+  lr: 1.0e-3
+  weight_decay: 0.01
+  patience: 8                                  # early stopping on val macro-F1
+  d_model: 256                                 # per-modality projection size
+  dropout: 0.2
+  modality_dropout: 0.2                        # fusion: hide a present modality with this probability (>= 1 kept)
+  aux_weight: 0.3                              # fusion: weight of the per-modality auxiliary losses
+loss:
+  label_smoothing: 0.1
+  focal_gamma: 2.0
+  logit_adj_tau: 1.0
+  supcon_weight: 0.2
+  supcon_temp: 0.1
+head:
+  cosine_scale: 20.0
+fusion:
+  lmf_rank: 4
+  xf_layers: 2
+  xf_heads: 4
+
+# ---- robustness (train.py --robust) ----
+robust:
+  rates: [0.1, 0.3, 0.5, 0.7, 0.9]             # each present modality removed with this probability (>= 1 kept)
+  imbalanced: {audio: 0.1, video: 0.3, text: 0.7}   # MissBench-style unequal missing rates
+
+# ---- evaluation ----
+eval:
+  n_boot: 1000                                 # bootstrap resamples (grouped by speaker when group_column exists)
+  ece_bins: 15
+  alpha: 0.05

@@ -1,0 +1,42 @@
+omni-q25o7b-lora-balanced-ctx3: paired folds [0, 1, 2, 3, 4]
+
+=== test: mean over folds [0, 1, 2, 3, 4] ===
+                    n  macro_f1    uar    acc    wf1  ece_cal  cov90  set_size
+model                                                                         
+baseline       6912.6     0.598  0.558  0.657  0.646    0.022  0.894     2.192
+plain LoRA     6912.6     0.607  0.570  0.669  0.661    0.017  0.900     2.119
+balanced-ctx3  6912.6     0.594  0.597  0.644  0.648    0.027  0.896     2.344
+  balanced-ctx3 - plain  macro_f1 per fold [-0.019 -0.01  -0.024 -0.001 -0.01 ]  mean -0.013
+  balanced-ctx3 - plain  uar      per fold [0.027 0.033 0.024 0.023 0.026]  mean +0.027
+  balanced-ctx3 - plain  wf1      per fold [-0.01  -0.009 -0.029  0.003 -0.018]  mean -0.013
+  balanced-ctx3 - plain  ece_cal  per fold [ 0.02   0.017  0.009 -0.     0.005]  mean +0.010
+  balanced-ctx3 - plain  cov90    per fold [ 0.005 -0.002  0.003 -0.02  -0.008]  mean -0.004
+
+=== MELD: mean over folds [0, 1, 2, 3, 4] ===
+                    n  macro_f1    uar    acc    wf1  ece_cal  cov90  set_size
+model                                                                         
+baseline       2610.0     0.216  0.261  0.340  0.322    0.292  0.695     2.160
+plain LoRA     2610.0     0.373  0.390  0.433  0.429    0.139  0.801     2.429
+balanced-ctx3  2610.0     0.416  0.436  0.494  0.492    0.095  0.814     2.402
+  balanced-ctx3 - plain  macro_f1 per fold [0.032 0.055 0.042 0.031 0.058]  mean +0.044
+  balanced-ctx3 - plain  uar      per fold [0.029 0.068 0.056 0.021 0.057]  mean +0.046
+  balanced-ctx3 - plain  wf1      per fold [0.06  0.052 0.074 0.046 0.08 ]  mean +0.063
+  balanced-ctx3 - plain  ece_cal  per fold [-0.028 -0.04  -0.063 -0.012 -0.074]  mean -0.044
+  balanced-ctx3 - plain  cov90    per fold [ 0.011  0.041 -0.005 -0.02   0.04 ]  mean +0.013
+
+=== test per corpus, UAR ===
+corpus         cremad  iemocap  mosei  ravdess
+model                                         
+baseline        0.815    0.600  0.286    0.833
+plain LoRA      0.818    0.539  0.314    0.857
+balanced-ctx3   0.830    0.614  0.376    0.885
+
+=== prediction share (mean over folds); MELD true: neut .48 happ .15 sad .08 angr .13 fear .02 disg .03 surp .11 ===
+                        neutral  happy   sad  angry  fear  disgust  surprise
+split    model                                                              
+external balanced-ctx3     0.25   0.37  0.05   0.18  0.01     0.01      0.12
+         baseline          0.16   0.67  0.04   0.12  0.00     0.00      0.01
+         plain LoRA        0.20   0.50  0.06   0.18  0.01     0.01      0.04
+test     balanced-ctx3     0.20   0.32  0.17   0.14  0.05     0.11      0.01
+         baseline          0.15   0.49  0.13   0.12  0.04     0.06      0.01
+         plain LoRA        0.18   0.45  0.14   0.12  0.04     0.07      0.01

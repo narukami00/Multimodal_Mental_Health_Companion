@@ -1,0 +1,6 @@
+{
+  "set": "generic",
+  "fusion": "late",
+  "head": "cosine",
+  "loss": "wce"
+}

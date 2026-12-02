@@ -1,0 +1,29 @@
+# Install PyTorch with CUDA first, from https://pytorch.org, e.g.:
+#   pip install torch torchvision --index-url https://download.pytorch.org/whl/cu124
+transformers>=4.49          # SigLIP2 needs a recent version
+sentencepiece               # DeBERTa-v3 tokenizer
+librosa
+soundfile
+av                          # video decoding (PyAV)
+mediapipe                   # face detection (Apache-2.0)
+pillow
+numpy
+pandas
+scikit-learn
+scipy
+matplotlib
+seaborn
+pyyaml
+h5py                        # prepare.py: reads CMU_MOSEI_Labels.csd
+imageio-ffmpeg              # prepare.py: ffmpeg for taking audio out of videos (if ffmpeg is not installed)
+# optional, data preparation:
+#   ftfy                    fixes MELD's broken characters best (a simple built-in fix is used without it)
+#   mmsdk                   official MOSEI folds (only matters for split.mode: manifest)
+# optional, per encoder / analysis:
+#   funasr                  emotion2vec+ (flagged set)
+#   opensmile               eGeMAPS (classic set)
+#   marlin-pytorch          MARLIN (research-only licence)
+#   hsemotion timm          HSEmotion (AffectNet-trained, research only)
+#   umap-learn              UMAP maps (t-SNE works without it)
+#   grad-cam                Grad-CAM face saliency (gradcam.py)
+#   OpenFace 2.0            separate program; its CSVs feed the openface_au encoder

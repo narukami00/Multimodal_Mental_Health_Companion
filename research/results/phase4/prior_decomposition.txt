@@ -1,0 +1,44 @@
+
+=== MELD uar (mean over folds) ===
+variant             raw  -src prior  -MELD batch  oracle prior  folds
+model                                                                
+encoder baseline  0.261       0.329        0.349         0.291      5
+zero-shot avt     0.485       0.534        0.547         0.475      5
+plain LoRA        0.390       0.435        0.510         0.387      5
+balanced LoRA     0.461       0.419        0.520         0.381      5
+balanced+ctx3     0.436       0.405        0.500         0.376      5
+reliable LoRA     0.370       0.420        0.509         0.381      2
+reliable no-swap  0.379       0.429        0.506         0.377      1
+
+=== MELD macro_f1 (mean over folds) ===
+variant             raw  -src prior  -MELD batch  oracle prior  folds
+model                                                                
+encoder baseline  0.216       0.278        0.300         0.287      5
+zero-shot avt     0.482       0.446        0.460         0.471      5
+plain LoRA        0.373       0.370        0.402         0.380      5
+balanced LoRA     0.420       0.349        0.393         0.364      5
+balanced+ctx3     0.416       0.363        0.399         0.357      5
+reliable LoRA     0.348       0.360        0.397         0.364      2
+reliable no-swap  0.361       0.359        0.403         0.364      1
+
+=== MELD acc (mean over folds) ===
+variant             raw  -src prior  -MELD batch  oracle prior  folds
+model                                                                
+encoder baseline  0.340       0.382        0.370         0.557      5
+zero-shot avt     0.614       0.511        0.553         0.602      5
+plain LoRA        0.433       0.392        0.454         0.547      5
+balanced LoRA     0.480       0.355        0.438         0.528      5
+balanced+ctx3     0.494       0.399        0.453         0.536      5
+reliable LoRA     0.419       0.390        0.445         0.553      2
+reliable no-swap  0.424       0.398        0.461         0.579      1
+
+=== MELD neutral_share (mean over folds) ===
+variant             raw  -src prior  -MELD batch  oracle prior  folds
+model                                                                
+encoder baseline  0.164       0.165        0.177         0.633      5
+zero-shot avt     0.485       0.251        0.339         0.411      5
+plain LoRA        0.201       0.131        0.205         0.421      5
+balanced LoRA     0.221       0.107        0.182         0.395      5
+balanced+ctx3     0.251       0.146        0.194         0.412      5
+reliable LoRA     0.177       0.120        0.184         0.421      2
+reliable no-swap  0.183       0.141        0.205         0.477      1

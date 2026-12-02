@@ -1,0 +1,51 @@
+
+=== test (mean over 5 folds; ± = std of macro-F1 / UAR) ===
+                          n  macro_f1    uar    acc    wf1  ece_raw  ece_cal  cov90  set_size  neutral_pred  mf1_sd  uar_sd
+model                                                                                                                      
+baseline late-ftctx  6912.6     0.598  0.558  0.657  0.646    0.119    0.022  0.894     2.192         0.151   0.014   0.010
+omni zero-shot       6912.6     0.333  0.335  0.355  0.343    0.442    0.111  0.897     4.200         0.687   0.011   0.010
+omni plain LoRA      6912.6     0.607  0.570  0.669  0.661    0.035    0.017  0.900     2.119         0.176   0.012   0.010
+avg(LoRA, baseline)  6912.6     0.632  0.588  0.687  0.677    0.052    0.052  0.897     1.996         0.154   0.010   0.008
+  LoRA - baseline late-ftctx  macro_f1 per fold [ 0.009 -0.003  0.028  0.001  0.005]  mean +0.008  wins 4/5  wilcoxon p=0.188
+  LoRA - baseline late-ftctx  uar      per fold [0.015 0.005 0.021 0.006 0.014]  mean +0.012  wins 5/5  wilcoxon p=0.062
+  LoRA - omni zero-shot       macro_f1 per fold [0.291 0.268 0.273 0.279 0.258]  mean +0.274  wins 5/5  wilcoxon p=0.062
+  LoRA - omni zero-shot       uar      per fold [0.248 0.236 0.233 0.236 0.224]  mean +0.235  wins 5/5  wilcoxon p=0.062
+
+=== MELD (mean over 5 folds; ± = std of macro-F1 / UAR) ===
+                          n  macro_f1    uar    acc    wf1  ece_raw  ece_cal  cov90  set_size  neutral_pred  mf1_sd  uar_sd
+model                                                                                                                      
+baseline late-ftctx  2610.0     0.216  0.261  0.340  0.322    0.171    0.292  0.695     2.160         0.164   0.030   0.024
+omni zero-shot       2610.0     0.482  0.485  0.614  0.614    0.121    0.232  0.975     4.580         0.485   0.000   0.000
+omni plain LoRA      2610.0     0.373  0.390  0.433  0.429    0.177    0.139  0.801     2.429         0.201   0.021   0.010
+avg(LoRA, baseline)  2610.0     0.293  0.320  0.382  0.372    0.175    0.175  0.750     2.145         0.165   0.018   0.012
+  LoRA - baseline late-ftctx  macro_f1 per fold [0.184 0.156 0.102 0.17  0.172]  mean +0.157  wins 5/5  wilcoxon p=0.062
+  LoRA - baseline late-ftctx  uar      per fold [0.158 0.117 0.093 0.134 0.143]  mean +0.129  wins 5/5  wilcoxon p=0.062
+  LoRA - omni zero-shot       macro_f1 per fold [-0.107 -0.09  -0.132 -0.088 -0.131]  mean -0.110  wins 0/5  wilcoxon p=0.062
+  LoRA - omni zero-shot       uar      per fold [-0.091 -0.092 -0.104 -0.082 -0.105]  mean -0.095  wins 0/5  wilcoxon p=0.062
+
+=== test per corpus (macro-F1 | UAR) ===
+                    macro_f1                           uar                       
+corpus                cremad iemocap  mosei ravdess cremad iemocap  mosei ravdess
+model                                                                            
+baseline late-ftctx    0.811   0.586  0.295   0.837  0.815   0.600  0.286   0.833
+omni zero-shot         0.336   0.384  0.215   0.550  0.404   0.472  0.254   0.531
+omni plain LoRA        0.794   0.541  0.322   0.859  0.818   0.539  0.314   0.857
+avg(LoRA, baseline)    0.852   0.609  0.318   0.892  0.855   0.589  0.308   0.890
+
+=== test: prediction share and recall per class ===
+  true share             neut=0.19 happ=0.36 sad=0.15 angr=0.14 fear=0.06 disg=0.08 surp=0.02
+  baseline late-ftctx pred neut=0.15 happ=0.49 sad=0.13 angr=0.12 fear=0.04 disg=0.06 surp=0.01
+  baseline late-ftctx recall neut=0.49 happ=0.88 sad=0.50 angr=0.60 fear=0.57 disg=0.56 surp=0.29
+  omni zero-shot pred    neut=0.69 happ=0.09 sad=0.07 angr=0.06 fear=0.02 disg=0.06 surp=0.01
+  omni zero-shot recall  neut=0.88 happ=0.20 sad=0.23 angr=0.26 fear=0.19 disg=0.39 surp=0.19
+  omni plain LoRA pred   neut=0.18 happ=0.45 sad=0.14 angr=0.12 fear=0.04 disg=0.07 surp=0.01
+  omni plain LoRA recall neut=0.55 happ=0.87 sad=0.52 angr=0.61 fear=0.56 disg=0.59 surp=0.29
+
+=== MELD (fold 0 models): prediction share and recall per class ===
+  true share             neut=0.48 happ=0.15 sad=0.08 angr=0.13 fear=0.02 disg=0.03 surp=0.11
+  baseline late-ftctx pred neut=0.16 happ=0.72 sad=0.02 angr=0.09 fear=0.00 disg=0.00 surp=0.01
+  baseline late-ftctx recall neut=0.25 happ=0.96 sad=0.10 angr=0.26 fear=0.00 disg=0.01 surp=0.07
+  omni zero-shot pred    neut=0.49 happ=0.14 sad=0.08 angr=0.19 fear=0.02 disg=0.03 surp=0.05
+  omni zero-shot recall  neut=0.75 happ=0.57 sad=0.42 angr=0.59 fear=0.30 disg=0.41 surp=0.35
+  omni plain LoRA pred   neut=0.19 happ=0.48 sad=0.05 angr=0.22 fear=0.01 disg=0.01 surp=0.05
+  omni plain LoRA recall neut=0.32 happ=0.87 sad=0.31 angr=0.65 fear=0.14 disg=0.18 surp=0.29
