@@ -39,8 +39,8 @@ looking for the old ones. Keep a copy of `artifacts\` outside this machine; it i
 
 ## Retraining
 
-The training code lives with the research pipeline, outside this repository (path in `local.env` comments on the
-workstation). The order is: feature extraction (`embed_audio_fast.py` for WavLM + Whisper, `embed_full.py --model
+The training code is in [`../emotion_training/`](../emotion_training) (its README has the full rebuild recipe); its
+machine paths come from the same `local.env`. The order is: feature extraction (`embed_audio_fast.py` for WavLM + Whisper, `embed_full.py --model
 egemma-text`, `cache_faces_v2.py`), then `train_v1.py` (ablations on the val splits, then `--final`), then
 `export_v1.py`, which writes `artifacts\` and updates `artifact_manifest.json`.
 

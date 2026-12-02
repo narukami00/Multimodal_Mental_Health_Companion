@@ -76,6 +76,13 @@ html_refs/
 *.md
 !README.md
 
+# This machine's map of data, models and backups (paths are machine-specific)
+/LOCAL_MAP.txt
+
+# JVM crash dumps that Gradle leaves in the working directory
+hs_err_pid*.log
+replay_pid*.log
+
 # Literature-review working corpus and the local spec document
 /data/
 *.docx

@@ -74,7 +74,8 @@ it.
 |---|---|---|
 | Mobile app | [`mobile_application/`](mobile_application) | Flutter app with a Kotlin layer for audio, CameraX, Android Keystore, usage access and the widget. Local-first and encrypted at rest (AES-GCM, key in the Keystore). |
 | Companion server | [`companion_server/`](companion_server) | FastAPI and WebSockets. Firebase ID-token verification with owner-bound session leases, the voice pipeline, memory, priority LLM gate, safety gate. |
-| Emotion server | [`emotion_server/`](emotion_server) | Loopback-only FastAPI sidecar. Audio, text and face features, fusion heads, per-pattern calibration, per-user baseline and cue builder. Model artefacts are verified by SHA-256. |
+| Emotion server | [`emotion_server/`](emotion_server) | Loopback-only FastAPI sidecar. Audio, text and face features, fusion heads, per-pattern calibration and cue builder. Model artefacts are verified by SHA-256 and described by a model card. |
+| Emotion training | [`emotion_training/`](emotion_training) | Everything that produces the emotion model: dataset build, feature extraction, training, evaluation, export to the server. Data and weights stay outside git. |
 | Release tooling | [`scripts/`](scripts) | One-command, model-free verification of all suites (`verify_release.py`) and data validation scripts. |
 
 The app never depends on the servers. The companion talks to the emotion server only over loopback, with a 0.8 s
@@ -90,25 +91,30 @@ The deployed model is deliberately small: frozen pretrained encoders and a light
 - **Features.** WavLM-Large and the Whisper-small encoder for audio (10,752-d), the EmbeddingGemma 2 text tower
   (3,072-d), and YuNet + EfficientNet-B0 + MediaPipe for the face (1,400-d).
 - **Model.** Modality-masked projections and a fusion layer with three heads: 7 emotion classes, valence and arousal.
-  Trained with modality dropout on 33,066 labelled clips, 5 seeds averaged.
-- **Calibration.** One temperature per available-modality pattern; ECE falls from 0.11–0.31 to 0.04–0.10. The engine
-  abstains on neutral, uncertain and face-only turns, and the companion only ever receives a valence-based mood word.
+  Trained with modality dropout, 5 seeds averaged.
+- **Calibration.** One temperature per available-modality pattern. The engine abstains on neutral, uncertain and
+  face-only turns, and the companion only ever receives a valence-based mood word.
 
-| Evaluation | Setting | 7-class macro-F1 |
+The deployed model is **emotion-v1** (December 2026), retrained after the first heads (v0) were lost. Same encoders and
+network; MELD's training split added at half weight, MOSEI's soft emotion labels used, and normalisation trained with and
+without each speaker's average so that it is served without a running per-conversation baseline (which also absorbed a
+lasting mood). Test splits, scored exactly as served (7-class macro-F1; v0 recipe served the same way in brackets):
+
+| Test set | v1 | (v0) |
 |---|---|---|
-| Person-grouped out-of-fold | RAVDESS (audio + face) | 0.85 |
-| | CREMA-D (audio + face) | 0.73 |
-| | IEMOCAP (audio + text + face) | 0.59 |
-| | CMU-MOSEI (audio + text + face) | 0.31 |
-| Pre-registered held-out test | MELD, default normalisation | 0.27 |
-| | MELD, label-free domain normalisation | 0.32 |
+| MELD, audio + text + face | 0.42 | (0.32) |
+| MELD valence (3 classes) | 0.67 | (0.50) |
+| CMU-MOSEI valence (3 classes) | 0.68 | (0.66) |
+| IEMOCAP session 5, audio + text + face | 0.55 | (0.54) |
+| RAVDESS, audio + face | 0.91 | (0.77) |
 
-The model works well on the clean, single-speaker speech it was trained on and much less well on sitcom dialogue with a
-laughter track, overlapping speakers and off-speaker faces (MELD). We report that result as it is; the MELD metrics
-per modality pattern, with confidence intervals and the evaluation notes, are in
+The report's v0 results were reproduced from the rebuilt features with the original scripts (person-grouped out-of-fold
+0.85 RAVDESS, 0.73 CREMA-D, 0.59 IEMOCAP, 0.31 MOSEI; MELD test 0.27 with the default normalisation). The model works
+well on clean, single-speaker speech and much less well on sitcom dialogue (MELD) and in-the-wild monologues (MOSEI).
+The training code is in [`emotion_training/`](emotion_training); MELD notes are in
 [`emotion_server/evaluation/`](emotion_server/evaluation). Trained weights and datasets are not distributed: several
 corpora are research-only, so the heads are research artefacts. See [`emotion_server/README.md`](emotion_server/README.md)
-for the asset list and checksums.
+for the asset list, checksums and model card.
 
 ## Repository layout
 
@@ -117,6 +123,7 @@ for the asset list and checksums.
 ├── mobile_application/     Flutter app (lib/features, lib/domain, lib/core) and Android/Kotlin layer
 ├── companion_server/       FastAPI companion: auth, sessions, VAD, STT, LLM gate, memory, safety, TTS
 ├── emotion_server/         Emotion API, engine, fusion heads, cue builder, asset checker, MELD results
+├── emotion_training/       dataset_build/ (frozen release) and pipeline/ (features, training, evaluation, export)
 ├── scripts/                verify_release.py and data validation tools
 ├── publication/            Release notes and evaluation planning
 ├── docker-compose.yml      Hardened two-service stack (mock models by default)
