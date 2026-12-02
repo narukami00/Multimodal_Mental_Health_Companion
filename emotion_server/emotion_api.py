@@ -101,7 +101,25 @@ FACE_COMPARE = os.environ.get("EMOTION_FACE_COMPARE", "0") == "1"  # testing: wh
 FACE_ON = False if EMOTION_MOCK else (os.environ.get("EMOTION_FACE", "0") == "1")
 MAX_PENDING_FRAMES, FACE_BUFFER = 2, 400
 PENDING = {"frames": 0}
-MODEL_VERSION = "emotion-v0-mock" if EMOTION_MOCK else ("emotion-v0-audio-text" + ("-face" if FACE_ON else ""))
+
+
+def _model_card():
+    """model_card.json written next to the trained heads by the export script ({} for the original v0 heads)."""
+    import json
+    from runtime_config import SERVICE
+    try:
+        return json.loads((SERVICE / "model_card.json").read_text())
+    except (OSError, ValueError):
+        return {}
+
+
+CARD = _model_card()
+MODEL_VERSION = "emotion-v0-mock" if EMOTION_MOCK else (CARD.get("version", "emotion-v0") + "-audio-text" + ("-face" if FACE_ON else ""))
+# Per-conversation user baseline (subtract the running mean of the conversation's earlier turns). The heads declare how
+# they were meant to be served (model card "user_baseline"); EMOTION_USER_BASELINE=on|off overrides. v1 is served with it
+# OFF: the running mean also absorbs a persistent mood, so readings of a consistently low conversation drift to neutral.
+USER_BASELINE = os.environ.get("EMOTION_USER_BASELINE", CARD.get("user_baseline", "on")) == "on"
+BASELINE_K = 8.0 if USER_BASELINE else 1e12  # k -> infinity: effective mean == reference mean for every turn
 MIN_AUDIO_S, SESSION_TTL_S, JOB_TTL_S = 0.3, 7200, 60
 
 
@@ -159,7 +177,7 @@ def state_of(session_id):
 
 
 def baseline_of(session_id) -> UserBaselineTracker:
-    return BASELINES.setdefault(session_id, UserBaselineTracker(k=8.0))
+    return BASELINES.setdefault(session_id, UserBaselineTracker(k=BASELINE_K))
 
 
 def clean(o):

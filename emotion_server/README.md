@@ -74,7 +74,19 @@ python check_assets.py --verify-hashes
 
 Cue tests need no ML dependencies, models or network. The asset checker imports no ML libraries and never deserializes weights. A successful presence check is not a successful model load: pretrained backbone identities/revisions, tokenizer completeness, live inference, capture-path parity, memory usage and latency still require integration validation. There is no bundled synthetic inference substitute.
 
-### Training data
+### Deployed heads: emotion-v1 (2026-12-02)
+
+The original v0 heads were lost; v1 was retrained from re-extracted features with the same encoders, layers and network.
+Changes, each measured against the v0 recipe on the same features: MELD train added at loss weight 0.5 (MELD test was
+scored once, at the end), MOSEI soft labels from its emotion intensities, and normalisation trained half with and half
+without each speaker's mean ("mixed"). v1 is served with the per-conversation user baseline OFF
+(`model_card.json` `user_baseline: off`, honoured by `emotion_api.py`; `EMOTION_USER_BASELINE=on|off` overrides),
+because the running mean of a conversation also absorbs a persistent mood. Test splits, served this way (7-class
+macro-F1; v0 recipe as it was served in brackets): MELD ATV 0.419 (0.318), MELD valence 0.665 (0.502), MOSEI ATV 0.303
+(0.305), MOSEI valence 0.679 (0.656), IEMOCAP ATV 0.549 (0.535), RAVDESS AV 0.905 (0.772), CREMA-D AV 0.838 (0.892).
+Corpora, splits and limits below are unchanged; the recipe and all scores are in `artifacts\model_card.json`.
+
+### Training data (v0)
 
 The heads were trained on the frozen emotion v2.0.0 dataset (55,485 rows, SHA-256 checksummed): all 33,066 labelled train/validation clips of CMU-MOSEI, IEMOCAP, CREMA-D and RAVDESS, 5 seeds, 18 epochs; every test split and all of MELD were held out. IEMOCAP requires a USC research agreement and is not publicly downloadable; MOSEI, CREMA-D and RAVDESS are public but carry non-commercial or share-alike terms, so the trained heads are research artifacts. The training material is mostly clean single-speaker speech (acted lab recordings and close-microphone monologues). Person-grouped out-of-fold 7-class macro-F1 is about 0.85 (RAVDESS, AV), 0.73 (CREMA-D, AV), 0.59 (IEMOCAP, ATV) and 0.31 (MOSEI, ATV). See `evaluation/README.md`.
 
