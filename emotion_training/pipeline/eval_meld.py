@@ -5,7 +5,9 @@ Features: audio WavLM-large{12,16,19}+Whisper-small{7,9,12} mean+std (10752), te
 Output: probe_cache/service/meld_eval.json + stdout tables.   Run (venv): emb/Scripts/python eval_meld.py
 """
 import json
+import os
 import time
+from pathlib import Path
 
 import numpy as np
 import torch
@@ -16,7 +18,9 @@ from fusion_data import load_model, manifest
 from fusion_train import BANDS
 from va_head import NetVA
 
-SERVICE = CACHE / "service"
+# SOLACE_EVAL_SERVICE: another frozen artefact folder in the same layout (e.g. emotion_server/artifacts for emotion-v1,
+# whose ref_stats.npz holds the global training reference under the <enc>_mosei_* keys, i.e. exactly what is served).
+SERVICE = Path(os.environ["SOLACE_EVAL_SERVICE"]) if os.environ.get("SOLACE_EVAL_SERVICE") else CACHE / "service"
 CLASSES7 = ["neutral", "happy", "sad", "angry", "fear", "disgust", "surprise"]
 SENT = {"negative": 0, "neutral": 1, "positive": 2}
 PATTERNS = ["A", "T", "V", "AT", "AV", "TV", "ATV"]
@@ -157,7 +161,8 @@ def main():
     out = {}
     for mode in ("ref_mosei", "own_stats"):
         out[mode] = report(mode, meta, predict(normalise(A, T, V, mode), H), H)
-    (SERVICE / "meld_eval.json").write_text(json.dumps(out, indent=1))
+    dest = Path(os.environ.get("SOLACE_EVAL_OUT", SERVICE / "meld_eval.json"))
+    dest.write_text(json.dumps(out, indent=1))
     print("saved meld_eval.json", round(time.time() - t0), "s")
 
 

@@ -57,8 +57,8 @@ def boot_gain(y, pa, pb, groups, n=1000, seed=0):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--name", required=True)
-    ap.add_argument("--norm", default="corpus", choices=["corpus", "speaker"])
-    ap.add_argument("--eval-norm", default="serve", choices=["serve", "own"])
+    ap.add_argument("--norm", default="corpus", choices=["corpus", "speaker", "global", "mixed"])
+    ap.add_argument("--eval-norm", default="serve", choices=["serve", "own", "cold"])
     ap.add_argument("--meld", type=float, default=0.0)
     ap.add_argument("--goemo", type=float, default=0.0)
     ap.add_argument("--soft", action="store_true")
@@ -84,11 +84,18 @@ def main():
     scored = np.where(in_tv & np.isin(corpus, SCORED) & D["H"][0] & labelled)[0]
     extra = in_tv & labelled & (((corpus == "meld") & (a.meld > 0) & D["H"][0]) | ((corpus == "goemo") & (a.goemo > 0)))
     ref_rows = in_tv & (corpus != "goemo") & ((corpus != "meld") | (a.meld > 0))
-    X, _ = T.normalise(D, a.norm, ref_rows)
+    X, stats = T.normalise(D, "speaker" if a.norm == "mixed" else a.norm, ref_rows)
+    fixed = None  # every row against the fixed serving reference, no per-person mean (= the user baseline OFF)
+    if a.norm == "mixed" or (a.eval_norm == "cold" and a.norm != "corpus"):
+        fixed = [np.nan_to_num(np.where(h[:, None], (x - stats[m][0]) / stats[m][1], 0.0)).astype(np.float16)
+                 for m, x, h in zip("ATV", D["X"], D["H"])]
     Xe = T.serve_normalise(D, ref_rows) if a.norm == "corpus" and a.eval_norm == "serve" else None
+    if a.eval_norm == "cold" and a.norm != "corpus":
+        Xe = fixed
     Xg = [torch.tensor(x, device=T.dev) for x in X]
     Xeg = Xg if Xe is None else [torch.tensor(x, device=T.dev) for x in Xe]
-    del X, Xe
+    Xaltg = None if a.norm != "mixed" else (Xeg if Xe is fixed else [torch.tensor(x, device=T.dev) for x in fixed])
+    del X, Xe, fixed
     pos = {r: i for i, r in enumerate(scored)}
     pats = T.ALL_PATTERNS
     oof = {f"{p}_{h}": np.full((a.seeds, len(scored), k), np.nan, np.float32) for p in pats for h, k in (("l7", 7), ("lv", 3), ("la", 3))}
@@ -98,7 +105,7 @@ def main():
         te = scored[fold[scored] == k]
         tr = np.concatenate([scored[fold[scored] != k], np.where(extra)[0]])
         for seed in range(a.seeds):
-            net = T.train(D, Xg, tr, a, seed)
+            net = T.train(D, Xg, tr, a, seed, Xaltg)
             for p in pats:
                 need = ["ATV".index(m) for m in p]
                 ok = te[np.all([D["H"][j][te] for j in need], axis=0)]
