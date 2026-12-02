@@ -23,6 +23,12 @@ class InMemorySessionRepository implements SessionRepository {
   }
 
   @override
+  Future<void> deleteMany(Iterable<String> ids) async {
+    final wanted = ids.toSet();
+    _sessions.removeWhere((item) => wanted.contains(item.id));
+  }
+
+  @override
   Future<void> save(SessionRecord session) async {
     final existingIndex = _sessions.indexWhere((item) => item.id == session.id);
     if (existingIndex == -1) {

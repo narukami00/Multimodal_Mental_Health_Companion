@@ -331,6 +331,10 @@ Future<void> main() async {
   // Deleting an entry deletes the moments that came from it.
   sessionController.onDeleted = (session) =>
       unawaited(moments.deleteForSource(session.id));
+  // A batch delete makes one pass over the moments, not one per entry.
+  sessionController.onDeletedMany = (sessions) => unawaited(
+    moments.deleteForSources([for (final s in sessions) s.id]),
+  );
   chatController.onUserMessage = (message) {
     // The last few lines before this message, so "that was a great idea" is
     // kept as what it was about instead of as a fragment.

@@ -29,6 +29,9 @@ class SessionController extends ChangeNotifier {
   /// deleted too.
   void Function(SessionRecord session)? onDeleted;
 
+  /// Called once after [deleteSessions] removes a batch, with every entry that went.
+  void Function(List<SessionRecord> sessions)? onDeletedMany;
+
   List<SessionRecord> _sessions = const [];
 
   List<SessionRecord> get sessions => List.unmodifiable(_sessions);
@@ -316,6 +319,24 @@ class SessionController extends ChangeNotifier {
     _sessions = [for (final s in _sessions) if (s.id != id) s];
     notifyListeners();
     onDeleted?.call(matches.first);
+  }
+
+  /// Deletes several entries for good with one repository write and one notification. Ids that are not
+  /// there are ignored. [onDeletedMany] hears of the entries that went, once, for the batch.
+  Future<void> deleteSessions(Iterable<String> ids) async {
+    final wanted = ids.toSet();
+    final matches = [
+      for (final s in _sessions)
+        if (wanted.contains(s.id)) s,
+    ];
+    if (matches.isEmpty) return;
+    await _repository.deleteMany([for (final s in matches) s.id]);
+    for (final s in matches) {
+      await _pending?.delete(s.id);
+    }
+    _sessions = [for (final s in _sessions) if (!wanted.contains(s.id)) s];
+    notifyListeners();
+    onDeletedMany?.call(matches);
   }
 
   Future<void> seedInitialSessions() async {

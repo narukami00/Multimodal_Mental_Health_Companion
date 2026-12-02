@@ -47,8 +47,12 @@ class SharedPreferencesSessionRepository implements SessionRepository {
   }
 
   @override
-  Future<void> delete(String id) async {
-    final sessions = (await listSessions()).where((item) => item.id != id);
+  Future<void> delete(String id) => deleteMany([id]);
+
+  @override
+  Future<void> deleteMany(Iterable<String> ids) async {
+    final wanted = ids.toSet();
+    final sessions = (await listSessions()).where((item) => !wanted.contains(item.id));
     final encoded = sessions.map((item) => jsonEncode(item.toMap())).toList();
     if (_secureStore != null) {
       await _secureStore.writeStringList(_sessionsKey, encoded);

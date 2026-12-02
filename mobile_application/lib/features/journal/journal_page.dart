@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../../core/widgets/visual_kit.dart';
 import '../../domain/personalization/personal_calibration.dart';
 
@@ -81,6 +82,11 @@ class _JournalPageState extends State<JournalPage> {
   final _searchController = TextEditingController();
   final _searchFocus = FocusNode();
 
+  /// Multi-select: a long press starts it, a tap on an entry then toggles it, and
+  /// the header offers select-all and a batch delete. Only visible entries count.
+  bool _selecting = false;
+  final Set<String> _selectedIds = {};
+
   SessionController get sessionController => widget.sessionController;
 
   static const _ink = JournalPage._ink;
@@ -90,6 +96,128 @@ class _JournalPageState extends State<JournalPage> {
     _searchController.dispose();
     _searchFocus.dispose();
     super.dispose();
+  }
+
+  List<SessionRecord> _visibleEntries(List<SessionRecord> all) => all
+      .where((s) => _filter.matches(s) && matchesJournalQuery(s, _searchQuery))
+      .toList();
+
+  void _exitSelection() {
+    setState(() {
+      _selecting = false;
+      _selectedIds.clear();
+    });
+  }
+
+  void _onEntryLongPress(SessionRecord session) {
+    HapticFeedback.lightImpact();
+    setState(() {
+      _selecting = true;
+      _selectedIds.add(session.id);
+    });
+  }
+
+  void _onEntryTap(BuildContext context, SessionRecord session) {
+    if (!_selecting) {
+      _openSession(context, session);
+      return;
+    }
+    setState(() {
+      if (!_selectedIds.remove(session.id)) _selectedIds.add(session.id);
+    });
+  }
+
+  void _selectAllVisible(List<SessionRecord> visible) {
+    setState(() => _selectedIds.addAll(visible.map((s) => s.id)));
+  }
+
+  /// Asks once, then removes every selected entry with a single write.
+  Future<void> _confirmDeleteSelected(List<SessionRecord> visible) async {
+    final ids = [
+      for (final s in visible)
+        if (_selectedIds.contains(s.id)) s.id,
+    ];
+    if (ids.isEmpty) return;
+    final count = ids.length;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        key: const ValueKey('journal-delete-dialog'),
+        title: Text(count == 1 ? 'Delete 1 entry?' : 'Delete $count entries?'),
+        content: const Text('This cannot be undone.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            key: const ValueKey('journal-delete-confirm'),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    await sessionController.deleteSessions(ids);
+    if (mounted) _exitSelection();
+  }
+
+  Widget _selectionHeader(List<SessionRecord> visible) {
+    final count = [
+      for (final s in visible)
+        if (_selectedIds.contains(s.id)) s,
+    ].length;
+    return Row(
+      key: const ValueKey('journal-selection-header'),
+      children: [
+        IconButton(
+          key: const ValueKey('journal-selection-close'),
+          onPressed: _exitSelection,
+          tooltip: 'Cancel selection',
+          icon: const Icon(Icons.close_rounded, size: 20),
+          style: IconButton.styleFrom(
+            minimumSize: const Size(40, 40),
+            maximumSize: const Size(40, 40),
+            foregroundColor: const Color(0xFF6C5E50),
+          ),
+        ),
+        Expanded(
+          child: Text(
+            '$count selected',
+            key: const ValueKey('journal-selection-count'),
+            style: const TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w800,
+              color: _ink,
+            ),
+          ),
+        ),
+        TextButton(
+          key: const ValueKey('journal-select-all'),
+          onPressed: visible.isEmpty ? null : () => _selectAllVisible(visible),
+          child: const Text(
+            'Select all',
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w800,
+              color: Color(0xFFB26E0F),
+            ),
+          ),
+        ),
+        IconButton(
+          key: const ValueKey('journal-selection-delete'),
+          onPressed: count == 0 ? null : () => _confirmDeleteSelected(visible),
+          tooltip: 'Delete selected',
+          icon: const Icon(Icons.delete_outline_rounded, size: 21),
+          style: IconButton.styleFrom(
+            minimumSize: const Size(40, 40),
+            maximumSize: const Size(40, 40),
+            foregroundColor: const Color(0xFFB4483A),
+          ),
+        ),
+      ],
+    );
   }
 
   void _toggleSearch() {
@@ -172,7 +300,13 @@ class _JournalPageState extends State<JournalPage> {
     final colors = SolaceColors.from(context);
     // The page colour itself, as Insights and You use. The gradient into the
     // surface colour is what made this page read whiter than its neighbours.
-    return ColoredBox(
+    return PopScope(
+      // System back leaves selection mode first, and only then the page.
+      canPop: !_selecting,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && _selecting) _exitSelection();
+      },
+      child: ColoredBox(
       color: colors.background,
       // No width cap and the same 22 px side inset as Today and Insights, so cards line up across the app's pages.
       child: AnimatedBuilder(
@@ -180,12 +314,13 @@ class _JournalPageState extends State<JournalPage> {
         builder: (context, _) {
           final all = sessionController.sessions;
           final hasSearch = _searchQuery.trim().isNotEmpty;
-          final sessions = all
-              .where(
-                (s) =>
-                    _filter.matches(s) && matchesJournalQuery(s, _searchQuery),
-              )
-              .toList();
+          final sessions = _visibleEntries(all);
+          if (_selecting && all.isEmpty) {
+            // The list emptied out from under the selection: nothing left to select.
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (mounted && _selecting) _exitSelection();
+            });
+          }
           final rangeText = _rangeLabel();
           return SafeArea(
             child: CustomScrollView(
@@ -196,7 +331,9 @@ class _JournalPageState extends State<JournalPage> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Row(
+                        _selecting
+                            ? _selectionHeader(sessions)
+                            : Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Expanded(
@@ -418,7 +555,10 @@ class _JournalPageState extends State<JournalPage> {
                           date: group.date,
                           sessions: group.sessions,
                           searchQuery: _searchQuery,
-                          onOpen: (session) => _openSession(context, session),
+                          selecting: _selecting,
+                          selectedIds: _selectedIds,
+                          onOpen: (session) => _onEntryTap(context, session),
+                          onLongPress: _onEntryLongPress,
                         );
                       },
                     ),
@@ -427,6 +567,7 @@ class _JournalPageState extends State<JournalPage> {
             ),
           );
         },
+      ),
       ),
     );
   }
@@ -995,13 +1136,19 @@ class _JournalDayGroup extends StatelessWidget {
     required this.date,
     required this.sessions,
     required this.onOpen,
+    this.onLongPress,
     this.searchQuery = '',
+    this.selecting = false,
+    this.selectedIds = const {},
   });
 
   final DateTime date;
   final List<SessionRecord> sessions;
   final ValueChanged<SessionRecord> onOpen;
+  final ValueChanged<SessionRecord>? onLongPress;
   final String searchQuery;
+  final bool selecting;
+  final Set<String> selectedIds;
 
   @override
   Widget build(BuildContext context) {
@@ -1038,7 +1185,12 @@ class _JournalDayGroup extends StatelessWidget {
               session: sessions[index],
               isLast: index == sessions.length - 1,
               searchQuery: searchQuery,
+              selecting: selecting,
+              selected: selectedIds.contains(sessions[index].id),
               onTap: () => onOpen(sessions[index]),
+              onLongPress: onLongPress == null
+                  ? null
+                  : () => onLongPress!(sessions[index]),
             ),
         ],
       ),
@@ -1083,13 +1235,19 @@ class _StitchedEntry extends StatelessWidget {
     required this.session,
     required this.isLast,
     required this.onTap,
+    this.onLongPress,
     this.searchQuery = '',
+    this.selecting = false,
+    this.selected = false,
   });
 
   final SessionRecord session;
   final bool isLast;
   final VoidCallback onTap;
+  final VoidCallback? onLongPress;
   final String searchQuery;
+  final bool selecting;
+  final bool selected;
 
   static const _calm = Color(0xFF8FB083);
 
@@ -1112,7 +1270,10 @@ class _StitchedEntry extends StatelessWidget {
         ? 'It read as ${Moods.display(session.effectiveMood).toLowerCase()}.'
         : 'A gentle check-in, kept here.';
 
-    return IntrinsicHeight(
+    return Semantics(
+      // Announced as selected only while the journal is in selection mode.
+      selected: selecting ? selected : null,
+      child: IntrinsicHeight(
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -1164,9 +1325,16 @@ class _StitchedEntry extends StatelessWidget {
               // showed as a square haze behind the rounded corners.
               child: Container(
                 decoration: BoxDecoration(
-                  color: const Color(0xFFFFFDF6),
+                  color: selecting && selected
+                      ? const Color(0xFFFBEBC2)
+                      : const Color(0xFFFFFDF6),
                   borderRadius: BorderRadius.circular(22),
-                  border: Border.all(color: const Color(0x60E2C185)),
+                  border: Border.all(
+                    color: selecting && selected
+                        ? const Color(0xFFD9A441)
+                        : const Color(0x60E2C185),
+                    width: selecting && selected ? 1.5 : 1,
+                  ),
                   boxShadow: [
                     BoxShadow(
                       color: const Color(0x3396641E),
@@ -1185,6 +1353,7 @@ class _StitchedEntry extends StatelessWidget {
                   child: InkWell(
                     borderRadius: BorderRadius.circular(22),
                     onTap: onTap,
+                    onLongPress: onLongPress,
                     child: Ink(
                       decoration: BoxDecoration(
                         borderRadius: BorderRadius.circular(22),
@@ -1259,11 +1428,22 @@ class _StitchedEntry extends StatelessWidget {
                                         ),
                                       ),
                                     const Spacer(),
-                                    const Icon(
-                                      Icons.chevron_right_rounded,
-                                      size: 20,
-                                      color: Color(0xFFC6B28C),
-                                    ),
+                                    if (selecting)
+                                      Icon(
+                                        selected
+                                            ? Icons.check_circle_rounded
+                                            : Icons.radio_button_unchecked_rounded,
+                                        size: 20,
+                                        color: selected
+                                            ? const Color(0xFFB26E0F)
+                                            : const Color(0xFFC6B28C),
+                                      )
+                                    else
+                                      const Icon(
+                                        Icons.chevron_right_rounded,
+                                        size: 20,
+                                        color: Color(0xFFC6B28C),
+                                      ),
                                   ],
                                 ),
                               ],
@@ -1278,6 +1458,7 @@ class _StitchedEntry extends StatelessWidget {
             ),
           ),
         ],
+      ),
       ),
     );
   }
