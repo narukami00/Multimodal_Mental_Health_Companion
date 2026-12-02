@@ -10,6 +10,7 @@ import '../../core/models/session_record.dart';
 import '../../core/widgets/page_back_button.dart';
 import 'emotion_reading_card.dart';
 import 'reading_status.dart';
+import 'reading_timeline_view.dart';
 
 class SessionDetailPage extends StatefulWidget {
   const SessionDetailPage({
@@ -80,7 +81,7 @@ class _SessionDetailPageState extends State<SessionDetailPage> {
     }
     final r = session.reading;
     if (r != null) {
-      return EmotionReadingCard(
+      final card = EmotionReadingCard(
         reading: r,
         review: session.moodReview,
         provenance: session.moodProvenance,
@@ -98,6 +99,15 @@ class _SessionDetailPageState extends State<SessionDetailPage> {
                   setState(() => session = updated);
                 }
               },
+      );
+      if (!ReadingTimelineView.shows(r)) return card;
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          card,
+          const SizedBox(height: 14),
+          ReadingTimelineView(reading: r, transcript: session.text),
+        ],
       );
     }
     final canRead =

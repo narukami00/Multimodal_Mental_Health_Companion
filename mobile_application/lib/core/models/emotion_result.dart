@@ -1,3 +1,5 @@
+import 'reading_timeline.dart';
+
 enum EmotionModality { text, voice, face }
 
 /// Where the analysed content came from. Separate from [EmotionModality]: a
@@ -51,6 +53,9 @@ class EmotionResult {
     this.faceValenceProbs,
     this.faceArousalProbs,
     this.faceMood,
+    this.parts,
+    this.faceMoments,
+    this.recordedSeconds,
   });
 
   final String sessionId;
@@ -92,6 +97,15 @@ class EmotionResult {
   final Map<String, double>? faceArousalProbs;
   final String? faceMood;
 
+  /// A long journal recording read stretch by stretch (about 12 s each), when the server read it that way.
+  final List<ReadingPart>? parts;
+
+  /// The live face readings taken while a video journal was recorded (numbers and mood words only).
+  final List<FaceMoment>? faceMoments;
+
+  /// How long the recording was, in seconds, when known.
+  final int? recordedSeconds;
+
   EmotionResult copyWith({EmotionOrigin? origin, bool? inContext}) => EmotionResult(
         sessionId: sessionId,
         modality: modality,
@@ -113,6 +127,9 @@ class EmotionResult {
         faceValenceProbs: faceValenceProbs,
         faceArousalProbs: faceArousalProbs,
         faceMood: faceMood,
+        parts: parts,
+        faceMoments: faceMoments,
+        recordedSeconds: recordedSeconds,
       );
 
   Map<String, Object?> toMap() {
@@ -137,6 +154,9 @@ class EmotionResult {
       if (faceValenceProbs != null) 'faceValenceProbs': faceValenceProbs,
       if (faceArousalProbs != null) 'faceArousalProbs': faceArousalProbs,
       if (faceMood != null) 'faceMood': faceMood,
+      if (parts != null) 'parts': [for (final p in parts!) p.toMap()],
+      if (faceMoments != null) 'faceMoments': [for (final m in faceMoments!) m.toMap()],
+      if (recordedSeconds != null) 'recordedSeconds': recordedSeconds,
     };
   }
 
@@ -177,6 +197,9 @@ class EmotionResult {
       faceValenceProbs: _probs(map['faceValenceProbs']),
       faceArousalProbs: _probs(map['faceArousalProbs']),
       faceMood: map['faceMood'] as String?,
+      parts: ReadingPart.listFrom(map['parts']),
+      faceMoments: FaceMoment.listFrom(map['faceMoments']),
+      recordedSeconds: (map['recordedSeconds'] as num?)?.toInt(),
     );
   }
 

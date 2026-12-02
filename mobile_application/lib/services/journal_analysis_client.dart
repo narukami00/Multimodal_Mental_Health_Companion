@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../core/constants/companion_server_config.dart';
 import '../core/models/emotion_result.dart';
 import '../core/models/face_now.dart';
+import '../core/models/reading_timeline.dart';
 import 'account_service.dart';
 import 'companion_auth.dart';
 import 'companion_http.dart';
@@ -65,7 +66,12 @@ class JournalAnalysis {
   }
 
   /// The model's reading as an [EmotionResult] (none when the model gave no reading).
-  List<EmotionResult> toResults({required String sessionId, DateTime? at}) {
+  /// [faceMoments]: the live face readings the app took while recording, kept with the reading.
+  List<EmotionResult> toResults({
+    required String sessionId,
+    DateTime? at,
+    List<FaceMoment>? faceMoments,
+  }) {
     final em = emotion;
     final estimate = em?['estimate'];
     if (em == null || estimate is! Map) return const [];
@@ -106,6 +112,11 @@ class JournalAnalysis {
         faceValenceProbs: face?.valence,
         faceArousalProbs: face?.arousal,
         faceMood: face?.mood,
+        parts: ReadingPart.listFrom(em['windows']),
+        faceMoments: faceMoments == null || faceMoments.isEmpty
+            ? null
+            : List.unmodifiable(faceMoments),
+        recordedSeconds: durationSeconds?.round(),
       ),
     ];
   }
@@ -254,11 +265,13 @@ class JournalAnalysisClient {
   }
 
   /// A whole recording (16 kHz mono int16 PCM). [face] says the person also agreed to
-  /// the camera being read, so the frames sent with [sendFrame] may be used.
+  /// the camera being read, so the frames sent with [sendFrame] may be used. [faceRead]: the phone read the face itself
+  /// and sent the numbers with [sendFaceFeatures], so the face's own reading may come back (no frames are used).
   Future<JournalAnalysis?> analyzeAudio(
     String sessionId,
     Uint8List pcm, {
     bool face = false,
+    bool faceRead = false,
     int sampleRate = 16000,
     String? words,
   }) {
@@ -277,6 +290,7 @@ class JournalAnalysisClient {
       pcm,
       contentType: 'application/octet-stream',
       timeout: const Duration(seconds: 120),
+      faceConsent: face || faceRead,
     );
   }
 
@@ -310,6 +324,37 @@ class JournalAnalysisClient {
       return FrameReading(
         usable: usable is num ? usable != 0 : null,
         face: FaceNow.fromJson(body['face_now']),
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// The live face hint for a phone that reads the face ITSELF: the numbers pooled from its last few frames (never
+  /// pictures) go to `/v1/journal/face_read`; nothing is kept on the server. Null on any problem.
+  Future<FaceNow?> readFaceVector(String sessionId, Float32List vector) async {
+    if (_faceConsentGranted != null && !_faceConsentGranted()) return null;
+    if (vector.length != 1400) return null;
+    final base = await _baseUri();
+    if (base == null) return null;
+    try {
+      final issuedSession = await _serverSession(base, sessionId);
+      final reply = await _http.request(
+        method: 'POST',
+        uri: base.replace(
+          path: '/v1/journal/face_read',
+          queryParameters: {'session_id': issuedSession},
+        ),
+        headers: _consentHeaders(face: true),
+        body: vector.buffer.asUint8List(
+          vector.offsetInBytes,
+          vector.lengthInBytes,
+        ),
+        timeout: const Duration(seconds: 4),
+      );
+      if (reply.status != 200) return null;
+      return FaceNow.fromJson(
+        (jsonDecode(reply.body) as Map<String, dynamic>)['face_now'],
       );
     } catch (_) {
       return null;
@@ -379,6 +424,7 @@ class JournalAnalysisClient {
     List<int> body, {
     required String contentType,
     required Duration timeout,
+    bool? faceConsent,
   }) async {
     final base = await _baseUri();
     if (base == null) return null;
@@ -396,7 +442,7 @@ class JournalAnalysisClient {
         ...query,
         if (contentType != 'application/json') 'session_id': issuedSession,
       };
-      final faceRequested = query['face'] == '1';
+      final faceRequested = faceConsent ?? query['face'] == '1';
       final reply = await _http.request(
         method: 'POST',
         uri: base.replace(

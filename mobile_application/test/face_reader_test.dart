@@ -162,4 +162,25 @@ void main() {
     final reader = FaceReader(runner: _FakeRunner()..loadWorks = false);
     expect(await reader.start('/models'), isFalse);
   });
+
+  test('pooledRecent pools only usable frames within the window and clears on reset', () async {
+    final reader = FaceReader(runner: _FakeRunner());
+    await reader.start('/models');
+    for (var i = 0; i < 3; i++) {
+      await reader.addJpeg(jpeg);
+    }
+
+    final recent = reader.pooledRecent(within: const Duration(seconds: 5));
+    expect(recent, isNotNull);
+    expect(recent!.length, faceVectorLength);
+
+    final future = reader.pooledRecent(
+      within: const Duration(seconds: 5),
+      now: DateTime.now().add(const Duration(seconds: 10)),
+    );
+    expect(future, isNull);
+
+    reader.reset();
+    expect(reader.pooledRecent(), isNull);
+  });
 }

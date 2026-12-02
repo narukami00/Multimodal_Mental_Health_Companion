@@ -474,10 +474,11 @@ Future<void> main() async {
       isFaceConsentGranted: () => consentController.isGranted(ConsentKey.faceFeatures),
       analyze: (id, pcm, words, faceVector) async {
         // A phone that read the face itself sends only the numbers, first, so the server reads voice, words and face together.
-        if (faceVector != null && consentController.isGranted(ConsentKey.faceFeatures)) {
+        final faceOk = faceVector != null && consentController.isGranted(ConsentKey.faceFeatures);
+        if (faceOk) {
           await journalClient.sendFaceFeatures(id, faceVector);
         }
-        return journalClient.analyzeAudio(id, pcm, words: words);
+        return journalClient.analyzeAudio(id, pcm, words: words, faceRead: faceOk);
       },
       onSafety: (session, level) async {
         final signal = switch (level) {

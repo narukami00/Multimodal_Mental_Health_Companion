@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/models/consent.dart';
 import '../../core/models/face_now.dart';
+import '../../core/models/reading_timeline.dart';
 import '../../core/models/safety_assessment.dart';
 import '../../core/models/session_input.dart';
 import '../../core/models/session_record.dart';
@@ -108,7 +109,10 @@ class _JournalCapturePageState extends State<JournalCapturePage> {
   Uint8List? _preview;
   bool _faceAllowed = false;
   bool? _faceUsable;
-  FaceNow? _faceNow; // the live face reading the server made from the frames (shown as a hint, never saved)
+  FaceNow? _faceNow; // the live face reading (shown as a hint)
+  final _faceMoments = <FaceMoment>[]; // the live readings over the recording, kept with the entry's reading
+  DateTime _lastFaceAsk = DateTime.fromMillisecondsSinceEpoch(0);
+  bool _askingFace = false;
   DateTime _lastFrameSent = DateTime.fromMillisecondsSinceEpoch(0);
   late String _recordingId;
   String _message = '';
@@ -219,6 +223,8 @@ class _JournalCapturePageState extends State<JournalCapturePage> {
     _preview = null;
     _faceUsable = null;
     _faceNow = null;
+    _faceMoments.clear();
+    _lastFaceAsk = DateTime.fromMillisecondsSinceEpoch(0);
     if (!await _recorder.startRecording()) {
       setState(
         () => _message =
@@ -263,6 +269,7 @@ class _JournalCapturePageState extends State<JournalCapturePage> {
                 .then((reading) {
                   if (mounted && reading != null) {
                     setState(() => _faceUsable = reading.usable);
+                    _askPhoneFace();
                   }
                 })
                 .whenComplete(() => _readingFrame = false),
@@ -279,12 +286,52 @@ class _JournalCapturePageState extends State<JournalCapturePage> {
             if (!mounted || reading == null) return;
             setState(() {
               if (reading.usable != null) _faceUsable = reading.usable;
-              if (reading.face != null) _faceNow = reading.face;
+              if (reading.face != null) _showFace(reading.face!);
             });
           }),
         );
       }
     }
+  }
+
+  /// The phone read the face itself: every few seconds, the numbers of its last few frames (never pictures) are read
+  /// by the server for the live hint.
+  void _askPhoneFace() {
+    final now = DateTime.now();
+    if (_askingFace ||
+        now.difference(_lastFaceAsk) < const Duration(milliseconds: 2500)) {
+      return;
+    }
+    final recent = _faceReader.pooledRecent(now: now);
+    if (recent == null) return;
+    _askingFace = true;
+    _lastFaceAsk = now;
+    unawaited(
+      _client
+          .readFaceVector(_recordingId, recent)
+          .then((face) {
+            if (mounted && face != null && _phase == _Phase.recording) {
+              setState(() => _showFace(face));
+            }
+          })
+          .whenComplete(() => _askingFace = false),
+    );
+  }
+
+  /// Shows a live face reading and keeps it, at most one every two seconds, for the entry's "how it moved" view.
+  void _showFace(FaceNow face) {
+    _faceNow = face;
+    if (_faceMoments.isNotEmpty && _seconds - _faceMoments.last.second < 2) {
+      return;
+    }
+    final hel = face.heavyEvenLight;
+    _faceMoments.add(
+      FaceMoment(
+        second: _seconds,
+        mood: face.mood,
+        light: face.valence == null ? null : hel[2] - hel[0],
+      ),
+    );
   }
 
   Future<void> _stop() async {
@@ -337,6 +384,7 @@ class _JournalCapturePageState extends State<JournalCapturePage> {
       _recordingId,
       pcm,
       face: _faceAllowed && (!_phoneFace || kFaceCompareWithServer),
+      faceRead: _faceAllowed && faceVector != null,
       words: phoneWords,
     );
     if (!mounted) return;
@@ -382,7 +430,10 @@ class _JournalCapturePageState extends State<JournalCapturePage> {
     final session = await widget.sessionController.saveAnalyzed(
       mode: widget.mode,
       text: analysis.transcript,
-      emotionResults: (id) => analysis.toResults(sessionId: id),
+      emotionResults: (id) => analysis.toResults(
+        sessionId: id,
+        faceMoments: _faceAllowed ? List.of(_faceMoments) : null,
+      ),
     );
     _held = null; // the recording is gone for good
     if (!mounted) return;
