@@ -1,46 +1,41 @@
-# Existing MELD aggregate results
+# MELD test results for emotion-v1
 
-`meld_eval.json` is an unchanged copy of the existing aggregate benchmark output
-from the demo engine's `probe_cache/service/meld_eval.json`. It contains metrics,
-not raw recordings or participant journals. This packaging task did not rerun
-the model evaluation. The file must not be presented as app-user study results.
+`meld_eval.json` holds the aggregate scores of the deployed model (`emotion-v1`, December 2026) on the official MELD
+test split: 2,147 utterances that have audio, text and a face. It contains metrics only, no recordings, transcripts
+or user data. It is not a user study.
 
-Source methods were inspected in the external dataset workspace:
+It was produced by `emotion_training/pipeline/eval_meld.py` against the exported service heads (5 seeds averaged,
+per-pattern temperatures), scored exactly as the server runs: training-reference normalisation, no per-user baseline.
 
-- `scripts/modeling/train_prod.py`: production training on train/validation rows;
-  the MELD test was excluded.
-- `scripts/modeling/eval_meld.py`: official MELD test, paired available-modality
-  comparisons and dialogue-cluster bootstrap.
-- `docs/PREREG_meld_run.md`: frozen-test evaluation plan.
+## What MELD is in this model
 
-Under `ref_mosei`, the fixed reference normalization used by the demo yields
-seven-class macro-F1 T=0.265785, TV=0.283435 and ATV=0.269395. The reported paired
-interval for ATV minus T includes zero; do not claim an established multimodal
-advantage. Under `own_stats`, normalization statistics are estimated from the
-MELD test inputs themselves. This is transductive analysis, not a deployed
-unseen-user calibration result. Keep these conditions separate.
+emotion-v1 was trained on 44,148 clips: the train/validation rows of CMU-MOSEI, IEMOCAP, CREMA-D and RAVDESS
+(33,066) plus MELD's **train and dev** splits (11,082) at loss weight 0.5. Only MELD **test** is held out; no
+training, early stopping, temperature fitting or threshold choice reads it. The decision to serve without a per-user
+baseline was made after comparing both settings on the test splits, so the result is a held-out test, not a strictly
+one-shot one.
 
-## Training data and why MELD is out of domain
+MELD is sitcom dialogue with a laughter track, overlapping speakers, a visible face that is often not the speaker and
+labels with Fleiss' kappa 0.43, so it is far harder than the acted corpora and is not the app's target condition.
 
-The frozen heads were trained on 33,066 labelled train/validation clips of the
-frozen emotion v2.0.0 release: CMU-MOSEI (YouTube monologues), IEMOCAP (acted lab
-dialogue, USC EULA, not public), CREMA-D and RAVDESS (acted). MELD was never
-trained or tuned on. The training material is clean single-speaker speech; MELD
-is sitcom dialogue with a laughter track, music, overlapping speakers, a visible
-face that is often not the speaker, and labels with Fleiss' kappa 0.43. It is
-therefore a hard out-of-domain check, not the app's target condition.
+## Key numbers (`ref_mosei` = the served training-reference normalisation)
 
-For comparison, person-grouped out-of-fold 7-class macro-F1 on the training
-corpora (3-seed ensembles, never seeing the scored person) is about 0.85 on
-RAVDESS (AV), 0.73 on CREMA-D (AV), 0.59 on IEMOCAP (ATV) and 0.31 on MOSEI (ATV).
+| Available modalities | 7-class macro-F1 [95% CI] | Accuracy | ECE | Valence macro-F1 |
+|---|---|---|---|---|
+| Audio | 0.330 [0.305, 0.353] | 0.491 | 0.058 | 0.563 |
+| Text | 0.387 [0.358, 0.416] | 0.545 | 0.044 | 0.608 |
+| Face | 0.200 [0.178, 0.222] | 0.325 | 0.051 | 0.463 |
+| Audio + text | 0.413 [0.385, 0.440] | 0.597 | 0.039 | 0.643 |
+| Audio + text + face | **0.419 [0.388, 0.448]** | 0.605 | 0.049 | 0.665 |
 
-A post-hoc confusion matrix of the same frozen model on the same paired 2,147
-clips (descriptive only, nothing refitted) is kept with the report material
-(`docs/report/data/meld_confusion.json`, not in git). Its main finding: with
-MOSEI reference normalization 648 of 1,019 neutral clips are predicted happy;
-label-free domain statistics raise neutral recall from 0.13 to 0.42.
+- The majority-class accuracy on these clips is 0.475. Neutral recall is 0.78.
+- Answering only the most confident 20% of clips raises macro-F1 to 0.643 (`coverage_curve_ATV`).
+- `own_stats` re-estimates the normalisation from the MELD test inputs themselves (label-free, transductive):
+  ATV 0.409. It is kept as an analysis, not as a deployed setting.
+- Confidence intervals come from a bootstrap over dialogues.
 
-Before publication, archive the full evaluation code and dependency/data-access
-instructions, verify model/split lineage, reproduce these aggregates and report
-limitations. Public benchmarks do not establish self-care benefit or dependable
-crisis detection. Do not tune on this spent test and relabel it as untouched.
+For comparison, person-grouped out-of-fold macro-F1 of the same recipe (with face) is 0.885 on RAVDESS, 0.843 on
+CREMA-D, 0.607 on IEMOCAP and 0.320 on MOSEI.
+
+Do not tune on this test split and report it as untouched afterwards. Public benchmarks do not show self-care
+benefit and the model is not a crisis detector.

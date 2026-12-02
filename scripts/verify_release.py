@@ -42,11 +42,12 @@ def _run(
     name: str,
     cmd: list[str],
     cwd: Path,
+    env: dict[str, str] | None = None,
 ) -> CheckResult:
     print(f"\n=== [{name}] ({cwd.relative_to(ROOT) if cwd != ROOT else '.'}) ===")
     print("+", " ".join(cmd))
     t0 = time.monotonic()
-    proc = subprocess.run(cmd, cwd=str(cwd))
+    proc = subprocess.run(cmd, cwd=str(cwd), env={**os.environ, **env} if env else None)
     dt = time.monotonic() - t0
     status = "PASS" if proc.returncode == 0 else "FAIL"
     return CheckResult(name=name, status=status, duration_s=dt, detail=f"exit={proc.returncode}")
@@ -82,9 +83,10 @@ def main() -> int:
 
     results.append(
         _run(
-            "Emotion server cue unit tests",
-            [py_bin, "-m", "unittest", "discover", "-s", ".", "-p", "test_cue.py", "-v"],
+            "Emotion server unit tests (mock engine)",
+            [py_bin, "-m", "unittest", "discover", "-s", ".", "-p", "test_*.py"],
             cwd=ROOT / "emotion_server",
+            env={"EMOTION_MOCK": "1"},
         )
     )
 
