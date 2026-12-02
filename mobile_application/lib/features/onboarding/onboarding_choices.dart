@@ -128,16 +128,7 @@ class _ChoiceTile extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
         child: Row(
           children: [
-            DecoratedBox(
-              decoration: BoxDecoration(
-                color: color.withValues(alpha: 0.14),
-                borderRadius: BorderRadius.circular(13),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.all(10),
-                child: Icon(icon, color: color, size: 21),
-              ),
-            ),
+            Icon(icon, color: color, size: 23),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
@@ -274,21 +265,12 @@ class ReminderChoice extends StatelessWidget {
             padding: const EdgeInsets.all(14),
             child: Row(
               children: [
-                DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: AppColors.amber.withValues(alpha: 0.14),
-                    borderRadius: BorderRadius.circular(13),
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.all(10),
-                    child: Icon(
-                      profile.reminderEnabled
-                          ? Icons.check_circle_outline_rounded
-                          : Icons.notifications_none_rounded,
-                      color: AppColors.amber,
-                      size: 21,
-                    ),
-                  ),
+                Icon(
+                  profile.reminderEnabled
+                      ? Icons.check_circle_outline_rounded
+                      : Icons.notifications_none_rounded,
+                  color: const Color(0xFFD9922B),
+                  size: 23,
                 ),
                 const SizedBox(width: 12),
                 Expanded(

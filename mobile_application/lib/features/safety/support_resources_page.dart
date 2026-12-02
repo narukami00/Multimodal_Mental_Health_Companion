@@ -746,19 +746,10 @@ class _HelplineCard extends StatelessWidget {
               children: [
                 // A quiet dial disc at the left: the whole card is tappable,
                 // and the disc says so at a glance.
-                Container(
-                  width: 46,
-                  height: 46,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: const Color(0xFFFFF3DC),
-                    border: Border.all(color: const Color(0x33FFB534)),
-                  ),
-                  child: const Icon(
-                    Icons.headset_mic_rounded,
-                    size: 21,
-                    color: Color(0xFFB57A12),
-                  ),
+                const Icon(
+                  Icons.headset_mic_rounded,
+                  size: 24,
+                  color: Color(0xFFB57A12),
                 ),
                 const SizedBox(width: 14),
                 Expanded(

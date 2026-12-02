@@ -227,17 +227,10 @@ class _WeekCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              Container(
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: _lavender,
-                  borderRadius: BorderRadius.circular(13),
-                ),
-                child: const Icon(
-                  Icons.calendar_today_rounded,
-                  color: _plum,
-                  size: 18,
-                ),
+              const Icon(
+                Icons.calendar_today_rounded,
+                color: _plum,
+                size: 21,
               ),
               const SizedBox(width: 11),
               Expanded(

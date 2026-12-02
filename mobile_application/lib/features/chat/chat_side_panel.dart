@@ -574,14 +574,10 @@ class _PanelActionRow extends StatelessWidget {
               Stack(
                 clipBehavior: Clip.none,
                 children: [
-                  Container(
-                    width: 36,
-                    height: 36,
-                    decoration: BoxDecoration(
-                      color: iconBg,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Icon(icon, size: 19, color: iconColor),
+                  SizedBox(
+                    width: 26,
+                    height: 26,
+                    child: Center(child: Icon(icon, size: 21, color: iconColor)),
                   ),
                   if (statusDotColor != null)
                     Positioned(

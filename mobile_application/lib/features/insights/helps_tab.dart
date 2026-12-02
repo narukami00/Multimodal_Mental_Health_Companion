@@ -233,18 +233,9 @@ class _KindCard extends StatelessWidget {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Container(
-                width: 36,
-                height: 36,
-                decoration: BoxDecoration(
-                  color: const Color(0xFFFFF3DC),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Icon(
-                  _icon(kind.type),
-                  size: 19,
-                  color: const Color(0xFFB57A12),
-                ),
+              Padding(
+                padding: const EdgeInsets.only(top: 1),
+                child: Icon(_icon(kind.type), size: 20, color: insightMuted),
               ),
               const SizedBox(width: 12),
               Expanded(child: InsightBody(kind.text, strong: true)),
@@ -566,11 +557,7 @@ class _ProgressRow extends StatelessWidget {
               child: const Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(
-                    Icons.check_rounded,
-                    size: 13,
-                    color: Color(0xFF2E7D4F),
-                  ),
+                  Icon(Icons.check_rounded, size: 13, color: Color(0xFF2E7D4F)),
                   SizedBox(width: 3),
                   Text(
                     'Ready',

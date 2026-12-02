@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
 
 import '../../core/models/memory_moment.dart';
+import '../../core/theme/solace_palette.dart';
+import '../../core/widgets/visual_kit.dart';
 import '../../domain/memory/moment_entry.dart';
 import '../memory/moments_controller.dart';
 import 'insight_widgets.dart';
 import 'moments_sky_card.dart';
-import 'mood_tab.dart' show moodColors;
 
 const _months = [
   'January',
@@ -78,7 +79,7 @@ class MomentsInsightsTab extends StatelessWidget {
                     'Solace asks before keeping a good moment. Kept ones show here, '
                     'in your words. You can add one yourself.',
               ),
-              const InsightLabel('NEED A PLACE TO START?'),
+              const KitLabel('NEED A PLACE TO START?'),
               Wrap(
                 spacing: 8,
                 runSpacing: 8,
@@ -104,31 +105,39 @@ class MomentsInsightsTab extends StatelessWidget {
                     ),
                 ],
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: 18),
               _HowSolUsesThese(onManage: onManage),
             ],
           );
         }
 
         final children = <Widget>[sky];
-        String? month;
-        for (final m in list) {
-          final date = DateTime.tryParse(m.occurredOn);
-          final heading = date == null
-              ? null
-              : '${_months[date.month - 1]} ${date.year}';
-          if (heading != null && heading != month) {
-            month = heading;
-            children.add(InsightLabel(heading.toUpperCase()));
-          } else if (children.length == 1) {
-            children.add(const SizedBox(height: 10));
+        for (final group in _groupByMonth(list)) {
+          if (group.heading != null) {
+            children.add(KitLabel(group.heading!.toUpperCase()));
+          } else {
+            children.add(const SizedBox(height: 14));
           }
-          children
-            ..add(_MomentCard(moment: m, date: date, onTap: onManage))
-            ..add(const SizedBox(height: 10));
+          final rows = group.rows;
+          children.add(
+            KitCard(
+              padding: const EdgeInsets.fromLTRB(18, 6, 18, 6),
+              child: Column(
+                children: [
+                  for (var i = 0; i < rows.length; i++)
+                    _MomentRow(
+                      moment: rows[i].moment,
+                      date: rows[i].date,
+                      isLast: i == rows.length - 1,
+                      onTap: onManage,
+                    ),
+                ],
+              ),
+            ),
+          );
         }
         children
-          ..add(const SizedBox(height: 4))
+          ..add(const SizedBox(height: 18))
           ..add(_HowSolUsesThese(onManage: onManage));
         return Column(
           key: const ValueKey('moments-list'),
@@ -140,6 +149,31 @@ class MomentsInsightsTab extends StatelessWidget {
   }
 }
 
+typedef _Row = ({MemoryMoment moment, DateTime? date});
+
+class _MonthGroup {
+  _MonthGroup(this.heading);
+
+  final String? heading;
+  final rows = <_Row>[];
+}
+
+/// Splits the newest-first list into consecutive months. A moment with no readable date joins the group above it.
+List<_MonthGroup> _groupByMonth(List<MemoryMoment> list) {
+  final groups = <_MonthGroup>[];
+  for (final m in list) {
+    final date = DateTime.tryParse(m.occurredOn);
+    final heading = date == null
+        ? null
+        : '${_months[date.month - 1]} ${date.year}';
+    if (groups.isEmpty || (heading != null && heading != groups.last.heading)) {
+      groups.add(_MonthGroup(heading));
+    }
+    groups.last.rows.add((moment: m, date: date));
+  }
+  return groups;
+}
+
 /// A plain account of what Sol does with moments, because it is otherwise a mystery.
 class _HowSolUsesThese extends StatelessWidget {
   const _HowSolUsesThese({this.onManage});
@@ -148,40 +182,21 @@ class _HowSolUsesThese extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return InsightCard(
-      key: const ValueKey('moments-how'),
+    final palette = SolaceColors.from(context);
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 4),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Row(
-            children: [
-              Icon(
-                Icons.favorite_border_rounded,
-                size: 18,
-                color: Color(0xFFB57A12),
-              ),
-              SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  'How Sol uses these',
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w800,
-                    color: insightInk,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          const Text(
+          Text(
             'Only you see this list. With your OK, Sol may mention a kept moment '
             'when it fits, never unprompted.',
+            key: const ValueKey('moments-how'),
             style: TextStyle(
-              fontSize: 12.5,
+              fontSize: 13,
               height: 1.5,
               fontWeight: FontWeight.w600,
-              color: insightSoft,
+              color: palette.mutedInk,
             ),
           ),
           if (onManage != null)
@@ -189,14 +204,18 @@ class _HowSolUsesThese extends StatelessWidget {
               key: const ValueKey('manage-moments'),
               onPressed: onManage,
               style: TextButton.styleFrom(
-                foregroundColor: const Color(0xFF96620C),
+                foregroundColor: palette.ink,
                 padding: EdgeInsets.zero,
-                minimumSize: const Size(0, 34),
+                minimumSize: const Size(0, 48),
                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
               ),
               child: const Text(
                 'Manage what Sol remembers',
-                style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800),
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w800,
+                  decoration: TextDecoration.underline,
+                ),
               ),
             ),
         ],
@@ -205,70 +224,105 @@ class _HowSolUsesThese extends StatelessWidget {
   }
 }
 
-class _MomentCard extends StatelessWidget {
-  const _MomentCard({required this.moment, required this.date, this.onTap});
+/// One moment on a month's timeline: an amber dot on a thin line, the words as a quote, and the date under them.
+class _MomentRow extends StatelessWidget {
+  const _MomentRow({
+    required this.moment,
+    required this.date,
+    required this.isLast,
+    this.onTap,
+  });
 
   final MemoryMoment moment;
   final DateTime? date;
+  final bool isLast;
   final VoidCallback? onTap;
+
+  static const _pad = 14.0;
+  static const _dot = 7.0;
 
   @override
   Widget build(BuildContext context) {
+    final palette = SolaceColors.from(context);
     final mood = moment.moodWord;
-    final color = mood == null ? null : moodColors[mood];
-    final accent = color ?? const Color(0xFFFFB534);
-    final card = InsightCard(
+    // The dot is centred on the first line of the quote, whatever the text scale.
+    final firstLine = MediaQuery.textScalerOf(context).scale(15) * 1.45;
+    final dotTop = _pad + firstLine / 2 - _dot / 2;
+    final meta = [
+      if (date != null) '${date!.day} ${_months[date!.month - 1].substring(0, 3)}',
+      if (mood != null) 'you checked in as $mood',
+    ].join('  ·  ');
+
+    final row = Container(
       key: ValueKey('moment-card-${moment.id}'),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            width: 34,
-            height: 34,
-            margin: const EdgeInsets.only(right: 12),
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: accent.withValues(alpha: 0.18),
-            ),
-            child: Icon(Icons.auto_awesome_rounded, size: 17, color: accent),
-          ),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  moment.text,
-                  style: const TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                    height: 1.45,
-                    color: insightInk,
+      child: IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SizedBox(
+              width: 16,
+              child: Column(
+                children: [
+                  SizedBox(height: dotTop),
+                  Container(
+                    width: _dot,
+                    height: _dot,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: palette.amber,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  [
-                    if (date != null)
-                      '${date!.day} ${_months[date!.month - 1].substring(0, 3)}',
-                    if (mood != null) 'you checked in as $mood',
-                  ].join('  ·  '),
-                  style: const TextStyle(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w700,
-                    color: insightMuted,
+                  Expanded(
+                    child: isLast
+                        ? const SizedBox.shrink()
+                        : Container(
+                            width: 1.5,
+                            color: palette.amber.withValues(alpha: 0.35),
+                          ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
-        ],
+            const SizedBox(width: 12),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: _pad),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      moment.text,
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                        height: 1.45,
+                        color: palette.ink,
+                      ),
+                    ),
+                    if (meta.isNotEmpty) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        meta,
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: palette.mutedInk,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
-    if (onTap == null) return card;
+    if (onTap == null) return row;
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: onTap,
-      child: card,
+      child: row,
     );
   }
 }

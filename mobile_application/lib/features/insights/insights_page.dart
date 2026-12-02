@@ -402,14 +402,10 @@ class _SectionSwitcher extends StatelessWidget {
   final _Tab selected;
   final ValueChanged<String> onSelected;
 
-  Widget _icon(_Tab tab) => Container(
-    width: 38,
-    height: 38,
-    decoration: BoxDecoration(
-      color: tab.tint,
-      borderRadius: BorderRadius.circular(12),
-    ),
-    child: Icon(tab.icon, color: tab.accent, size: 20),
+  Widget _icon(_Tab tab) => SizedBox(
+    width: 28,
+    height: 28,
+    child: Center(child: Icon(tab.icon, color: tab.accent, size: 22)),
   );
 
   Future<void> _open(BuildContext context) async {
@@ -509,28 +505,23 @@ class _SectionSwitcher extends StatelessWidget {
       color: palette.surface,
       shape: shape,
       clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        key: const ValueKey('insights-section-switcher'),
-        onTap: () => _open(context),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-          child: Row(
-            children: [
-              _icon(selected),
-              const SizedBox(width: 11),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Switch section',
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w700,
-                        color: palette.mutedInk,
-                      ),
-                    ),
-                    Text(
+      child: Semantics(
+        button: true,
+        label: 'Switch section, now ${selected.label}',
+        excludeSemantics: true,
+        child: InkWell(
+          key: const ValueKey('insights-section-switcher'),
+          onTap: () => _open(context),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 52),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              child: Row(
+                children: [
+                  _icon(selected),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
                       selected.label,
                       style: TextStyle(
                         fontSize: 17,
@@ -538,11 +529,11 @@ class _SectionSwitcher extends StatelessWidget {
                         color: palette.ink,
                       ),
                     ),
-                  ],
-                ),
+                  ),
+                  Icon(Icons.unfold_more_rounded, color: palette.mutedInk, size: 22),
+                ],
               ),
-              Icon(Icons.keyboard_arrow_down_rounded, color: palette.mutedInk),
-            ],
+            ),
           ),
         ),
       ),

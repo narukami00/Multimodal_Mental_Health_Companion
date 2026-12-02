@@ -186,17 +186,8 @@ class _TextCheckInPageState extends State<TextCheckInPage> {
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
-                      Container(
-                        width: 48,
-                        height: 48,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          gradient: const LinearGradient(colors: [_amber, _coral]),
-                          boxShadow: [BoxShadow(color: _coral.withValues(alpha: 0.3), blurRadius: 14, offset: const Offset(0, 6))],
-                        ),
-                        child: const Icon(Icons.edit_rounded, size: 22, color: Colors.white),
-                      ),
-                      const SizedBox(width: 14),
+                      const Icon(Icons.edit_rounded, size: 24, color: Color(0xFFD9822B)),
+                      const SizedBox(width: 12),
                       const Expanded(
                         child: Text(
                           'What feels present right now?',

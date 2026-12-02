@@ -1091,19 +1091,10 @@ class _EmptyJournal extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            DecoratedBox(
-              decoration: BoxDecoration(
-                color: const Color(0x24FFB534),
-                shape: BoxShape.circle,
-              ),
-              child: const Padding(
-                padding: EdgeInsets.all(19),
-                child: Icon(
-                  Icons.auto_stories_outlined,
-                  size: 34,
-                  color: Color(0xFFB26E0F),
-                ),
-              ),
+            const Icon(
+              Icons.auto_stories_outlined,
+              size: 40,
+              color: Color(0xFFB26E0F),
             ),
             const SizedBox(height: 18),
             const Text(

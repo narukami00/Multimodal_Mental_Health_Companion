@@ -310,26 +310,16 @@ class _ReadingReviewSectionState extends State<_ReadingReviewSection> {
         children: [
           Row(
             children: [
-              Container(
-                width: 28,
-                height: 28,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: isConfirmedOrCorrected
-                      ? sage.withValues(alpha: 0.16)
-                      : const Color(0x28FFB534),
-                ),
-                child: Icon(
-                  isConfirmedOrCorrected
-                      ? Icons.check_rounded
-                      : Icons.tune_rounded,
-                  size: 16,
-                  color: isConfirmedOrCorrected
-                      ? sage
-                      : const Color(0xFF9C6615),
-                ),
+              Icon(
+                isConfirmedOrCorrected
+                    ? Icons.check_rounded
+                    : Icons.tune_rounded,
+                size: 19,
+                color: isConfirmedOrCorrected
+                    ? sage
+                    : const Color(0xFF9C6615),
               ),
-              const SizedBox(width: 10),
+              const SizedBox(width: 9),
               Expanded(
                 child: Text(
                   _provenanceLabel(),

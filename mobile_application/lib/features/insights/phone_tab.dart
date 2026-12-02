@@ -8,8 +8,8 @@ import '../../domain/footprint/day_rhythm.dart';
 import '../footprint/break_prompt_card.dart';
 import '../footprint/break_prompt_controller.dart';
 import '../footprint/phone_patterns_controller.dart';
+import '../../core/widgets/visual_kit.dart';
 import '../profile/profile_controller.dart';
-import 'insight_widgets.dart';
 import 'phone_patterns_section.dart';
 
 const _weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -79,7 +79,7 @@ class _PhoneTabState extends State<PhoneTab> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (week != null) ...[
-          const InsightLabel('THE LAST WEEK'),
+          const KitLabel('THE LAST WEEK'),
           _WeekWave(days: week),
         ],
         PhonePatternsSection(
@@ -88,53 +88,57 @@ class _PhoneTabState extends State<PhoneTab> {
           clock: widget.clock,
         ),
         if (named.isNotEmpty) ...[
-          const InsightLabel('SHIFTS YOU NAMED'),
-          InsightCard(
+          const KitLabel('SHIFTS YOU NAMED'),
+          KitCard(
             key: const ValueKey('named-shifts'),
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 4),
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 for (var i = 0; i < named.length; i++) ...[
-                  if (i > 0)
-                    const Divider(height: 18, color: Color(0x143B2F26)),
-                  Row(
-                    children: [
-                      const Icon(
-                        Icons.bookmark_rounded,
-                        size: 16,
-                        color: Color(0xFFB57A12),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: InsightBody(
-                          named[i].theme == null
-                              ? 'Nothing in particular'
-                              : BreakPromptCard.themeLabel(named[i].theme!),
-                          strong: true,
+                  if (i > 0) const Divider(height: 1, color: kitLine),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            named[i].theme == null
+                                ? 'Nothing in particular'
+                                : BreakPromptCard.themeLabel(named[i].theme!),
+                            style: const TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w700,
+                              height: 1.4,
+                              color: kitInk,
+                            ),
+                          ),
                         ),
-                      ),
-                      Text(
-                        '${named[i].decidedAt!.day} ${_months[named[i].decidedAt!.month - 1]}',
-                        style: const TextStyle(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w700,
-                          color: insightMuted,
+                        const SizedBox(width: 12),
+                        Text(
+                          '${named[i].decidedAt!.day} ${_months[named[i].decidedAt!.month - 1]}',
+                          style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: kitMuted,
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ],
               ],
             ),
           ),
           const Padding(
-            padding: EdgeInsets.fromLTRB(6, 8, 6, 0),
+            padding: EdgeInsets.fromLTRB(4, 8, 4, 0),
             child: Text(
               'The times you said something was going on. Only you see this.',
               style: TextStyle(
-                fontSize: 11.5,
+                fontSize: 12,
                 fontWeight: FontWeight.w600,
-                color: insightMuted,
+                height: 1.4,
+                color: kitMuted,
               ),
             ),
           ),
@@ -183,7 +187,6 @@ class _WeekWave extends StatefulWidget {
 class _WeekWaveState extends State<_WeekWave>
     with SingleTickerProviderStateMixin {
   static const _ink = Color(0xFF3D4C78);
-  static const _muted = Color(0xFF5A6787);
   late final AnimationController _draw;
   DateTime? _picked;
 
@@ -219,74 +222,58 @@ class _WeekWaveState extends State<_WeekWave>
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
     final labelWidth = MediaQuery.textScalerOf(context).scale(10.5) * 3.2;
 
-    return InsightCard(
+    return KitCard(
       key: const ValueKey('week-wave'),
-      gradient: const LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: [Color(0xFFE6EDFC), Color(0xFFF7F5FF), Color(0xFFFFF8EA)],
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
+          const Text(
+            'Screen time',
+            style: TextStyle(
+              fontSize: 17,
+              fontWeight: FontWeight.w800,
+              color: kitInk,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            '${_date(days.first.day)} – ${_date(days.last.day)}',
+            style: const TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: kitMuted,
+            ),
+          ),
+          const SizedBox(height: 14),
+          Wrap(
+            crossAxisAlignment: WrapCrossAlignment.end,
+            spacing: 8,
+            runSpacing: 2,
             children: [
-              Container(
-                padding: const EdgeInsets.all(9),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFD7E2F8),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: const Icon(
-                  Icons.show_chart_rounded,
-                  size: 20,
-                  color: _ink,
+              Text(
+                day.minutes == null
+                    ? 'No reading'
+                    : durationLabel(day.minutes!),
+                key: const ValueKey('phone-wave-reading'),
+                style: const TextStyle(
+                  fontSize: 26,
+                  height: 1.15,
+                  fontWeight: FontWeight.w800,
+                  color: kitInk,
                 ),
               ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'Screen time',
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w800,
-                        color: _ink,
-                      ),
-                    ),
-                    Text(
-                      '${_date(days.first.day)} – ${_date(days.last.day)}',
-                      style: const TextStyle(
-                        fontSize: 11.5,
-                        color: _muted,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ],
+              Padding(
+                padding: const EdgeInsets.only(bottom: 3),
+                child: Text(
+                  '${_weekday(day.day)}, ${_date(day.day)}',
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: kitMuted,
+                  ),
                 ),
               ),
             ],
-          ),
-          const SizedBox(height: 13),
-          Text(
-            day.minutes == null ? 'No reading' : durationLabel(day.minutes!),
-            key: const ValueKey('phone-wave-reading'),
-            style: const TextStyle(
-              fontSize: 28,
-              height: 1.15,
-              fontWeight: FontWeight.w800,
-              color: _ink,
-            ),
-          ),
-          Text(
-            '${_weekday(day.day)}, ${_date(day.day)}',
-            style: const TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-              color: _muted,
-            ),
           ),
           const SizedBox(height: 12),
           DecoratedBox(
@@ -343,21 +330,21 @@ class _WeekWaveState extends State<_WeekWave>
             ),
           ),
           const SizedBox(height: 10),
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: [
-              _RangePill(label: 'Low', value: durationLabel(low)),
-              _RangePill(label: 'High', value: durationLabel(peak)),
-            ],
+          Text(
+            'Low ${durationLabel(low)} · High ${durationLabel(peak)}',
+            style: const TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: kitMuted,
+            ),
           ),
           if (known.length < days.length) ...[
-            const SizedBox(height: 8),
+            const SizedBox(height: 6),
             const Text(
               'Dashes mark days without a complete reading.',
               style: TextStyle(
-                fontSize: 11.5,
-                color: _muted,
+                fontSize: 12,
+                color: kitMuted,
                 fontWeight: FontWeight.w600,
               ),
             ),
@@ -407,30 +394,6 @@ class _WeekWaveState extends State<_WeekWave>
       ),
     );
   }
-}
-
-class _RangePill extends StatelessWidget {
-  const _RangePill({required this.label, required this.value});
-
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-    decoration: BoxDecoration(
-      color: const Color(0xFFDDE6F8),
-      borderRadius: BorderRadius.circular(12),
-    ),
-    child: Text(
-      '$label · $value',
-      style: const TextStyle(
-        fontSize: 11.5,
-        fontWeight: FontWeight.w700,
-        color: _WeekWaveState._ink,
-      ),
-    ),
-  );
 }
 
 class _WavePainter extends CustomPainter {

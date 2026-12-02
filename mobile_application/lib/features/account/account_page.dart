@@ -1174,7 +1174,6 @@ class AccountEntryCard extends StatelessWidget {
                                   color: kitInk,
                                 ),
                               ),
-                              StatusPill('Optional', color: kitAmber),
                             ],
                           ),
                           const SizedBox(height: 3),

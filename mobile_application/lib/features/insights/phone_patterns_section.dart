@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart';
 
 import '../../core/models/daily_features.dart';
+import '../../core/theme/solace_palette.dart';
+import '../../core/widgets/visual_kit.dart';
 import '../../domain/footprint/phone_noticings.dart';
 import '../footprint/phone_patterns_controller.dart';
 import '../goals/goals_controller.dart';
 import '../profile/phone_patterns_page.dart';
 import '../profile/profile_controller.dart';
-import 'insight_widgets.dart';
 
 /// The real, data-backed part of Insights: what the person's own phone use has
 /// been, in plain statements, or an honest account of why there is nothing yet.
@@ -64,22 +65,11 @@ class _PhonePatternsSectionState extends State<PhonePatternsSection> {
     );
   }
 
-  static (IconData, Color, Color) _look(NoticingKind kind) => switch (kind) {
-    NoticingKind.screen => (
-      Icons.smartphone_rounded,
-      Color(0xFFDDE7FB),
-      Color(0xFF415E8F),
-    ),
-    NoticingKind.rhythm => (
-      Icons.bedtime_rounded,
-      Color(0xFFECE4FA),
-      Color(0xFF62518A),
-    ),
-    NoticingKind.apps => (
-      Icons.donut_small_rounded,
-      Color(0xFFF9E8CC),
-      Color(0xFF865719),
-    ),
+  /// The plain sentence-case label for each kind of noticing.
+  static String _label(NoticingKind kind) => switch (kind) {
+    NoticingKind.screen => 'Screen time',
+    NoticingKind.rhythm => 'Night',
+    NoticingKind.apps => 'Most used',
   };
 
   @override
@@ -91,18 +81,25 @@ class _PhonePatternsSectionState extends State<PhonePatternsSection> {
     if (!on && result.isEmpty) {
       body = _invitation(
         'Off, so nothing is read. Turn it on to see screen time and nights.',
-        'See what this shows',
       );
     } else if (result.isLearning) {
-      body = _learning(result);
+      body = _learning(context, result);
     } else {
       body = Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          for (final noticing in result.noticings) ...[
-            _row(noticing),
-            const SizedBox(height: 8),
-          ],
+          KitCard(
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 4),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (var i = 0; i < result.noticings.length; i++) ...[
+                  if (i > 0) const Divider(height: 1, color: kitLine),
+                  _row(result.noticings[i]),
+                ],
+              ],
+            ),
+          ),
           Align(
             alignment: Alignment.centerLeft,
             child: TextButton(
@@ -119,14 +116,14 @@ class _PhonePatternsSectionState extends State<PhonePatternsSection> {
       key: const ValueKey('phone-patterns-section'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const InsightLabel('PHONE PATTERNS'),
+        const KitLabel('PHONE PATTERNS'),
         body,
         if (on && _patterns.goals != null) _goalsLine(_patterns.goals!),
       ],
     );
   }
 
-  /// How the goals are going, in one quiet card: the last week as dots, and a way into the details.
+  /// How the goals are going: the last week as dots, and a way into the details.
   Widget _goalsLine(GoalsController goals) {
     return ListenableBuilder(
       listenable: goals,
@@ -135,34 +132,30 @@ class _PhonePatternsSectionState extends State<PhonePatternsSection> {
         final recent = goals.days.length <= 7
             ? goals.days
             : goals.days.sublist(goals.days.length - 7);
+        final amber = SolaceColors.from(context).amber;
         final text = !goals.hasGoals
             ? 'Goals are checked each morning. Meeting one waters your tree.'
             : week.judged == 0
             ? 'Goals set. Yesterday\'s numbers arrive in the morning.'
             : 'You met a goal on ${week.met} of the last ${week.judged} ${week.judged == 1 ? 'day' : 'days'}.';
-        return Padding(
-          padding: const EdgeInsets.only(top: 4),
-          child: InkWell(
-            key: const ValueKey('phone-section-goals'),
-            borderRadius: BorderRadius.circular(24),
-            onTap: _open,
-            child: _shell(
+        return InkWell(
+          key: const ValueKey('phone-section-goals'),
+          borderRadius: BorderRadius.circular(16),
+          onTap: _open,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 12),
               child: Row(
                 children: [
-                  const Icon(
-                    Icons.flag_rounded,
-                    size: 20,
-                    color: Color(0xFF96620C),
-                  ),
-                  const SizedBox(width: 10),
                   Expanded(
                     child: Text(
                       text,
                       style: const TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w700,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
                         height: 1.45,
-                        color: Color(0xFF5E513F),
+                        color: kitSoft,
                       ),
                     ),
                   ),
@@ -175,13 +168,9 @@ class _PhonePatternsSectionState extends State<PhonePatternsSection> {
                         margin: const EdgeInsets.only(left: 3),
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
-                          color: d.anyMet
-                              ? const Color(0xFFFFB534)
-                              : Colors.transparent,
+                          color: d.anyMet ? amber : Colors.transparent,
                           border: Border.all(
-                            color: d.anyMet
-                                ? const Color(0xFFFFB534)
-                                : const Color(0x663B2F26),
+                            color: d.anyMet ? amber : kitMuted,
                             width: 1.2,
                           ),
                         ),
@@ -196,16 +185,7 @@ class _PhonePatternsSectionState extends State<PhonePatternsSection> {
     );
   }
 
-  Widget _shell({required Widget child}) => InsightCard(
-    gradient: const LinearGradient(
-      begin: Alignment.topLeft,
-      end: Alignment.bottomRight,
-      colors: [Color(0xFFE9EFFB), Colors.white],
-    ),
-    child: child,
-  );
-
-  Widget _invitation(String text, String action) => _shell(
+  Widget _invitation(String text) => KitCard(
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -213,64 +193,60 @@ class _PhonePatternsSectionState extends State<PhonePatternsSection> {
           text,
           key: const ValueKey('phone-section-off'),
           style: const TextStyle(
-            fontSize: 13,
+            fontSize: 13.5,
             fontWeight: FontWeight.w600,
             height: 1.5,
-            color: Color(0xFF5E513F),
+            color: kitSoft,
           ),
         ),
-        const SizedBox(height: 6),
-        TextButton(
-          key: const ValueKey('phone-section-open'),
-          onPressed: _open,
-          style: TextButton.styleFrom(
-            foregroundColor: const Color(0xFF96620C),
-            padding: EdgeInsets.zero,
-            minimumSize: const Size(0, 34),
-            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-          ),
-          child: Text(
-            action,
-            style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800),
+        const SizedBox(height: 4),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton(
+            key: const ValueKey('phone-section-open'),
+            onPressed: _open,
+            child: const Text('See what this shows'),
           ),
         ),
       ],
     ),
   );
 
-  Widget _learning(PhoneNoticings result) {
+  Widget _learning(BuildContext context, PhoneNoticings result) {
     final read = result.daysRead;
-    return _shell(
+    return KitCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Text(
             'Still getting to know your usual.',
             style: TextStyle(
-              fontSize: 14.5,
-              fontWeight: FontWeight.w800,
-              color: Color(0xFF3A3125),
+              fontSize: 15,
+              fontWeight: FontWeight.w700,
+              color: kitInk,
             ),
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 4),
           Text(
             '$read of ${result.daysNeeded} days read',
             key: const ValueKey('phone-section-learning'),
             style: const TextStyle(
-              fontSize: 12.5,
+              fontSize: 13,
               fontWeight: FontWeight.w600,
               height: 1.5,
-              color: Color(0xFF6B5B43),
+              color: kitSoft,
             ),
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 12),
           ClipRRect(
             borderRadius: BorderRadius.circular(99),
             child: LinearProgressIndicator(
               value: (read / result.daysNeeded).clamp(0.0, 1.0),
               minHeight: 6,
-              backgroundColor: const Color(0xFFDDE7FB),
-              valueColor: const AlwaysStoppedAnimation(Color(0xFF526DB6)),
+              backgroundColor: kitLine,
+              valueColor: AlwaysStoppedAnimation(
+                SolaceColors.from(context).amber,
+              ),
             ),
           ),
         ],
@@ -278,103 +254,75 @@ class _PhonePatternsSectionState extends State<PhonePatternsSection> {
     );
   }
 
-  /// One line of "your usual": the label, the number that matters, what it is, and an optional aside.
+  /// One row of "a usual day": a label and its value, then a short muted line of
+  /// the extra facts. No icon, no tint, no pill.
   Widget _row(PhoneNoticing n) {
-    final (icon, tint, accent) = _look(n.kind);
+    final facts = [n.caption, n.note].whereType<String>().join(' · ');
     return Semantics(
       container: true,
       label: '${n.meta}. ${n.text}',
       excludeSemantics: true,
-      child: InsightCard(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color.lerp(Colors.white, tint, 0.62)!, Colors.white],
-        ),
-        child: Row(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 14),
+        child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(
-                color: tint,
-                borderRadius: BorderRadius.circular(13),
-              ),
-              child: Icon(icon, size: 20, color: accent),
-            ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
+            if (n.value != null)
+              Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    n.meta,
-                    style: TextStyle(
-                      fontSize: 10.5,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 1.1,
-                      color: accent,
+                  Expanded(
+                    flex: 2,
+                    child: Text(
+                      _label(n.kind),
+                      style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                        color: kitMuted,
+                      ),
                     ),
                   ),
-                  const SizedBox(height: 3),
-                  if (n.value != null) ...[
-                    Text(
+                  const SizedBox(width: 12),
+                  // the value gets most of the row and sits flush right, so times like "1:50 AM – 7:08 AM" stay on
+                  // one line and every value lines up
+                  Expanded(
+                    flex: 5,
+                    child: Text(
                       n.value!,
+                      textAlign: TextAlign.end,
                       style: const TextStyle(
-                        fontSize: 19,
-                        height: 1.2,
+                        fontSize: 16,
+                        height: 1.25,
                         fontWeight: FontWeight.w800,
-                        color: Color(0xFF3A3125),
+                        color: kitInk,
                       ),
                     ),
-                    if (n.caption != null)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 2),
-                        child: Text(
-                          n.caption!,
-                          style: const TextStyle(
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w600,
-                            color: Color(0xFF8A7B66),
-                          ),
-                        ),
-                      ),
-                    if (n.note != null)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 8),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 4,
-                          ),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFF7F0E2),
-                            borderRadius: BorderRadius.circular(99),
-                          ),
-                          child: Text(
-                            n.note!,
-                            style: const TextStyle(
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w700,
-                              color: Color(0xFF7A6A52),
-                            ),
-                          ),
-                        ),
-                      ),
-                  ] else
-                    Text(
-                      n.text,
-                      style: const TextStyle(
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w700,
-                        height: 1.45,
-                        color: Color(0xFF3A3125),
-                      ),
-                    ),
+                  ),
                 ],
+              )
+            else
+              Text(
+                n.text,
+                style: const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                  height: 1.45,
+                  color: kitInk,
+                ),
               ),
-            ),
+            if (n.value != null && facts.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(
+                  facts,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    height: 1.4,
+                    color: kitMuted,
+                  ),
+                ),
+              ),
           ],
         ),
       ),

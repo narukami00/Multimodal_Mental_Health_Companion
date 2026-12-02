@@ -243,4 +243,37 @@ void main() {
     expect(find.byKey(const ValueKey('quiet-start')), findsOneWidget);
     expect(find.byKey(const ValueKey('quiet-end')), findsOneWidget);
   });
+
+  testWidgets('groups rows by what the person is looking for, with a calm footer', (
+    tester,
+  ) async {
+    await profileController.load();
+
+    await pumpProfile(tester);
+
+    for (final label in [
+      'PEOPLE',
+      'ABOUT YOU',
+      'PRIVACY AND MEMORY',
+      'EXPLORE',
+      'ABOUT',
+    ]) {
+      expect(find.text(label), findsOneWidget, reason: label);
+    }
+    expect(find.text('Crisis support'), findsOneWidget);
+    expect(find.text('Baseline reflections'), findsOneWidget);
+    expect(find.text('0 of 4'), findsOneWidget);
+    expect(find.text('Review baseline'), findsNothing);
+    await tester.scrollUntilVisible(
+      find.textContaining('not a medical or clinical provider'),
+      400,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(
+      find.textContaining('not a medical or clinical provider'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('Private by design'), findsOneWidget);
+    expect(find.textContaining('Local-first'), findsNothing);
+  });
 }

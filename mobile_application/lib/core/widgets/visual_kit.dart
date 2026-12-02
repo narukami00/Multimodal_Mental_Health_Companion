@@ -743,7 +743,8 @@ class KitLabel extends StatelessWidget {
       );
 }
 
-/// An icon in a soft coloured tile.
+/// A leading icon, drawn bare (no tinted box behind it). [size] is the slot the old boxed tile took; the glyph keeps
+/// about half of it, so rows that used it stay aligned.
 class IconTile extends StatelessWidget {
   const IconTile({required this.icon, required this.color, this.size = 42, super.key});
 
@@ -752,11 +753,10 @@ class IconTile extends StatelessWidget {
   final double size;
 
   @override
-  Widget build(BuildContext context) => Container(
-        width: size,
-        height: size,
-        decoration: BoxDecoration(color: color.withValues(alpha: 0.16), borderRadius: BorderRadius.circular(size * 0.34)),
-        child: Icon(icon, size: size * 0.5, color: color),
+  Widget build(BuildContext context) => SizedBox(
+        width: size * 0.62,
+        height: size * 0.62,
+        child: Center(child: Icon(icon, size: size * 0.52, color: color)),
       );
 }
 
@@ -936,8 +936,9 @@ class SettingRow extends StatelessWidget {
         padding: padding,
         child: Row(
           children: [
-            IconTile(icon: icon, color: color),
-            const SizedBox(width: 14),
+            // a quiet glyph: the row's hue only tints it, so a list of settings reads as one calm column
+            IconTile(icon: icon, color: Color.lerp(color, palette.mutedInk, 0.45)!),
+            const SizedBox(width: 16),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,

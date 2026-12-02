@@ -67,7 +67,9 @@ class _GuideGlyphState extends State<GuideGlyph> with SingleTickerProviderStateM
         child: AnimatedBuilder(
           animation: _loop,
           builder: (context, _) => CustomPaint(
-            painter: GuideGlyphPainter(guide: widget.guide, t: still ? 0.35 : _loop.value, palette: palette),
+            // a still glyph (reduced motion, or a list that shows it unanimated) uses a representative frame:
+            // frame 0 of several loops is nearly empty
+            painter: GuideGlyphPainter(guide: widget.guide, t: still || !_running ? 0.35 : _loop.value, palette: palette),
           ),
         ),
       ),

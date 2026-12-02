@@ -1163,15 +1163,7 @@ class _PulseDotState extends State<_PulseDot>
                   color: widget.color.withValues(alpha: 0.2 * (1 - _c.value)),
                 ),
               ),
-            Container(
-              width: 38,
-              height: 38,
-              decoration: BoxDecoration(
-                color: widget.color.withValues(alpha: 0.18),
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: Icon(widget.icon, size: 21, color: widget.color),
-            ),
+            Icon(widget.icon, size: 22, color: widget.color),
           ],
         ),
       ),

@@ -1,63 +1,57 @@
 import 'package:flutter/material.dart';
 
 import '../../core/models/activity.dart';
+import '../../core/widgets/visual_kit.dart';
 import '../exercises/guide_glyph.dart';
-import 'insight_widgets.dart';
 
-typedef _GuideStyle = ({
-  String title,
-  String subtitle,
-  Color bg,
-  Color border,
-  Color accent,
-});
+class _GuideGroup {
+  const _GuideGroup(this.label, this.guides);
+  final String label;
+  final List<ExerciseGuide> guides;
+}
 
-_GuideStyle _styleFor(ExerciseGuide guide) => switch (guide) {
+const _groups = [
+  _GuideGroup('Breathe', [
+    ExerciseGuide.breathing,
+    ExerciseGuide.longExhale,
+    ExerciseGuide.boxBreathing,
+  ]),
+  _GuideGroup('Ground and reflect', [
+    ExerciseGuide.grounding,
+    ExerciseGuide.gratitude,
+    ExerciseGuide.reframe,
+  ]),
+];
+
+({String name, String description}) _textFor(ExerciseGuide guide) =>
+    switch (guide) {
       ExerciseGuide.breathing => (
-          title: '5 Breaths',
-          subtitle: 'Slow & unhurried',
-          bg: const Color(0xFFEEF7FA),
-          border: const Color(0xFFD4EAF1),
-          accent: const Color(0xFF2B6E84),
-        ),
+        name: '5 Breaths',
+        description: 'Slow and unhurried',
+      ),
       ExerciseGuide.longExhale => (
-          title: 'Long Exhale',
-          subtitle: '4-in · 6-out pace',
-          bg: const Color(0xFFEDF7F2),
-          border: const Color(0xFFD1EBDF),
-          accent: const Color(0xFF2C7258),
-        ),
+        name: 'Long Exhale',
+        description: '4-in, 6-out pace',
+      ),
       ExerciseGuide.boxBreathing => (
-          title: 'Box Breath',
-          subtitle: '4-4-4-4 rhythm',
-          bg: const Color(0xFFF1F1FA),
-          border: const Color(0xFFDBDDF3),
-          accent: const Color(0xFF4A4E8C),
-        ),
+        name: 'Box Breath',
+        description: '4-4-4-4 rhythm',
+      ),
       ExerciseGuide.grounding => (
-          title: '5-4-3-2-1',
-          subtitle: 'Anchor your senses',
-          bg: const Color(0xFFF1F6EC),
-          border: const Color(0xFFD9E7CC),
-          accent: const Color(0xFF496F32),
-        ),
+        name: '5-4-3-2-1',
+        description: 'Anchor your senses',
+      ),
       ExerciseGuide.gratitude => (
-          title: '3 Good Things',
-          subtitle: 'Note small wins',
-          bg: const Color(0xFFFFF6E5),
-          border: const Color(0xFFF3E0B8),
-          accent: const Color(0xFF9C6615),
-        ),
+        name: '3 Good Things',
+        description: 'Note small wins',
+      ),
       ExerciseGuide.reframe => (
-          title: 'Step Back',
-          subtitle: 'View a thought fresh',
-          bg: const Color(0xFFF8F0F6),
-          border: const Color(0xFFEAD4E4),
-          accent: const Color(0xFF7D436D),
-        ),
+        name: 'Step Back',
+        description: 'View a thought fresh',
+      ),
     };
 
-/// The guided exercises in a compact 2-column grid, so one can be started on purpose instead of
+/// The guided exercises as one calm list, so one can be started on purpose instead of
 /// waiting for it to be suggested. Starting one is recorded like any other idea and asks how you feel after.
 class GuidedExercisesCard extends StatelessWidget {
   const GuidedExercisesCard({
@@ -71,80 +65,59 @@ class GuidedExercisesCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return InsightCard(
+    final groups = [
+      for (final group in _groups)
+        (
+          label: group.label,
+          activities: [
+            for (final a in activities)
+              if (a.guide != null && group.guides.contains(a.guide)) a,
+          ],
+        ),
+    ].where((g) => g.activities.isNotEmpty).toList();
+
+    return KitCard(
       key: const ValueKey('guided-exercises'),
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+      padding: const EdgeInsets.fromLTRB(18, 18, 18, 6),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              const Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Guided exercises',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w800,
-                        color: insightInk,
-                      ),
-                    ),
-                    SizedBox(height: 2),
-                    Text(
-                      'Private · nothing written is saved',
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: insightSoft,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFE7F3F7),
-                  borderRadius: BorderRadius.circular(99),
-                ),
-                child: Text(
-                  '${activities.length} quick',
-                  style: const TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w800,
-                    color: Color(0xFF2B6E84),
-                  ),
-                ),
-              ),
-            ],
+          const Text(
+            'Guided exercises',
+            style: TextStyle(
+              fontSize: 17,
+              fontWeight: FontWeight.w800,
+              color: kitInk,
+            ),
           ),
-          const SizedBox(height: 12),
-          for (var i = 0; i < activities.length; i += 2) ...[
-            if (i > 0) const SizedBox(height: 10),
-            IntrinsicHeight(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Expanded(
-                    child: _GuideTile(
-                      activity: activities[i],
-                      onStart: () => onStart(activities[i]),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: i + 1 < activities.length
-                        ? _GuideTile(
-                            activity: activities[i + 1],
-                            onStart: () => onStart(activities[i + 1]),
-                          )
-                        : const SizedBox.shrink(),
-                  ),
-                ],
+          const SizedBox(height: 2),
+          const Text(
+            'Private. Nothing written is saved.',
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: kitSoft,
+            ),
+          ),
+          for (final group in groups) ...[
+            Padding(
+              padding: const EdgeInsets.fromLTRB(0, 16, 0, 4),
+              child: Text(
+                group.label,
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  color: kitMuted,
+                ),
               ),
             ),
+            for (var i = 0; i < group.activities.length; i++) ...[
+              if (i > 0) const Divider(height: 1, thickness: 1, color: kitLine),
+              _GuideRow(
+                activity: group.activities[i],
+                onStart: () => onStart(group.activities[i]),
+              ),
+            ],
           ],
         ],
       ),
@@ -152,8 +125,8 @@ class GuidedExercisesCard extends StatelessWidget {
   }
 }
 
-class _GuideTile extends StatelessWidget {
-  const _GuideTile({required this.activity, required this.onStart});
+class _GuideRow extends StatelessWidget {
+  const _GuideRow({required this.activity, required this.onStart});
 
   final Activity activity;
   final VoidCallback onStart;
@@ -161,83 +134,55 @@ class _GuideTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final guide = activity.guide!;
-    final spec = _styleFor(guide);
+    final text = _textFor(guide);
     return Material(
-      color: spec.bg,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(18),
-        side: BorderSide(color: spec.border),
-      ),
-      clipBehavior: Clip.antiAlias,
+      type: MaterialType.transparency,
       child: InkWell(
         key: ValueKey('guided-${activity.id}'),
         onTap: onStart,
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Container(
-                    width: 38,
-                    height: 38,
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Center(
-                      child: GuideGlyph(
-                        guide: guide,
-                        size: 28,
-                        animate: false,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 56),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            child: Row(
+              children: [
+                GuideGlyph(guide: guide, size: 30, animate: false),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        text.name,
+                        style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                          color: kitInk,
+                        ),
                       ),
-                    ),
-                  ),
-                  const Spacer(),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 3,
-                    ),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.85),
-                      borderRadius: BorderRadius.circular(99),
-                    ),
-                    child: Text(
-                      '${activity.durationMinutes} min',
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w800,
-                        color: spec.accent,
+                      const SizedBox(height: 2),
+                      Text(
+                        text.description,
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: kitSoft,
+                        ),
                       ),
-                    ),
+                    ],
                   ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              Text(
-                spec.title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w800,
-                  color: insightInk,
                 ),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                spec.subtitle,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w600,
-                  color: insightSoft,
+                const SizedBox(width: 12),
+                Text(
+                  '${activity.durationMinutes} min',
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: kitMuted,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

@@ -47,13 +47,21 @@ import 'therapist_controller.dart';
 import 'habit_controller.dart';
 import '../account/account_page.dart';
 
-/// The baseline reflections entry, which carries its own progress and button.
-///
-/// Split out rather than inlined because it is the one row that is not a row.
-/// It has a progress bar, a count and a full-width action, so forcing it into
-/// the same one-line shape as its neighbours is what made the old card look
-/// like two screens stitched together. It leads its own group instead, where
-/// being different is the point.
+const _rowTitleStyle = TextStyle(
+  fontSize: 15,
+  fontWeight: FontWeight.w700,
+  color: kitInk,
+);
+
+const _rowValueStyle = TextStyle(
+  fontSize: 13.5,
+  fontWeight: FontWeight.w600,
+  color: kitSoft,
+);
+
+/// The baseline reflections entry: a normal row. Until the baseline is complete,
+/// its progress shows as one thin line under the title; the trailing text says
+/// "Done" or "2 of 4".
 class _BaselineRow extends StatelessWidget {
   const _BaselineRow({
     required this.completeCount,
@@ -69,101 +77,52 @@ class _BaselineRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                width: 29,
-                height: 29,
-                decoration: BoxDecoration(
-                  color: const Color(0xFFFFF3DC),
-                  borderRadius: BorderRadius.circular(9),
-                ),
-                child: const Icon(
-                  Icons.assignment_outlined,
-                  size: 17,
-                  color: Color(0xFFC08A1E),
-                ),
-              ),
-              const SizedBox(width: 14),
-              const Expanded(
-                child: Text(
-                  'Baseline reflections',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 14.8,
-                    fontWeight: FontWeight.w600,
-                    letterSpacing: -0.1,
-                    color: Color(0xFF3B3327),
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Baseline reflections',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: _rowTitleStyle,
                   ),
-                ),
-              ),
-              if (isComplete)
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 3,
-                  ),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFEBF7EB),
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                  child: const Text(
-                    'Done',
-                    style: TextStyle(
-                      fontSize: 10.5,
-                      fontWeight: FontWeight.w800,
-                      color: Color(0xFF3F823B),
-                    ),
-                  ),
-                ),
-            ],
-          ),
-          const SizedBox(height: 13),
-          // Four discrete segments rather than a progress bar.
-          //
-          // A continuous bar asks the reader to estimate a fraction; four
-          // segments say "two of four, two to go" without reading a number. It
-          // also stops the bar from being the only thing on the card that is not
-          // the same shape as the rows around it.
-          Row(
-            children: [
-              for (var i = 0; i < _total; i++) ...[
-                Expanded(
-                  child: Container(
-                    height: 5,
-                    decoration: BoxDecoration(
-                      color: i < completeCount
-                          ? const Color(0xFFFFB534)
-                          : const Color(0xFFF3E7CE),
+                  if (!isComplete) ...[
+                    const SizedBox(height: 9),
+                    ClipRRect(
                       borderRadius: BorderRadius.circular(99),
+                      child: LinearProgressIndicator(
+                        value: completeCount / _total,
+                        minHeight: 3,
+                        backgroundColor: kitLine,
+                        valueColor: const AlwaysStoppedAnimation<Color>(
+                          kitAmber,
+                        ),
+                      ),
                     ),
-                  ),
-                ),
-                if (i < _total - 1) const SizedBox(width: 5),
-              ],
-            ],
-          ),
-          const SizedBox(height: 14),
-          SizedBox(
-            width: double.infinity,
-            child: OutlinedButton(
-              onPressed: onTap,
-              child: Text(
-                isComplete ? 'Review baseline' : 'Continue baseline',
-                style: const TextStyle(
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w800,
-                ),
+                  ],
+                ],
               ),
             ),
-          ),
-        ],
+            const SizedBox(width: 10),
+            Text(
+              isComplete ? 'Done' : '$completeCount of $_total',
+              style: _rowValueStyle,
+            ),
+            const SizedBox(width: 8),
+            const Icon(
+              Icons.arrow_forward_ios_rounded,
+              size: 12,
+              color: kitMuted,
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -245,121 +204,16 @@ class ProfilePage extends StatelessWidget {
                   firstRunAt: profile.firstRunAt,
                 ),
                 AccountEntryCard(profile: profileController),
-                const SizedBox(height: 18),
+                const SizedBox(height: 12),
 
-                // SECTION: SUPPORT.
-                //
-                // First, not third. It used to sit below a five-row block of
-                // care settings, which meant the one row on this page that
-                // someone might need urgently was the hardest to reach.
-                _group(
-                  label: 'Support',
-                  rows: [
-                    InkWell(
-                      onTap: () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => SupportResourcesPage(
-                            safetyController: safetyController,
-                            profileController: profileController,
-                            assessment:
-                                safetyController.activeAssessment ??
-                                const SafetyAssessment.clear(),
-                          ),
-                        ),
-                      ),
-                      child: Container(
-                        padding: const EdgeInsets.fromLTRB(15, 15, 15, 15),
-                        decoration: BoxDecoration(
-                          gradient: const LinearGradient(
-                            begin: Alignment.topCenter,
-                            end: Alignment.bottomCenter,
-                            colors: [Color(0xFFFFF4EE), Color(0xFFFFEEE5)],
-                          ),
-                          borderRadius: BorderRadius.circular(21),
-                          border: Border.all(color: const Color(0xFFFFDAC8)),
-                          boxShadow: const [
-                            BoxShadow(
-                              color: Color(0x2BFF7F50),
-                              blurRadius: 18,
-                              offset: Offset(0, 5),
-                            ),
-                          ],
-                        ),
-                        child: Row(
-                          children: [
-                            Container(
-                              width: 38,
-                              height: 38,
-                              decoration: BoxDecoration(
-                                color: const Color(0xFFFFE4D6),
-                                borderRadius: BorderRadius.circular(13),
-                              ),
-                              child: const Icon(
-                                Icons.support_agent_rounded,
-                                size: 21,
-                                color: Color(0xFFD2603A),
-                              ),
-                            ),
-                            const SizedBox(width: 13),
-                            const Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    'Crisis support',
-                                    style: TextStyle(
-                                      fontSize: 15.2,
-                                      fontWeight: FontWeight.w800,
-                                      color: Color(0xFFB4522C),
-                                      letterSpacing: -0.15,
-                                    ),
-                                  ),
-                                  SizedBox(height: 3),
-                                  Text(
-                                    'Free, confidential lines · 24/7',
-                                    style: TextStyle(
-                                      fontSize: 12.2,
-                                      fontWeight: FontWeight.w600,
-                                      color: Color(0xFFC08060),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            if (iceContact != null) ...[
-                              _IceCallButton(
-                                contact: iceContact,
-                                onCall: () =>
-                                    _callIceContact(context, iceContact),
-                              ),
-                              const SizedBox(width: 8),
-                            ],
-                            const Icon(
-                              Icons.arrow_forward_ios_rounded,
-                              size: 13,
-                              color: Color(0xFFE8A98C),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 24),
+                // Crisis support stays right after the account: the one thing
+                // on this page someone in a bad moment needs without scrolling.
+                _crisisCard(context, iceContact),
 
-                // SECTION: CARE CIRCLE.
-                //
-                // Not "Your care". The old name sat above a list that also
-                // contained permissions, data export and a therapist, so it
-                // described none of them. This group holds only people.
-                _group(
-                  label: 'Care circle',
-                  trailingLabel: emergencyContacts.isEmpty
-                      ? null
-                      : '${emergencyContacts.length} saved',
+                _section(
+                  label: 'People',
                   rows: [
                     _row(
-                      icon: Icons.people_outline_rounded,
                       title: 'Emergency contacts',
                       value: emergencyContacts.isEmpty
                           ? 'None yet'
@@ -373,63 +227,13 @@ class ProfilePage extends StatelessWidget {
                       ),
                     ),
                     _row(
-                      icon: Icons.groups_outlined,
                       title: 'Therapist collaboration',
                       value: therapistController?.contact?.name ?? 'None yet',
                       onTap: () =>
                           _showTherapistSheet(context, therapistController),
                     ),
                     _row(
-                      icon: Icons.checklist_rounded,
-                      title: 'Habits & hobbies',
-                      value:
-                          habitController == null ||
-                              habitController!.reminders.isEmpty
-                          ? 'None set'
-                          : '${habitController!.reminders.length}',
-                      onTap: () => _showHabitsSheet(context, habitController),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 24),
-
-                // SECTION: YOUR DATA.
-                _group(
-                  label: 'Your data',
-                  trailingLabel: 'on this device',
-                  rows: [
-                    _row(
-                      icon: Icons.verified_user_outlined,
-                      title: 'Permissions & privacy',
-                      tint: const Color(0xFFE4F2E9),
-                      onTint: const Color(0xFF3F823B),
-                      onTap: () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) =>
-                              PermissionsPage(phonePatterns: phonePatterns),
-                        ),
-                      ),
-                    ),
-                    if (phonePatterns != null)
-                      _row(
-                        icon: Icons.phone_android_rounded,
-                        title: 'My phone patterns',
-                        tint: const Color(0xFFE4F2E9),
-                        onTint: const Color(0xFF3F823B),
-                        onTap: () => Navigator.of(context).push(
-                          MaterialPageRoute<void>(
-                            builder: (_) => PhonePatternsPage(
-                              phonePatterns: phonePatterns!,
-                              profileController: profileController,
-                            ),
-                          ),
-                        ),
-                      ),
-                    _row(
-                      icon: Icons.picture_as_pdf_outlined,
                       title: 'Summary for my therapist',
-                      tint: const Color(0xFFE4F2E9),
-                      onTint: const Color(0xFF3F823B),
                       onTap: () => Navigator.of(context).push(
                         MaterialPageRoute<void>(
                           builder: (_) => TherapistSummaryPage(
@@ -441,60 +245,11 @@ class ProfilePage extends StatelessWidget {
                         ),
                       ),
                     ),
-                    _row(
-                      icon: Icons.inventory_2_outlined,
-                      title: 'Everything Solace keeps',
-                      tint: const Color(0xFFE4F2E9),
-                      onTint: const Color(0xFF3F823B),
-                      onTap: () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => EverythingKeptPage(
-                            sessionController: sessionController,
-                            profileController: profileController,
-                            chatController: chatController,
-                            moments: moments,
-                            memory: memory,
-                            phonePatterns: phonePatterns,
-                            lifePulse: lifePulse,
-                          ),
-                        ),
-                      ),
-                    ),
-                    if (moments != null && memory != null)
-                      _row(
-                        icon: Icons.bookmark_added_outlined,
-                        title: 'What Sol remembers',
-                        tint: const Color(0xFFE4F2E9),
-                        onTint: const Color(0xFF3F823B),
-                        onTap: () => Navigator.of(context).push(
-                          MaterialPageRoute<void>(
-                            builder: (_) => WhatSolRemembersPage(
-                              moments: moments!,
-                              memory: memory!,
-                              consent: memory!.consent,
-                              profileController: profileController,
-                              chat: chatController,
-                              lifePulse: lifePulse,
-                            ),
-                          ),
-                        ),
-                      ),
                   ],
                 ),
-                const SizedBox(height: 24),
 
-                // SECTION: PRACTICE.
-                //
-                // The baseline block keeps its progress and its button. Both
-                // used to live inside a card of plain rows, and the
-                // full-width button inside a list is what made that card read
-                // as a different app bolted on. Here it leads its own group,
-                // so being different is what the group is for.
-                _group(
-                  label: 'Practice',
-                  trailingLabel: profile.baselineComplete
-                      ? 'Baseline complete'
-                      : '$completeCount of 4',
+                _section(
+                  label: 'About you',
                   rows: [
                     _BaselineRow(
                       completeCount: completeCount,
@@ -509,7 +264,80 @@ class ProfilePage extends StatelessWidget {
                       ),
                     ),
                     _row(
-                      icon: Icons.local_library_outlined,
+                      title: 'Habits & hobbies',
+                      value:
+                          habitController == null ||
+                              habitController!.reminders.isEmpty
+                          ? 'None set'
+                          : '${habitController!.reminders.length}',
+                      onTap: () => _showHabitsSheet(context, habitController),
+                    ),
+                    if (phonePatterns != null)
+                      _row(
+                        title: 'My phone patterns',
+                        onTap: () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => PhonePatternsPage(
+                              phonePatterns: phonePatterns!,
+                              profileController: profileController,
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+
+                _section(
+                  label: 'Privacy and memory',
+                  rows: [
+                    if (moments != null && memory != null)
+                      _row(
+                        title: 'What Sol remembers',
+                        onTap: () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => WhatSolRemembersPage(
+                              moments: moments!,
+                              memory: memory!,
+                              consent: memory!.consent,
+                              profileController: profileController,
+                              chat: chatController,
+                              lifePulse: lifePulse,
+                            ),
+                          ),
+                        ),
+                      ),
+                    _row(
+                      title: 'Everything Solace keeps',
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => EverythingKeptPage(
+                            sessionController: sessionController,
+                            profileController: profileController,
+                            chatController: chatController,
+                            moments: moments,
+                            memory: memory,
+                            phonePatterns: phonePatterns,
+                            lifePulse: lifePulse,
+                          ),
+                        ),
+                      ),
+                    ),
+                    _row(
+                      title: 'Permissions & privacy',
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) =>
+                              PermissionsPage(phonePatterns: phonePatterns),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+
+                _section(
+                  label: 'Explore',
+                  rows: [
+                    _row(
                       title: 'Activity library',
                       onTap: () => Navigator.of(context).push(
                         MaterialPageRoute<void>(
@@ -521,7 +349,6 @@ class ProfilePage extends StatelessWidget {
                     ),
                     if (memory != null)
                       _row(
-                        icon: Icons.face_retouching_natural_outlined,
                         title: 'Face playground',
                         value: 'Just for fun',
                         onTap: () => Navigator.of(context).push(
@@ -532,23 +359,9 @@ class ProfilePage extends StatelessWidget {
                           ),
                         ),
                       ),
-                  ],
-                ),
-                const SizedBox(height: 24),
-
-                // SECTION: HOW IT WORKS.
-                //
-                // Its own group rather than another row. "How Solace decides"
-                // is the thing that makes this app different from a mood
-                // tracker with a checklist, and it explains why a particular
-                // suggestion is on screen right now — which is a question
-                // people bring to this page. Buried between the baseline and
-                // the activity library it read as one more entry.
-                _group(
-                  label: 'How it works',
-                  rows: [
+                    // Explains why a suggestion is on screen right now, which
+                    // is a question people bring to this page.
                     _row(
-                      icon: Icons.insights_outlined,
                       title: 'How Solace decides',
                       value: '${suggestionController.history.length} shown',
                       onTap: () => Navigator.of(context).push(
@@ -582,23 +395,13 @@ class ProfilePage extends StatelessWidget {
                     ),
                   ],
                 ),
-                const SizedBox(height: 24),
 
-                // SECTION: ABOUT.
-                //
-                // Separate from the groups above and visually quieter, on
-                // purpose. A legal page wearing the same card as "Permissions
-                // & privacy" would make both feel like neither. No tinted
-                // icons, no trailing values: nothing here is state.
-                _group(
+                _section(
                   label: 'About',
                   rows: [
                     _row(
-                      icon: Icons.info_outline_rounded,
                       title: 'About Solace',
                       value: AboutSolacePage.version,
-                      tint: Colors.transparent,
-                      onTint: const Color(0xFFA2988A),
                       onTap: () => Navigator.of(context).push(
                         MaterialPageRoute<void>(
                           builder: (_) => const AboutSolacePage(),
@@ -606,10 +409,7 @@ class ProfilePage extends StatelessWidget {
                       ),
                     ),
                     _row(
-                      icon: Icons.description_outlined,
                       title: 'Terms & privacy',
-                      tint: Colors.transparent,
-                      onTint: const Color(0xFFA2988A),
                       onTap: () => Navigator.of(context).push(
                         MaterialPageRoute<void>(
                           builder: (_) => const TermsAndPrivacyPage(),
@@ -617,10 +417,7 @@ class ProfilePage extends StatelessWidget {
                       ),
                     ),
                     _row(
-                      icon: Icons.help_outline_rounded,
                       title: 'Frequently asked',
-                      tint: Colors.transparent,
-                      onTint: const Color(0xFFA2988A),
                       onTap: () => Navigator.of(context).push(
                         MaterialPageRoute<void>(
                           builder: (_) => const FaqPage(),
@@ -629,16 +426,16 @@ class ProfilePage extends StatelessWidget {
                     ),
                   ],
                 ),
-                const SizedBox(height: 24),
 
-                // App Disclaimer & Version footer
+                const SizedBox(height: 28),
                 const Text(
-                  'Solace is a reflection space, not a medical or clinical provider.\nSolace v0.1.0 · Local-first & Private',
+                  'Solace is a reflection space, not a medical or clinical provider.\n'
+                  'Solace v${AboutSolacePage.version} · Private by design',
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     fontSize: 11.5,
                     fontWeight: FontWeight.w600,
-                    color: Color(0xFFB5A98F),
+                    color: kitMuted,
                     height: 1.6,
                   ),
                 ),
@@ -650,130 +447,116 @@ class ProfilePage extends StatelessWidget {
     );
   }
 
-  /// A section heading: small, tracked-out, and deliberately quiet.
-  ///
-  /// The group beneath it carries the meaning, so this only has to say what kind
-  /// of group it is.
-  static const _sectionLabelStyle = TextStyle(
-    fontSize: 11.5,
-    fontWeight: FontWeight.w800,
-    letterSpacing: 1.3,
-    color: Color(0xFFBCAC8E),
-  );
+  /// The crisis entry: coral title and call button, no icon box.
+  Widget _crisisCard(BuildContext context, EmergencyContact? iceContact) {
+    return KitCard(
+      onTap: () => Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => SupportResourcesPage(
+            safetyController: safetyController,
+            profileController: profileController,
+            assessment:
+                safetyController.activeAssessment ??
+                const SafetyAssessment.clear(),
+          ),
+        ),
+      ),
+      child: Row(
+        children: [
+          const Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Crisis support',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                    color: Color(0xFFB4522C),
+                  ),
+                ),
+                SizedBox(height: 3),
+                Text(
+                  'Free, confidential lines · 24/7',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: kitSoft,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (iceContact != null) ...[
+            _IceCallButton(
+              contact: iceContact,
+              onCall: () => _callIceContact(context, iceContact),
+            ),
+            const SizedBox(width: 8),
+          ],
+          const Icon(
+            Icons.arrow_forward_ios_rounded,
+            size: 12,
+            color: kitMuted,
+          ),
+        ],
+      ),
+    );
+  }
 
-  /// A grouped list of rows: one quiet surface, dividers inset to the label.
-  ///
-  /// Replaces the old arrangement of large rounded cards each holding its own
-  /// stack of rows. Three identical cards told the reader nothing about what was
-  /// in them, and every card's shadow had to compete with every other card's
-  /// shadow. One surface per group, and the heading above it does the labelling,
-  /// is both calmer and shorter.
-  static Widget _group({
+  /// One section: a quiet label, then one card holding a plain list of rows
+  /// with 1 px dividers between them.
+  static Widget _section({
     required String label,
     required List<Widget> rows,
-    String? trailingLabel,
   }) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Padding(
-          padding: const EdgeInsets.only(left: 4, bottom: 8, right: 4),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            crossAxisAlignment: CrossAxisAlignment.baseline,
-            textBaseline: TextBaseline.alphabetic,
-            children: [
-              Text(label.toUpperCase(), style: _sectionLabelStyle),
-              if (trailingLabel != null)
-                Text(
-                  trailingLabel,
-                  style: const TextStyle(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w700,
-                    color: Color(0xFFA79B87),
-                  ),
-                ),
-            ],
-          ),
-        ),
-        Container(
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(22),
-            border: Border.all(color: const Color(0xFFF5EFE1)),
-            boxShadow: const [
-              BoxShadow(
-                color: Color(0x0D785C28),
-                blurRadius: 14,
-                offset: Offset(0, 4),
-              ),
-            ],
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: Column(
-            children: [
-              for (var i = 0; i < rows.length; i++) ...[
-                if (i > 0)
-                  // Inset past the icon, so the rule groups the labels instead
-                  // of slicing the surface into bands.
-                  const Padding(
-                    padding: EdgeInsets.only(left: 59),
-                    child: SizedBox(
+        KitLabel(label.toUpperCase()), // the app-wide section header style
+        KitCard(
+          padding: EdgeInsets.zero,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(24),
+            child: Column(
+              children: [
+                for (var i = 0; i < rows.length; i++) ...[
+                  if (i > 0)
+                    const Divider(
                       height: 1,
-                      child: ColoredBox(color: Color(0xFFF4EEE1)),
+                      thickness: 1,
+                      indent: 16,
+                      color: kitLine,
                     ),
-                  ),
-                rows[i],
+                  rows[i],
+                ],
               ],
-            ],
+            ),
           ),
         ),
       ],
     );
   }
 
-  /// A single row in a [_group].
-  ///
-  /// Takes a [value] rather than a subtitle. A subtitle is only worth its height
-  /// when it says something the title does not, and most of the old ones did
-  /// not: "Activity library" followed by "Browse reviewed lifestyle starter
-  /// set" is the same sentence twice. A trailing value — "2 saved", "3 of 4" —
-  /// reads unambiguously as state, which is what most of them were trying to be.
+  /// A single row in a [_section]: a title, an optional trailing value in plain
+  /// muted text, and a chevron when it opens something.
   static Widget _row({
-    required IconData icon,
     required String title,
     String? value,
     VoidCallback? onTap,
-    Color tint = const Color(0xFFFFF3DC),
-    Color onTint = const Color(0xFFC08A1E),
   }) {
     return InkWell(
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
         child: Row(
           children: [
-            Container(
-              width: 29,
-              height: 29,
-              decoration: BoxDecoration(
-                color: tint,
-                borderRadius: BorderRadius.circular(9),
-              ),
-              child: Icon(icon, size: 17, color: onTint),
-            ),
-            const SizedBox(width: 14),
             Expanded(
               child: Text(
                 title,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 14.8,
-                  fontWeight: FontWeight.w600,
-                  letterSpacing: -0.1,
-                  color: Color(0xFF3B3327),
-                ),
+                style: _rowTitleStyle,
               ),
             ),
             if (value != null) ...[
@@ -785,11 +568,7 @@ class ProfilePage extends StatelessWidget {
                   textAlign: TextAlign.right,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                    color: Color(0xFF9C9083),
-                  ),
+                  style: _rowValueStyle,
                 ),
               ),
             ],
@@ -797,7 +576,7 @@ class ProfilePage extends StatelessWidget {
             const Icon(
               Icons.arrow_forward_ios_rounded,
               size: 12,
-              color: Color(0xFFD3C8B2),
+              color: kitMuted,
             ),
           ],
         ),
@@ -889,12 +668,11 @@ class ProfilePage extends StatelessWidget {
   // 4. Permissions & data now lives on its own page, because it reports real
   // platform state rather than decoration. See PermissionsPage.
 
-  /// The identity header: a cover banner, the portrait breaking its lower
-  /// edge and the name beneath — the shape a social profile page uses,
-  /// because that is where a person's own details are expected to live.
+  /// The identity header: a short cover, the portrait breaking its lower edge,
+  /// then the name, Edit, and the member-since line in plain muted text.
   ///
-  /// The settings gear rides the cover, where a profile page keeps its
-  /// actions, and it is still the only route to app settings.
+  /// The tune button rides the cover and is still the only route to app
+  /// settings.
   Widget _identityHeader(
     BuildContext context, {
     required String displayName,
@@ -905,14 +683,14 @@ class ProfilePage extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         SizedBox(
-          height: 124,
+          height: 64,
           child: Stack(
             clipBehavior: Clip.none,
             children: [
               Positioned.fill(
                 child: DecoratedBox(
                   decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(26),
+                    borderRadius: BorderRadius.circular(24),
                     gradient: const LinearGradient(
                       begin: Alignment.topLeft,
                       end: Alignment.bottomRight,
@@ -922,66 +700,12 @@ class ProfilePage extends StatelessWidget {
                         Color(0xFFFFCF96),
                       ],
                     ),
-                    boxShadow: const [
-                      BoxShadow(
-                        color: Color(0x2ED69628),
-                        blurRadius: 22,
-                        offset: Offset(0, 8),
-                      ),
-                    ],
-                  ),
-                  // The discs inside are clipped to the cover's corners.
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(26),
-                    child: Stack(
-                      children: [
-                        Positioned(
-                          top: -52,
-                          right: -30,
-                          child: Container(
-                            width: 146,
-                            height: 146,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: Colors.white.withValues(alpha: 0.30),
-                            ),
-                          ),
-                        ),
-                        Positioned(
-                          bottom: -66,
-                          left: 78,
-                          child: Container(
-                            width: 140,
-                            height: 140,
-                            decoration: const BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: Color(0x26FF9A6A),
-                            ),
-                          ),
-                        ),
-                        Positioned(
-                          top: 22,
-                          right: 86,
-                          child: Container(
-                            width: 76,
-                            height: 76,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              border: Border.all(
-                                color: Colors.white.withValues(alpha: 0.45),
-                                width: 1.5,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
                   ),
                 ),
               ),
               Positioned(
-                top: 12,
-                right: 12,
+                top: 10,
+                right: 10,
                 // Its own Material so the splash lands on the cover, not on
                 // the page underneath it.
                 child: Material(
@@ -991,24 +715,17 @@ class ProfilePage extends StatelessWidget {
                         _showAppSettingsSheet(context, profileController),
                     borderRadius: BorderRadius.circular(13),
                     child: Container(
-                      width: 38,
-                      height: 38,
+                      width: 40,
+                      height: 40,
                       decoration: BoxDecoration(
                         color: Colors.white.withValues(alpha: 0.92),
                         borderRadius: BorderRadius.circular(13),
-                        border: Border.all(color: const Color(0xFFF2ECDD)),
-                        boxShadow: const [
-                          BoxShadow(
-                            color: Color(0x1A78501E),
-                            blurRadius: 10,
-                            offset: Offset(0, 2),
-                          ),
-                        ],
+                        border: Border.all(color: kitLine),
                       ),
                       child: const Icon(
                         Icons.tune_rounded,
                         size: 19,
-                        color: Color(0xFF8E8272),
+                        color: kitSoft,
                       ),
                     ),
                   ),
@@ -1018,21 +735,21 @@ class ProfilePage extends StatelessWidget {
               // sits on the cover's edge the way a profile picture does.
               Positioned(
                 left: 16,
-                bottom: -36,
+                bottom: -28,
                 child: GestureDetector(
                   onTap: () => _pickAvatar(context),
                   child: Container(
-                    width: 90,
-                    height: 90,
+                    width: 80,
+                    height: 80,
                     padding: const EdgeInsets.all(4),
                     decoration: const BoxDecoration(
                       shape: BoxShape.circle,
                       color: Colors.white,
                       boxShadow: [
                         BoxShadow(
-                          color: Color(0x3378501E),
-                          blurRadius: 16,
-                          offset: Offset(0, 6),
+                          color: Color(0x2478501E),
+                          blurRadius: 14,
+                          offset: Offset(0, 5),
                         ),
                       ],
                     ),
@@ -1064,7 +781,7 @@ class ProfilePage extends StatelessWidget {
           ),
         ),
         // Room for the portrait hanging below the cover.
-        const SizedBox(height: 46),
+        const SizedBox(height: 38),
         Row(
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
@@ -1076,7 +793,7 @@ class ProfilePage extends StatelessWidget {
                 style: const TextStyle(
                   fontSize: 25,
                   fontWeight: FontWeight.w800,
-                  color: Color(0xFF332C21),
+                  color: kitInk,
                   letterSpacing: -0.5,
                   height: 1.15,
                 ),
@@ -1096,30 +813,19 @@ class ProfilePage extends StatelessWidget {
                   decoration: BoxDecoration(
                     color: Colors.white,
                     borderRadius: BorderRadius.circular(99),
-                    border: Border.all(color: const Color(0xFFEFE7D6)),
-                    boxShadow: const [
-                      BoxShadow(
-                        color: Color(0x1278501E),
-                        blurRadius: 8,
-                        offset: Offset(0, 2),
-                      ),
-                    ],
+                    border: Border.all(color: kitLine),
                   ),
                   child: const Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(
-                        Icons.edit_outlined,
-                        size: 14,
-                        color: Color(0xFF8E8272),
-                      ),
+                      Icon(Icons.edit_outlined, size: 14, color: kitSoft),
                       SizedBox(width: 6),
                       Text(
                         'Edit',
                         style: TextStyle(
                           fontSize: 12.5,
                           fontWeight: FontWeight.w800,
-                          color: Color(0xFF6E6152),
+                          color: kitSoft,
                         ),
                       ),
                     ],
@@ -1129,37 +835,16 @@ class ProfilePage extends StatelessWidget {
             ),
           ],
         ),
-        const SizedBox(height: 9),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
-          decoration: BoxDecoration(
-            color: const Color(0xFFFFF8EA),
-            borderRadius: BorderRadius.circular(99),
-            border: Border.all(color: const Color(0x33FFB534)),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                firstRunAt == null
-                    ? Icons.waving_hand_rounded
-                    : Icons.event_available_rounded,
-                size: 13,
-                color: const Color(0xFFB98A2E),
-              ),
-              const SizedBox(width: 6),
-              Text(
-                _memberSinceLabel(firstRunAt),
-                style: const TextStyle(
-                  fontSize: 12.3,
-                  fontWeight: FontWeight.w700,
-                  color: Color(0xFF8A7355),
-                ),
-              ),
-            ],
+        const SizedBox(height: 4),
+        Text(
+          _memberSinceLabel(firstRunAt),
+          style: const TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+            color: kitMuted,
           ),
         ),
-        const SizedBox(height: 20),
+        const SizedBox(height: 22),
       ],
     );
   }

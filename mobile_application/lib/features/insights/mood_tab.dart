@@ -190,16 +190,11 @@ class _MoodTabState extends State<MoodTab> {
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Container(
-                      width: 36,
-                      height: 36,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFEAEEF8),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: const Icon(
+                    const Padding(
+                      padding: EdgeInsets.only(top: 1),
+                      child: Icon(
                         Icons.bedtime_rounded,
-                        size: 19,
+                        size: 22,
                         color: Color(0xFF5F6FA0),
                       ),
                     ),
@@ -720,11 +715,9 @@ class _DayEntryRow extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Container(
-              width: 34,
-              height: 34,
-              decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-              child: Icon(_modeIcon(entry.mode), size: 16, color: Colors.white),
+            Padding(
+              padding: const EdgeInsets.only(top: 1),
+              child: Icon(_modeIcon(entry.mode), size: 20, color: color),
             ),
             const SizedBox(width: 12),
             Expanded(

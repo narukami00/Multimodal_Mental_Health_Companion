@@ -622,14 +622,10 @@ class _NotLine extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            width: 30,
+          SizedBox(
+            width: 24,
             height: 30,
-            decoration: BoxDecoration(
-              color: const Color(0xFFD3E8D3),
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Icon(icon, size: 16, color: const Color(0xFF3F823B)),
+            child: Center(child: Icon(icon, size: 20, color: const Color(0xFF3F823B))),
           ),
           const SizedBox(width: 10),
           Expanded(
