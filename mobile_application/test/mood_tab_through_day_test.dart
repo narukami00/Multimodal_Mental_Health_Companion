@@ -68,7 +68,7 @@ void main() {
     for (final label in ['Morning', 'Afternoon', 'Evening', 'Night']) {
       expect(find.text(label), findsOneWidget);
     }
-    expect(find.textContaining('In the evening, 5 of your 8 check-ins'), findsOneWidget);
+    expect(find.textContaining('In the evening: 5 of 8'), findsOneWidget);
   });
 
   testWidgets('with only a few check-ins, shows nothing about the day', (tester) async {

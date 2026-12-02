@@ -31,7 +31,7 @@ class HabitController extends ChangeNotifier {
   static const _channelId = 'solace_habit_reminders';
   static const _channelName = 'Habit reminders';
   static const _channelDescription =
-      'Gentle reminders for habits and hobbies you chose to keep.';
+      'Gentle reminders for habits you chose to keep.';
 
   final SharedPreferences _preferences;
   final FlutterLocalNotificationsPlugin _plugin =
@@ -47,9 +47,10 @@ class HabitController extends ChangeNotifier {
   int get count => _reminders.length;
   bool get canAddMore => _reminders.length < maxHabits;
 
-  AndroidFlutterLocalNotificationsPlugin? get _android =>
-      _plugin.resolvePlatformSpecificImplementation<
-          AndroidFlutterLocalNotificationsPlugin>();
+  AndroidFlutterLocalNotificationsPlugin? get _android => _plugin
+      .resolvePlatformSpecificImplementation<
+        AndroidFlutterLocalNotificationsPlugin
+      >();
 
   Future<bool> _ensureInitialized() async {
     if (_initialized) return true;
@@ -95,8 +96,7 @@ class HabitController extends ChangeNotifier {
         if (decoded is List) {
           _reminders = [
             for (final item in decoded)
-              if (item is Map<String, dynamic>)
-                HabitReminder.fromMap(item),
+              if (item is Map<String, dynamic>) HabitReminder.fromMap(item),
           ].where((r) => r.id.isNotEmpty && r.title.isNotEmpty).toList();
         }
       } on FormatException {
@@ -193,7 +193,9 @@ class HabitController extends ChangeNotifier {
           matchDateTimeComponents: DateTimeComponents.dayOfWeekAndTime,
         );
       } catch (error) {
-        debugPrint('HabitController schedule failed for ${reminder.id}: $error');
+        debugPrint(
+          'HabitController schedule failed for ${reminder.id}: $error',
+        );
       }
     }
   }
@@ -242,9 +244,7 @@ class HabitController extends ChangeNotifier {
   }
 
   Future<void> _persist() async {
-    final encoded = jsonEncode([
-      for (final r in _reminders) r.toMap(),
-    ]);
+    final encoded = jsonEncode([for (final r in _reminders) r.toMap()]);
     await _preferences.setString(_key, encoded);
     notifyListeners();
   }

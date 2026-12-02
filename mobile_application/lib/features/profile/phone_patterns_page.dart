@@ -104,8 +104,8 @@ class _PhonePatternsPageState extends State<PhonePatternsPage> {
       builder: (context) => AlertDialog(
         title: const Text('Delete all stored patterns?'),
         content: Text(
-          'This removes $days ${days == 1 ? 'day' : 'days'} of patterns from '
-          'this phone. It cannot be undone.',
+          'Removes $days ${days == 1 ? 'day' : 'days'} from this phone. '
+          'Cannot be undone.',
         ),
         actions: [
           TextButton(
@@ -143,7 +143,7 @@ class _PhonePatternsPageState extends State<PhonePatternsPage> {
             const PageHero(
               scene: HeroScene.noticed,
               title: 'What Solace has noticed',
-              subtitle: 'Estimates from your phone. They stay on this phone.',
+              subtitle: 'Estimates from your phone, kept on this phone.',
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(18, 16, 18, 32),
@@ -158,7 +158,12 @@ class _PhonePatternsPageState extends State<PhonePatternsPage> {
                       child: KitCard(
                         child: const SizedBox(
                           height: 120,
-                          child: Center(child: SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2))),
+                          child: Center(
+                            child: SizedBox.square(
+                              dimension: 20,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            ),
+                          ),
                         ),
                       ),
                     )
@@ -166,7 +171,10 @@ class _PhonePatternsPageState extends State<PhonePatternsPage> {
                     _Reveal(index: 1, child: _yesterdayCard(context)),
                     const SizedBox(height: 12),
                     if (_patterns.goals != null) ...[
-                      _Reveal(index: 2, child: GoalsCard(goals: _patterns.goals!)),
+                      _Reveal(
+                        index: 2,
+                        child: GoalsCard(goals: _patterns.goals!),
+                      ),
                       const SizedBox(height: 12),
                     ],
                     if (_sleepCardShown) ...[
@@ -210,7 +218,7 @@ class _PhonePatternsPageState extends State<PhonePatternsPage> {
       ),
       PhonePatternsStatus.needsAndroidAccess => (
         'Needs access',
-        "Nothing is being read. Allow Solace’s usage access in Android.",
+        'Nothing is read. Allow usage access in Android.',
         Icons.lock_open_rounded,
       ),
       PhonePatternsStatus.off => (
@@ -240,7 +248,10 @@ class _PhonePatternsPageState extends State<PhonePatternsPage> {
               const Expanded(child: Text('STATUS', style: _label)),
               Container(
                 key: const ValueKey('patterns-status'),
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 6,
+                ),
                 decoration: BoxDecoration(
                   color: on ? const Color(0xFFDDF0DE) : const Color(0xFFF4F1E7),
                   borderRadius: BorderRadius.circular(999),
@@ -250,7 +261,9 @@ class _PhonePatternsPageState extends State<PhonePatternsPage> {
                   style: TextStyle(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w800,
-                    color: on ? const Color(0xFF3F823B) : const Color(0xFF7A6E5D),
+                    color: on
+                        ? const Color(0xFF3F823B)
+                        : const Color(0xFF7A6E5D),
                   ),
                 ),
               ),
@@ -283,8 +296,7 @@ class _PhonePatternsPageState extends State<PhonePatternsPage> {
             Text('MOST RECENT FULL DAY', style: _label),
             SizedBox(height: 8),
             Text(
-              'Nothing yet. A day shows up here once it has finished and Solace '
-              'has read it.',
+              'Nothing yet. A day appears once it has finished.',
               key: ValueKey('patterns-empty'),
               style: _body,
             ),
@@ -302,7 +314,12 @@ class _PhonePatternsPageState extends State<PhonePatternsPage> {
 
     final stats = <({String value, String label, IconData icon, Color color})>[
       if (summary.screenOn != null)
-        (value: _duration(summary.screenOn!), label: 'Screen on', icon: Icons.smartphone_rounded, color: const Color(0xFFD98A12)),
+        (
+          value: _duration(summary.screenOn!),
+          label: 'Screen on',
+          icon: Icons.smartphone_rounded,
+          color: const Color(0xFFD98A12),
+        ),
       if (summary.pickups != null && summary.pickups! > 0)
         (
           value: '${summary.pickups}',
@@ -311,7 +328,12 @@ class _PhonePatternsPageState extends State<PhonePatternsPage> {
           color: const Color(0xFF6E73C8),
         ),
       if (summary.longestStretch != null)
-        (value: _duration(summary.longestStretch!), label: 'Longest stretch', icon: Icons.hourglass_bottom_rounded, color: const Color(0xFF4F8A52)),
+        (
+          value: _duration(summary.longestStretch!),
+          label: 'Longest stretch',
+          icon: Icons.hourglass_bottom_rounded,
+          color: const Color(0xFF4F8A52),
+        ),
     ];
     final night = _nightLine(context, summary);
     final categories = summary.topCategories;
@@ -328,11 +350,7 @@ class _PhonePatternsPageState extends State<PhonePatternsPage> {
           ),
           const SizedBox(height: 14),
           if (nothing)
-            const Text(
-              'Solace read this day but could not make out anything to say '
-              'about it.',
-              style: _body,
-            )
+            const Text('Read, but nothing clear to show.', style: _body)
           else ...[
             if (ring != null)
               Center(
@@ -341,7 +359,11 @@ class _PhonePatternsPageState extends State<PhonePatternsPage> {
                   height: 168,
                   child: Semantics(
                     label: 'Screen time through the day. ${ring.caption}',
-                    child: DayRhythmRing(rhythm: ring, animate: !reduceMotion, showTotal: false),
+                    child: DayRhythmRing(
+                      rhythm: ring,
+                      animate: !reduceMotion,
+                      showTotal: false,
+                    ),
                   ),
                 ),
               ),
@@ -351,7 +373,12 @@ class _PhonePatternsPageState extends State<PhonePatternsPage> {
                 children: [
                   for (var i = 0; i < stats.length; i++) ...[
                     if (i > 0) const SizedBox(width: 8),
-                    _StatBlock(value: stats[i].value, label: stats[i].label, icon: stats[i].icon, color: stats[i].color),
+                    _StatBlock(
+                      value: stats[i].value,
+                      label: stats[i].label,
+                      icon: stats[i].icon,
+                      color: stats[i].color,
+                    ),
                   ],
                 ],
               ),
@@ -364,7 +391,11 @@ class _PhonePatternsPageState extends State<PhonePatternsPage> {
                   Flexible(
                     child: Text(
                       'Busiest around ${TimeOfDay(hour: busiest, minute: 0).format(context)}.',
-                      style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: _soft),
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                        color: _soft,
+                      ),
                     ),
                   ),
                 ],
@@ -393,7 +424,12 @@ class _PhonePatternsPageState extends State<PhonePatternsPage> {
                     Expanded(
                       child: Text(
                         night,
-                        style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, height: 1.5, color: Color(0xFF4F5A7A)),
+                        style: const TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                          height: 1.5,
+                          color: Color(0xFF4F5A7A),
+                        ),
                       ),
                     ),
                   ],
@@ -411,9 +447,9 @@ class _PhonePatternsPageState extends State<PhonePatternsPage> {
     final end = summary.sleepEndMinute;
     final sleep = summary.sleepMinutes;
     if (start == null || end == null || sleep == null) return null;
-    return 'Phone down around ${_clock(context, start)} and next picked up around '
-        '${_clock(context, end)}, roughly ${_duration(Duration(minutes: sleep))}. '
-        'That is an estimate and can run longer than real sleep.';
+    return 'Phone down around ${_clock(context, start)}, up around '
+        '${_clock(context, end)}: roughly ${_duration(Duration(minutes: sleep))}. '
+        'An estimate that can run longer than real sleep.';
   }
 
   /// The last seven finished nights with a sleep estimate, oldest first (day = the date the night ended).
@@ -422,11 +458,16 @@ class _PhonePatternsPageState extends State<PhonePatternsPage> {
     final out = <({DateTime day, DaySummary summary})>[];
     for (var back = 6; back >= 0; back--) {
       final day = DateTime(_now.year, _now.month, _now.day - back);
-      final key = '${day.year.toString().padLeft(4, '0')}-${day.month.toString().padLeft(2, '0')}-${day.day.toString().padLeft(2, '0')}';
+      final key =
+          '${day.year.toString().padLeft(4, '0')}-${day.month.toString().padLeft(2, '0')}-${day.day.toString().padLeft(2, '0')}';
       final row = byDay[key];
       if (row == null) continue;
       final s = DaySummary.of(row);
-      if (s.sleepMinutes != null && s.sleepStartMinute != null && s.sleepEndMinute != null) out.add((day: day, summary: s));
+      if (s.sleepMinutes != null &&
+          s.sleepStartMinute != null &&
+          s.sleepEndMinute != null) {
+        out.add((day: day, summary: s));
+      }
     }
     return out;
   }
@@ -440,14 +481,21 @@ class _PhonePatternsPageState extends State<PhonePatternsPage> {
     final start = last.summary.sleepStartMinute!;
     final end = last.summary.sleepEndMinute!;
     final minutes = last.summary.sleepMinutes!;
-    final starts = [for (final n in nights) _sinceSix(n.summary.sleepStartMinute!)]..sort();
-    final ends = [for (final n in nights) _sinceSix(n.summary.sleepEndMinute!)]..sort();
+    final starts = [
+      for (final n in nights) _sinceSix(n.summary.sleepStartMinute!),
+    ]..sort();
+    final ends = [for (final n in nights) _sinceSix(n.summary.sleepEndMinute!)]
+      ..sort();
     final midStart = starts[starts.length ~/ 2];
     final midEnd = ends[ends.length ~/ 2];
 
     return KitCard(
       key: const ValueKey('patterns-sleep'),
-      gradient: const LinearGradient(colors: [Color(0xFFEEF1FB), Color(0xFFFFFFFF)], begin: Alignment.topLeft, end: Alignment.bottomRight),
+      gradient: const LinearGradient(
+        colors: [Color(0xFFEEF1FB), Color(0xFFFFFFFF)],
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -468,9 +516,17 @@ class _PhonePatternsPageState extends State<PhonePatternsPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _SleepStamp(icon: Icons.bedtime_rounded, color: _night, text: 'Down ${_clock(context, start)}'),
+                    _SleepStamp(
+                      icon: Icons.bedtime_rounded,
+                      color: _night,
+                      text: 'Down ${_clock(context, start)}',
+                    ),
                     const SizedBox(height: 8),
-                    _SleepStamp(icon: Icons.wb_sunny_rounded, color: const Color(0xFFE09A2B), text: 'Up ${_clock(context, end)}'),
+                    _SleepStamp(
+                      icon: Icons.wb_sunny_rounded,
+                      color: const Color(0xFFE09A2B),
+                      text: 'Up ${_clock(context, end)}',
+                    ),
                   ],
                 ),
               ),
@@ -486,7 +542,9 @@ class _PhonePatternsPageState extends State<PhonePatternsPage> {
           if (nights.length >= 2) ...[
             const SizedBox(height: 18),
             MiniBars(
-              values: [for (final n in nights) n.summary.sleepMinutes!.toDouble()],
+              values: [
+                for (final n in nights) n.summary.sleepMinutes!.toDouble(),
+              ],
               labels: [for (final n in nights) _initial(n.day)],
               height: 64,
               color: _night,
@@ -497,9 +555,13 @@ class _PhonePatternsPageState extends State<PhonePatternsPage> {
           if (nights.length >= 3) ...[
             const SizedBox(height: 8),
             Text(
-              'Your usual: down around ${_clock(context, (midStart + 18 * 60) % 1440)}, up around ${_clock(context, (midEnd + 18 * 60) % 1440)}.',
+              'Usual: down around ${_clock(context, (midStart + 18 * 60) % 1440)}, up around ${_clock(context, (midEnd + 18 * 60) % 1440)}.',
               key: const ValueKey('patterns-sleep-usual'),
-              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: _soft),
+              style: const TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: _soft,
+              ),
             ),
           ],
         ],
@@ -508,7 +570,8 @@ class _PhonePatternsPageState extends State<PhonePatternsPage> {
   }
 
   /// Minutes after 6 PM, so a night that crosses midnight is one run of numbers.
-  static int _sinceSix(int minuteOfDay) => (minuteOfDay - 18 * 60 + 1440) % 1440;
+  static int _sinceSix(int minuteOfDay) =>
+      (minuteOfDay - 18 * 60 + 1440) % 1440;
 
   Widget _weekCard() {
     final days = recentScreenMinutes(_rows, _now);
@@ -521,7 +584,9 @@ class _PhonePatternsPageState extends State<PhonePatternsPage> {
     final total = known.fold<int>(0, (a, b) => a + b);
     final sorted = [...known]..sort();
     final usual = sorted.isEmpty ? 0 : sorted[sorted.length ~/ 2];
-    final busiestDay = known.isEmpty ? null : days.firstWhere((d) => d.minutes == peak).day;
+    final busiestDay = known.isEmpty
+        ? null
+        : days.firstWhere((d) => d.minutes == peak).day;
 
     return KitCard(
       child: Column(
@@ -532,17 +597,36 @@ class _PhonePatternsPageState extends State<PhonePatternsPage> {
             const SizedBox(height: 14),
             Row(
               children: [
-                _StatBlock(value: _hours(total), label: 'Week total', icon: Icons.stacked_bar_chart_rounded, color: const Color(0xFFD98A12)),
+                _StatBlock(
+                  value: _hours(total),
+                  label: 'Week total',
+                  icon: Icons.stacked_bar_chart_rounded,
+                  color: const Color(0xFFD98A12),
+                ),
                 const SizedBox(width: 8),
-                _StatBlock(value: _hours(usual), label: 'Usual day', icon: Icons.today_rounded, color: const Color(0xFF6E73C8)),
+                _StatBlock(
+                  value: _hours(usual),
+                  label: 'Usual day',
+                  icon: Icons.today_rounded,
+                  color: const Color(0xFF6E73C8),
+                ),
                 const SizedBox(width: 8),
-                _StatBlock(value: _weekdays[busiestDay!.weekday - 1].substring(0, 3), label: 'Busiest day', icon: Icons.trending_up_rounded, color: const Color(0xFF4F8A52)),
+                _StatBlock(
+                  value: _weekdays[busiestDay!.weekday - 1].substring(0, 3),
+                  label: 'Busiest day',
+                  icon: Icons.trending_up_rounded,
+                  color: const Color(0xFF4F8A52),
+                ),
               ],
             ),
           ],
           const SizedBox(height: 16),
           SizedBox(
-            height: 112 + (MediaQuery.textScalerOf(context).scale(1.0) > 1 ? (MediaQuery.textScalerOf(context).scale(1.0) - 1) * 50 : 0),
+            height:
+                112 +
+                (MediaQuery.textScalerOf(context).scale(1.0) > 1
+                    ? (MediaQuery.textScalerOf(context).scale(1.0) - 1) * 50
+                    : 0),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
@@ -559,7 +643,14 @@ class _PhonePatternsPageState extends State<PhonePatternsPage> {
                           if (day.minutes != null)
                             Padding(
                               padding: const EdgeInsets.only(bottom: 3),
-                              child: Text(_hoursShort(day.minutes!), style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: _soft)),
+                              child: Text(
+                                _hoursShort(day.minutes!),
+                                style: const TextStyle(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w800,
+                                  color: _soft,
+                                ),
+                              ),
                             ),
                           Container(
                             key: ValueKey('week-bar-${day.day.day}'),
@@ -574,8 +665,14 @@ class _PhonePatternsPageState extends State<PhonePatternsPage> {
                                       begin: Alignment.topCenter,
                                       end: Alignment.bottomCenter,
                                       colors: day.minutes == peak
-                                          ? const [Color(0xFFFFB534), Color(0xFFE8814A)]
-                                          : const [Color(0xFFFFC95E), Color(0xFFFFA726)],
+                                          ? const [
+                                              Color(0xFFFFB534),
+                                              Color(0xFFE8814A),
+                                            ]
+                                          : const [
+                                              Color(0xFFFFC95E),
+                                              Color(0xFFFFA726),
+                                            ],
                                     ),
                               color: day.minutes == null
                                   ? const Color(0xFFEFE8D8)
@@ -586,7 +683,11 @@ class _PhonePatternsPageState extends State<PhonePatternsPage> {
                           const SizedBox(height: 6),
                           Text(
                             _initial(day.day),
-                            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: _muted),
+                            style: const TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              color: _muted,
+                            ),
                           ),
                         ],
                       ),
@@ -599,14 +700,22 @@ class _PhonePatternsPageState extends State<PhonePatternsPage> {
             const SizedBox(height: 8),
             const Text(
               'No days read yet.',
-              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: _soft),
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: _soft,
+              ),
             ),
           ] else if (known.length >= 2) ...[
             const SizedBox(height: 10),
             Text(
               'From ${_duration(Duration(minutes: low))} to '
               '${_duration(Duration(minutes: peak))} a day.',
-              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: _soft),
+              style: const TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: _soft,
+              ),
             ),
           ],
         ],
@@ -632,8 +741,8 @@ class _PhonePatternsPageState extends State<PhonePatternsPage> {
             title: !active
                 ? 'Turn phone patterns on first.'
                 : _patterns.keepsAppNames
-                    ? 'Most-used app names kept on this phone'
-                    : 'App names off · category totals only',
+                ? 'Most-used app names kept on this phone'
+                : 'App names off · category totals only',
             trailing: Switch(
               key: const ValueKey('patterns-keep-names'),
               value: _patterns.keepsAppNames,
@@ -644,22 +753,36 @@ class _PhonePatternsPageState extends State<PhonePatternsPage> {
           SettingRow(
             icon: Icons.chat_bubble_outline_rounded,
             color: const Color(0xFFD9674A),
-            title: asks ? 'Ask about lasting changes at most weekly' : 'Routine questions are off',
+            title: asks
+                ? 'Ask about lasting changes at most weekly'
+                : 'Routine questions are off',
             trailing: Switch(
               key: const ValueKey('patterns-ask-switch'),
               value: asks,
-              onChanged: (on) => widget.profileController.setPatternPromptsMuted(!on),
+              onChanged: (on) =>
+                  widget.profileController.setPatternPromptsMuted(!on),
             ),
           ),
           const Divider(height: 18, color: _line),
           Row(
             children: [
-              const IconTile(icon: Icons.history_toggle_off_rounded, color: Color(0xFF4F8A52)),
+              const IconTile(
+                icon: Icons.history_toggle_off_rounded,
+                color: Color(0xFF4F8A52),
+              ),
               const SizedBox(width: 14),
               const Expanded(
-                child: Text('Keep patterns for', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: _ink)),
+                child: Text(
+                  'Keep patterns for',
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800,
+                    color: _ink,
+                  ),
+                ),
               ),
-              if (_usageDays > 0) StatusPill('$_usageDays kept', color: const Color(0xFF4F8A52)),
+              if (_usageDays > 0)
+                StatusPill('$_usageDays kept', color: const Color(0xFF4F8A52)),
             ],
           ),
           const SizedBox(height: 12),
@@ -689,8 +812,13 @@ class _PhonePatternsPageState extends State<PhonePatternsPage> {
           if (_rows.isNotEmpty) ...[
             const SizedBox(height: 6),
             const Text(
-              'A shorter time removes older days right away.',
-              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, height: 1.45, color: _soft),
+              'A shorter period deletes older days at once.',
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                height: 1.45,
+                color: _soft,
+              ),
             ),
           ],
           if (_usageDays > 0) ...[
@@ -700,7 +828,11 @@ class _PhonePatternsPageState extends State<PhonePatternsPage> {
               onPressed: _confirmDelete,
               style: OutlinedButton.styleFrom(
                 foregroundColor: Theme.of(context).colorScheme.error,
-                side: BorderSide(color: Theme.of(context).colorScheme.error.withValues(alpha: .32)),
+                side: BorderSide(
+                  color: Theme.of(
+                    context,
+                  ).colorScheme.error.withValues(alpha: .32),
+                ),
               ),
               icon: const Icon(Icons.delete_outline_rounded, size: 17),
               label: const Text('Delete stored patterns'),
@@ -761,7 +893,12 @@ class _PhonePatternsPageState extends State<PhonePatternsPage> {
 
 /// A rounded tile with an icon, a big value and a label.
 class _StatBlock extends StatelessWidget {
-  const _StatBlock({required this.value, required this.label, required this.icon, required this.color});
+  const _StatBlock({
+    required this.value,
+    required this.label,
+    required this.icon,
+    required this.color,
+  });
 
   final String value;
   final String label;
@@ -770,29 +907,52 @@ class _StatBlock extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Expanded(
-        child: Container(
-          padding: const EdgeInsets.fromLTRB(10, 12, 10, 12),
-          decoration: BoxDecoration(color: color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(18)),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Icon(icon, size: 17, color: color),
-              const SizedBox(height: 6),
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: Alignment.centerLeft,
-                child: Text(value, style: TextStyle(fontSize: 19, height: 1.1, fontWeight: FontWeight.w800, letterSpacing: -0.3, color: color)),
+    child: Container(
+      padding: const EdgeInsets.fromLTRB(10, 12, 10, 12),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, size: 17, color: color),
+          const SizedBox(height: 6),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              value,
+              style: TextStyle(
+                fontSize: 19,
+                height: 1.1,
+                fontWeight: FontWeight.w800,
+                letterSpacing: -0.3,
+                color: color,
               ),
-              const SizedBox(height: 3),
-              Text(label, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: _soft)),
-            ],
+            ),
           ),
-        ),
-      );
+          const SizedBox(height: 3),
+          Text(
+            label,
+            style: const TextStyle(
+              fontSize: 11.5,
+              fontWeight: FontWeight.w700,
+              color: _soft,
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
 }
 
 class _SleepStamp extends StatelessWidget {
-  const _SleepStamp({required this.icon, required this.color, required this.text});
+  const _SleepStamp({
+    required this.icon,
+    required this.color,
+    required this.text,
+  });
 
   final IconData icon;
   final Color color;
@@ -800,18 +960,32 @@ class _SleepStamp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Row(
-        children: [
-          IconTile(icon: icon, color: color, size: 32),
-          const SizedBox(width: 10),
-          Flexible(child: Text(text, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: _ink))),
-        ],
-      );
+    children: [
+      IconTile(icon: icon, color: color, size: 32),
+      const SizedBox(width: 10),
+      Flexible(
+        child: Text(
+          text,
+          style: const TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.w800,
+            color: _ink,
+          ),
+        ),
+      ),
+    ],
+  );
 }
 
 /// The evening-to-noon clock as a bar, with the night laid on it (and the person's usual night as a faint
 /// ghost). No scale of good and bad: just where the night sat.
 class _NightTimeline extends StatelessWidget {
-  const _NightTimeline({required this.start, required this.end, this.usualStart, this.usualEnd});
+  const _NightTimeline({
+    required this.start,
+    required this.end,
+    this.usualStart,
+    this.usualEnd,
+  });
 
   final int start;
   final int end;
@@ -831,18 +1005,34 @@ class _NightTimeline extends StatelessWidget {
             tween: Tween(begin: 0, end: 1),
             duration: const Duration(milliseconds: 900),
             curve: Curves.easeOutCubic,
-            builder: (context, t, _) => CustomPaint(painter: _TimelinePainter(start, end, usualStart, usualEnd, t)),
+            builder: (context, t, _) => CustomPaint(
+              painter: _TimelinePainter(start, end, usualStart, usualEnd, t),
+            ),
           ),
         ),
         const SizedBox(height: 4),
         Row(
           children: [
-            for (final (i, label) in const ['6 PM', '12 AM', '6 AM', '12 PM'].indexed)
+            for (final (i, label) in const [
+              '6 PM',
+              '12 AM',
+              '6 AM',
+              '12 PM',
+            ].indexed)
               Expanded(
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
-                  alignment: i == 0 ? Alignment.centerLeft : (i == 3 ? Alignment.centerRight : Alignment.center),
-                  child: Text(label, style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: _muted)),
+                  alignment: i == 0
+                      ? Alignment.centerLeft
+                      : (i == 3 ? Alignment.centerRight : Alignment.center),
+                  child: Text(
+                    label,
+                    style: const TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w700,
+                      color: _muted,
+                    ),
+                  ),
                 ),
               ),
           ],
@@ -853,7 +1043,13 @@ class _NightTimeline extends StatelessWidget {
 }
 
 class _TimelinePainter extends CustomPainter {
-  _TimelinePainter(this.start, this.end, this.usualStart, this.usualEnd, this.t);
+  _TimelinePainter(
+    this.start,
+    this.end,
+    this.usualStart,
+    this.usualEnd,
+    this.t,
+  );
 
   final int start;
   final int end;
@@ -870,9 +1066,17 @@ class _TimelinePainter extends CustomPainter {
       ..strokeCap = StrokeCap.round
       ..strokeWidth = 14
       ..color = color;
-    canvas.drawLine(Offset(7, y), Offset(size.width - 7, y), bar(const Color(0xFFE6E9F5)));
+    canvas.drawLine(
+      Offset(7, y),
+      Offset(size.width - 7, y),
+      bar(const Color(0xFFE6E9F5)),
+    );
     if (usualStart != null && usualEnd != null && usualEnd! > usualStart!) {
-      canvas.drawLine(Offset(x(usualStart!), y), Offset(x(usualEnd!), y), bar(const Color(0xFFB9BFE4).withValues(alpha: 0.55)));
+      canvas.drawLine(
+        Offset(x(usualStart!), y),
+        Offset(x(usualEnd!), y),
+        bar(const Color(0xFFB9BFE4).withValues(alpha: 0.55)),
+      );
     }
     if (end > start) {
       final a = x(start);
@@ -881,22 +1085,37 @@ class _TimelinePainter extends CustomPainter {
         Offset(a, y),
         Offset(b, y),
         bar(Colors.white)
-          ..shader = const LinearGradient(colors: [Color(0xFF6E73C8), Color(0xFFE09A2B)]).createShader(Rect.fromLTRB(a, 0, math.max(b, a + 1), 1)),
+          ..shader = const LinearGradient(
+            colors: [Color(0xFF6E73C8), Color(0xFFE09A2B)],
+          ).createShader(Rect.fromLTRB(a, 0, math.max(b, a + 1), 1)),
       );
       canvas.drawCircle(Offset(a, y), 9, Paint()..color = Colors.white);
-      canvas.drawCircle(Offset(a, y), 5.5, Paint()..color = const Color(0xFF6E73C8));
+      canvas.drawCircle(
+        Offset(a, y),
+        5.5,
+        Paint()..color = const Color(0xFF6E73C8),
+      );
       canvas.drawCircle(Offset(b, y), 9, Paint()..color = Colors.white);
-      canvas.drawCircle(Offset(b, y), 5.5, Paint()..color = const Color(0xFFE09A2B));
+      canvas.drawCircle(
+        Offset(b, y),
+        5.5,
+        Paint()..color = const Color(0xFFE09A2B),
+      );
     }
   }
 
   @override
-  bool shouldRepaint(covariant _TimelinePainter old) => old.t != t || old.start != start || old.end != end;
+  bool shouldRepaint(covariant _TimelinePainter old) =>
+      old.t != t || old.start != start || old.end != end;
 }
 
 /// A status light that gently pulses while reading is on.
 class _PulseDot extends StatefulWidget {
-  const _PulseDot({required this.color, required this.active, required this.icon});
+  const _PulseDot({
+    required this.color,
+    required this.active,
+    required this.icon,
+  });
 
   final Color color;
   final bool active;
@@ -906,8 +1125,12 @@ class _PulseDot extends StatefulWidget {
   State<_PulseDot> createState() => _PulseDotState();
 }
 
-class _PulseDotState extends State<_PulseDot> with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 1800));
+class _PulseDotState extends State<_PulseDot>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1800),
+  );
 
   @override
   void initState() {
@@ -935,12 +1158,18 @@ class _PulseDotState extends State<_PulseDot> with SingleTickerProviderStateMixi
               Container(
                 width: 46 * (0.7 + 0.3 * _c.value),
                 height: 46 * (0.7 + 0.3 * _c.value),
-                decoration: BoxDecoration(shape: BoxShape.circle, color: widget.color.withValues(alpha: 0.2 * (1 - _c.value))),
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: widget.color.withValues(alpha: 0.2 * (1 - _c.value)),
+                ),
               ),
             Container(
               width: 38,
               height: 38,
-              decoration: BoxDecoration(color: widget.color.withValues(alpha: 0.18), borderRadius: BorderRadius.circular(14)),
+              decoration: BoxDecoration(
+                color: widget.color.withValues(alpha: 0.18),
+                borderRadius: BorderRadius.circular(14),
+              ),
               child: Icon(widget.icon, size: 21, color: widget.color),
             ),
           ],
@@ -972,7 +1201,11 @@ class _CategoryBars extends StatelessWidget {
                   width: 74,
                   child: Text(
                     _title(categories[i].name),
-                    style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: _ink),
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                      color: _ink,
+                    ),
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
@@ -985,13 +1218,20 @@ class _CategoryBars extends StatelessWidget {
                       children: [
                         Container(
                           height: 10,
-                          decoration: BoxDecoration(color: const Color(0xFFF4EEDF), borderRadius: BorderRadius.circular(99)),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFF4EEDF),
+                            borderRadius: BorderRadius.circular(99),
+                          ),
                         ),
                         FractionallySizedBox(
                           widthFactor: value.clamp(0.04, 1.0),
                           child: Container(
                             height: 10,
-                            decoration: BoxDecoration(color: _categoryColors[i % _categoryColors.length], borderRadius: BorderRadius.circular(99)),
+                            decoration: BoxDecoration(
+                              color:
+                                  _categoryColors[i % _categoryColors.length],
+                              borderRadius: BorderRadius.circular(99),
+                            ),
                           ),
                         ),
                       ],
@@ -1004,7 +1244,11 @@ class _CategoryBars extends StatelessWidget {
                   child: Text(
                     _minutes(categories[i].minutes),
                     textAlign: TextAlign.right,
-                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: _soft),
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: _soft,
+                    ),
                   ),
                 ),
               ],
@@ -1044,7 +1288,10 @@ class _Reveal extends StatelessWidget {
       curve: Curves.easeOutCubic,
       builder: (context, t, child) => Opacity(
         opacity: t,
-        child: Transform.translate(offset: Offset(0, 14 * (1 - t)), child: child),
+        child: Transform.translate(
+          offset: Offset(0, 14 * (1 - t)),
+          child: child,
+        ),
       ),
       child: child,
     );

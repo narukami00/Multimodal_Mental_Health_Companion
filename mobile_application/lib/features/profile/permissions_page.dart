@@ -21,7 +21,14 @@ import 'phone_patterns_card.dart';
 /// offers a way to the system screen that changes it. Nothing here pretends the
 /// app can switch an OS permission itself.
 class PermissionsPage extends StatefulWidget {
-  const PermissionsPage({this.permissions, this.phonePatterns, this.speechModels, this.faceModels, this.faceChoice, super.key});
+  const PermissionsPage({
+    this.permissions,
+    this.phonePatterns,
+    this.speechModels,
+    this.faceModels,
+    this.faceChoice,
+    super.key,
+  });
 
   /// Injectable so the page can be exercised without the platform channel.
   final AppPermissionService? permissions;
@@ -111,13 +118,22 @@ class _PermissionsPageState extends State<PermissionsPage> {
                   color: Color(0xFFEEF6FA),
                   child: Row(
                     children: [
-                      Icon(Icons.lock_outline_rounded, size: 18, color: Color(0xFF3F8FB5)),
+                      Icon(
+                        Icons.lock_outline_rounded,
+                        size: 18,
+                        color: Color(0xFF3F8FB5),
+                      ),
                       SizedBox(width: 10),
                       Expanded(
                         child: Text(
-                          'Android owns these settings. Solace can only show you their '
-                          'state and take you to where they are changed.',
-                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, height: 1.4, color: Color(0xFF3A6A82)),
+                          'Android owns these. Solace shows their state and links '
+                          'to where they change.',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            height: 1.4,
+                            color: Color(0xFF3A6A82),
+                          ),
                         ),
                       ),
                     ],
@@ -127,7 +143,12 @@ class _PermissionsPageState extends State<PermissionsPage> {
                 if (_loading)
                   const Padding(
                     padding: EdgeInsets.symmetric(vertical: 24),
-                    child: Center(child: SizedBox.square(dimension: 22, child: CircularProgressIndicator(strokeWidth: 2))),
+                    child: Center(
+                      child: SizedBox.square(
+                        dimension: 22,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      ),
+                    ),
                   )
                 else ...[
                   _PermissionRow(
@@ -157,8 +178,10 @@ class _PermissionsPageState extends State<PermissionsPage> {
                     icon: Icons.videocam_outlined,
                     color: const Color(0xFF6E73C8),
                     title: 'Camera',
-                    grants: 'Video journals and video calls. Frames are read live and never saved.',
-                    ifDenied: 'No camera in calls or journals. Everything else still works.',
+                    grants:
+                        'Video journals and video calls. Frames are read live and never saved.',
+                    ifDenied:
+                        'No camera in calls or journals. Everything else still works.',
                     granted: _camera,
                     onOpenSettings: _openSettings,
                   ),
@@ -170,7 +193,7 @@ class _PermissionsPageState extends State<PermissionsPage> {
                   ],
                 ],
                 if (consent != null) ...[
-                  const KitLabel('WHAT YOU HAVE AGREED TO IN SOLACE'),
+                  const KitLabel('WHAT YOU AGREED TO'),
                   _ConsentCard(consent: consent),
                 ],
                 const KitLabel('MODELS ON THIS PHONE'),
@@ -189,7 +212,12 @@ class _PermissionsPageState extends State<PermissionsPage> {
                   'Solace is a reflection space, not a medical or clinical '
                   'provider.',
                   textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, height: 1.5, color: Color(0xFFA2988A)),
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w600,
+                    height: 1.5,
+                    color: Color(0xFFA2988A),
+                  ),
                 ),
               ],
             ),
@@ -203,7 +231,11 @@ class _PermissionsPageState extends State<PermissionsPage> {
 /// The on-device models: optional extras that let this phone do some of the work itself. Downloaded once from the
 /// person's own companion server, kept only on this phone, and removable here at any time.
 class _OnDeviceModels extends StatelessWidget {
-  const _OnDeviceModels({required this.speech, required this.face, required this.choice});
+  const _OnDeviceModels({
+    required this.speech,
+    required this.face,
+    required this.choice,
+  });
 
   final ModelPackStore speech;
   final ModelPackStore face;
@@ -220,14 +252,23 @@ class _OnDeviceModels extends StatelessWidget {
           color: Color(0xFFEEF6FA),
           child: Row(
             children: [
-              Icon(Icons.phone_android_rounded, size: 18, color: Color(0xFF3F8FB5)),
+              Icon(
+                Icons.phone_android_rounded,
+                size: 18,
+                color: Color(0xFF3F8FB5),
+              ),
               SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  'These are optional. They let this phone do some of the work itself, so Solace still helps when your '
-                  'companion server is away. Without them everything works through the server, as before. Each is '
-                  'downloaded once from your own server, never from anyone else, and you can remove it here at any time.',
-                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, height: 1.4, color: Color(0xFF3A6A82)),
+                  'Optional. Without them, everything runs through your server, '
+                  'as before. Each is downloaded once from your own server and '
+                  'can be removed here.',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    height: 1.4,
+                    color: Color(0xFF3A6A82),
+                  ),
                 ),
               ),
             ],
@@ -240,14 +281,17 @@ class _OnDeviceModels extends StatelessWidget {
           icon: Icons.graphic_eq_rounded,
           color: const Color(0xFFD9674A),
           title: 'Offline transcription',
-          what: 'Lets this phone write your voice and video journals down by itself, with no server and no internet. '
-              'Your words are checked for safety on the phone straight away. When the companion server is back, it '
-              'adds how your entry sounded, and the words stay as the phone wrote them.',
-          sizeText: 'About ${SttModelStore.approximateMegabytes} MB of storage. Removing it frees the space; voice journals '
-              'then wait for the companion server to be written down.',
+          what:
+              'Writes your voice and video journals down on this phone, with no server or internet. '
+              'Words are safety-checked here straight away. When the server is back it adds how the entry '
+              'sounded; the words stay as the phone wrote them.',
+          sizeText:
+              'About ${SttModelStore.approximateMegabytes} MB. Removing it frees the space; voice journals '
+              'then wait for the server.',
           removeTitle: 'Remove offline transcription?',
-          removeBody: 'Voice and video journals will then wait for the companion server to be written down. '
-              'You can download it again any time.',
+          removeBody:
+              'Voice and video journals will wait for the server to write them down. '
+              'Download it again any time.',
         ),
         if (PhoneFace.pipelineReady) ...[
           const SizedBox(height: 10),
@@ -257,14 +301,17 @@ class _OnDeviceModels extends StatelessWidget {
             icon: Icons.face_retouching_natural_rounded,
             color: const Color(0xFF6E73C8),
             title: 'Camera models',
-            what: 'Lets this phone read your face itself for video journals. Only numbers describing your expressions '
-                'leave the phone, never pictures, and video journals keep working without the server. Without them, '
-                'the companion server reads your face from the video frames, as before.',
-            sizeText: 'About ${FaceModelStore.approximateMegabytes} MB of storage. Removing it frees the space and your '
-                'face goes back to being read by the companion server.',
+            what:
+                'Reads your face on this phone for video journals. Only numbers about your expressions '
+                'leave the phone, never pictures. Without them, the server reads your face from the video '
+                'frames, as before.',
+            sizeText:
+                'About ${FaceModelStore.approximateMegabytes} MB. Removing it frees the space; the server '
+                'reads your face again.',
             removeTitle: 'Remove the camera models?',
-            removeBody: 'Your face will then be read by the companion server, with the video frames sent to it, as '
-                'before. You can download the models again any time.',
+            removeBody:
+                'The server will read your face from the video frames, as before. '
+                'Download the models again any time.',
             extra: FaceReadingChoiceControl(choice: choice),
             onRemoved: () => choice.set(FaceReadingPlace.server),
           ),
@@ -285,7 +332,13 @@ class _ConsentCard extends StatelessWidget {
     return ListenableBuilder(
       listenable: consent,
       builder: (context, _) {
-        Widget row(IconData icon, Color color, String title, String sub, ConsentKey key) {
+        Widget row(
+          IconData icon,
+          Color color,
+          String title,
+          String sub,
+          ConsentKey key,
+        ) {
           return SettingRow(
             icon: icon,
             color: color,
@@ -303,13 +356,37 @@ class _ConsentCard extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(16, 8, 12, 8),
           child: Column(
             children: [
-              row(Icons.graphic_eq_rounded, const Color(0xFFD9674A), 'Notice how I sound', 'Voice and words, read in memory.', ConsentKey.emotionEstimate),
+              row(
+                Icons.graphic_eq_rounded,
+                const Color(0xFFD9674A),
+                'Notice how I sound',
+                'Voice and words, read in memory.',
+                ConsentKey.emotionEstimate,
+              ),
               const Divider(height: 8, color: kitLine),
-              row(Icons.face_retouching_natural_rounded, const Color(0xFF6E73C8), 'Notice my face', 'Only with the camera on, never saved.', ConsentKey.faceFeatures),
+              row(
+                Icons.face_retouching_natural_rounded,
+                const Color(0xFF6E73C8),
+                'Notice my face',
+                'Only with the camera on, never saved.',
+                ConsentKey.faceFeatures,
+              ),
               const Divider(height: 8, color: kitLine),
-              row(Icons.person_outline_rounded, const Color(0xFF4F8A52), 'Share a short profile with Sol', 'So replies can fit you.', ConsentKey.profileSnippet),
+              row(
+                Icons.person_outline_rounded,
+                const Color(0xFF4F8A52),
+                'Share a short profile with Sol',
+                'So replies can fit you.',
+                ConsentKey.profileSnippet,
+              ),
               const Divider(height: 8, color: kitLine),
-              row(Icons.bookmark_border_rounded, const Color(0xFFB57A12), 'Let Sol remember moments', 'Only the ones you chose to keep.', ConsentKey.memoryMoments),
+              row(
+                Icons.bookmark_border_rounded,
+                const Color(0xFFB57A12),
+                'Let Sol remember moments',
+                'Only the ones you chose to keep.',
+                ConsentKey.memoryMoments,
+              ),
             ],
           ),
         );
@@ -331,7 +408,16 @@ class _NeverAskedRow extends StatelessWidget {
         children: [
           IconTile(icon: Icons.location_off_outlined, color: Color(0xFF4F8A52)),
           SizedBox(width: 14),
-          Expanded(child: Text('Location', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: kitInk))),
+          Expanded(
+            child: Text(
+              'Location',
+              style: TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w800,
+                color: kitInk,
+              ),
+            ),
+          ),
           StatusPill('Never asked', color: Color(0xFF4F8A52)),
         ],
       ),
@@ -352,38 +438,48 @@ class _LeavesDevice extends StatelessWidget {
         children: [
           Text(
             'WHAT LEAVES THIS DEVICE',
-            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1.2, color: Color(0xFFBCAC8E)),
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w800,
+              letterSpacing: 1.2,
+              color: Color(0xFFBCAC8E),
+            ),
           ),
           SizedBox(height: 12),
           _FlowLine(
             icon: Icons.smartphone_rounded,
             color: Color(0xFF4F8A52),
             tag: 'STAYS',
-            text: 'Your check-ins, journal, chat history and mood history are encrypted on this device and excluded from cloud backups.',
+            text:
+                'Check-ins, journal, chat and mood history are encrypted on this device and left out of cloud backups.',
           ),
           _FlowLine(
             icon: Icons.chat_bubble_outline_rounded,
             color: Color(0xFFD98A12),
             tag: 'SENT',
-            text: 'Online chat sends text to your configured companion server. Local-only voice mode keeps speech synthesis off third-party cloud TTS.',
+            text:
+                'Online chat sends text to your companion server. Local-only voice keeps speech off third-party cloud TTS.',
           ),
           _FlowLine(
             icon: Icons.mic_none_rounded,
             color: Color(0xFFD9674A),
             tag: 'SENT',
-            text: 'Voice check-ins and calls send audio to your companion server unless on-device speech recognition is downloaded.',
+            text:
+                'Voice check-ins and calls send audio to your server, unless offline speech recognition is downloaded.',
           ),
           _FlowLine(
             icon: Icons.videocam_outlined,
             color: Color(0xFF6E73C8),
             tag: 'LIVE',
-            text: 'With face reading on, video calls and journals send live camera frames unless on-device face reading is enabled. Nothing is saved on the server.',
+            text:
+                'With face reading on, video calls and journals send live frames unless offline face reading is on. Nothing is saved on the server.',
           ),
           _FlowLine(
             icon: Icons.groups_2_outlined,
             color: Color(0xFF4F8A52),
             tag: 'NEVER',
-            text: 'Remote servers require HTTPS/WSS. Nothing is shared with anyone else, and no clinician is connected in this build.',
+            text:
+                'Remote servers need HTTPS/WSS. Nothing is shared with anyone else; no clinician is connected.',
             last: true,
           ),
         ],
@@ -393,7 +489,13 @@ class _LeavesDevice extends StatelessWidget {
 }
 
 class _FlowLine extends StatelessWidget {
-  const _FlowLine({required this.icon, required this.color, required this.tag, required this.text, this.last = false});
+  const _FlowLine({
+    required this.icon,
+    required this.color,
+    required this.tag,
+    required this.text,
+    this.last = false,
+  });
 
   final IconData icon;
   final Color color;
@@ -414,9 +516,25 @@ class _FlowLine extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(tag, style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 1.2, color: color)),
+                Text(
+                  tag,
+                  style: TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 1.2,
+                    color: color,
+                  ),
+                ),
                 const SizedBox(height: 2),
-                Text(text, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, height: 1.4, color: Color(0xFF6E5F4A))),
+                Text(
+                  text,
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                    height: 1.4,
+                    color: Color(0xFF6E5F4A),
+                  ),
+                ),
               ],
             ),
           ),
@@ -450,21 +568,40 @@ class _NotCollected extends StatelessWidget {
               Expanded(
                 child: Text(
                   'WHAT SOLACE DOES NOT COLLECT',
-                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1.1, color: Color(0xFF3F823B)),
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 1.1,
+                    color: Color(0xFF3F823B),
+                  ),
                 ),
               ),
             ],
           ),
           SizedBox(height: 12),
-          _NotLine(icon: Icons.location_off_outlined, text: 'Your location, contacts, messages or call history'),
-          _NotLine(icon: Icons.visibility_off_outlined, text: 'What is inside any app, message or notification, even with phone patterns on'),
-          _NotLine(icon: Icons.ads_click_outlined, text: 'Advertising identifiers or third-party analytics'),
+          _NotLine(
+            icon: Icons.location_off_outlined,
+            text: 'Your location, contacts, messages or call history',
+          ),
+          _NotLine(
+            icon: Icons.visibility_off_outlined,
+            text:
+                'Inside any app, message or notification, even with phone patterns on',
+          ),
+          _NotLine(
+            icon: Icons.ads_click_outlined,
+            text: 'Advertising identifiers or third-party analytics',
+          ),
           SizedBox(height: 2),
           Text(
-            'These stay off by design. Phone patterns (screen time and which '
-            'kind of app is open) are off unless you turn them on above, and '
-            'stay on this phone.',
-            style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, height: 1.45, color: Color(0xFF4F7A4B)),
+            'Off by design. Phone patterns (screen time, app kind) are off '
+            'unless you turn them on, and stay on this phone.',
+            style: TextStyle(
+              fontSize: 11.5,
+              fontWeight: FontWeight.w600,
+              height: 1.45,
+              color: Color(0xFF4F7A4B),
+            ),
           ),
         ],
       ),
@@ -488,14 +625,25 @@ class _NotLine extends StatelessWidget {
           Container(
             width: 30,
             height: 30,
-            decoration: BoxDecoration(color: const Color(0xFFD3E8D3), borderRadius: BorderRadius.circular(10)),
+            decoration: BoxDecoration(
+              color: const Color(0xFFD3E8D3),
+              borderRadius: BorderRadius.circular(10),
+            ),
             child: Icon(icon, size: 16, color: const Color(0xFF3F823B)),
           ),
           const SizedBox(width: 10),
           Expanded(
             child: Padding(
               padding: const EdgeInsets.only(top: 6),
-              child: Text(text, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, height: 1.35, color: Color(0xFF3F6B3C))),
+              child: Text(
+                text,
+                style: const TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                  height: 1.35,
+                  color: Color(0xFF3F6B3C),
+                ),
+              ),
             ),
           ),
         ],
@@ -536,14 +684,30 @@ class _PermissionRow extends StatelessWidget {
             children: [
               IconTile(icon: icon, color: color),
               const SizedBox(width: 14),
-              Expanded(child: Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: kitInk))),
-              granted ? const StatusPill('Allowed', color: Color(0xFF3F823B)) : const StatusPill('Not allowed', color: Color(0xFF7A6E5D)),
+              Expanded(
+                child: Text(
+                  title,
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                    color: kitInk,
+                  ),
+                ),
+              ),
+              granted
+                  ? const StatusPill('Allowed', color: Color(0xFF3F823B))
+                  : const StatusPill('Not allowed', color: Color(0xFF7A6E5D)),
             ],
           ),
           const SizedBox(height: 10),
           Text(
             granted ? grants : ifDenied,
-            style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, height: 1.45, color: Color(0xFF7B6A55)),
+            style: const TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w600,
+              height: 1.45,
+              color: Color(0xFF7B6A55),
+            ),
           ),
           const SizedBox(height: 4),
           Align(
@@ -557,7 +721,10 @@ class _PermissionRow extends StatelessWidget {
                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
               ),
               icon: const Icon(Icons.open_in_new_rounded, size: 15),
-              label: const Text('Change in system settings', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
+              label: const Text(
+                'Change in system settings',
+                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800),
+              ),
             ),
           ),
         ],

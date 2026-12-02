@@ -144,7 +144,9 @@ class _ShiftsReviewListState extends State<ShiftsReviewList> {
                     horizontal: 4,
                   ),
                   decoration: BoxDecoration(
-                    color: selected == value ? Colors.white : Colors.transparent,
+                    color: selected == value
+                        ? Colors.white
+                        : Colors.transparent,
                     borderRadius: BorderRadius.circular(10),
                     border: selected == value
                         ? Border.all(color: accent.withValues(alpha: 0.45))
@@ -166,8 +168,9 @@ class _ShiftsReviewListState extends State<ShiftsReviewList> {
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontSize: 11.5,
-                      fontWeight:
-                          selected == value ? FontWeight.w800 : FontWeight.w600,
+                      fontWeight: selected == value
+                          ? FontWeight.w800
+                          : FontWeight.w600,
                       color: selected == value ? accent : _soft,
                     ),
                   ),
@@ -181,8 +184,9 @@ class _ShiftsReviewListState extends State<ShiftsReviewList> {
 
   @override
   Widget build(BuildContext context) {
-    final reviewedCount =
-        widget.shifts.where((s) => _reviewFor(s) != null).length;
+    final reviewedCount = widget.shifts
+        .where((s) => _reviewFor(s) != null)
+        .length;
     final nextPending = _firstUnreviewed;
 
     return Column(
@@ -214,7 +218,9 @@ class _ShiftsReviewListState extends State<ShiftsReviewList> {
                     style: TextStyle(
                       fontSize: 11.5,
                       fontWeight: FontWeight.w800,
-                      color: nextPending == null ? _sage : const Color(0xFF7D5007),
+                      color: nextPending == null
+                          ? _sage
+                          : const Color(0xFF7D5007),
                     ),
                   ),
                 ],
@@ -261,7 +267,8 @@ class _ShiftsReviewListState extends State<ShiftsReviewList> {
     final isExpanded = _expandedShiftId == s.shiftId;
     final (statusLabel, statusColor) = _statusMeta(review);
     final nextPending = _nextUnreviewedAfter(s.shiftId);
-    final showReason = s.proposedContext != null &&
+    final showReason =
+        s.proposedContext != null &&
         review?.shiftFit != ShiftAgreement.disagrees &&
         review?.shiftFit != ShiftAgreement.skipped;
 
@@ -272,9 +279,7 @@ class _ShiftsReviewListState extends State<ShiftsReviewList> {
         color: isExpanded ? const Color(0xFFFFFDF8) : const Color(0xFFFFF9EE),
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: isExpanded
-              ? const Color(0x99FFB534)
-              : const Color(0x33C7A977),
+          color: isExpanded ? const Color(0x99FFB534) : const Color(0x33C7A977),
           width: isExpanded ? 1.4 : 1.0,
         ),
       ),
@@ -410,7 +415,7 @@ class _ShiftsReviewListState extends State<ShiftsReviewList> {
                     ),
                     const SizedBox(height: 2),
                     const Text(
-                      'Did this context play a part?',
+                      'Did this play a part?',
                       style: TextStyle(fontSize: 11.5, color: _soft),
                     ),
                     const SizedBox(height: 6),
@@ -424,7 +429,8 @@ class _ShiftsReviewListState extends State<ShiftsReviewList> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.end,
                     children: [
-                      if (nextPending != null && nextPending.shiftId != s.shiftId)
+                      if (nextPending != null &&
+                          nextPending.shiftId != s.shiftId)
                         TextButton.icon(
                           onPressed: () => setState(
                             () => _expandedShiftId = nextPending.shiftId,
@@ -437,7 +443,10 @@ class _ShiftsReviewListState extends State<ShiftsReviewList> {
                             minimumSize: Size.zero,
                             tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                           ),
-                          icon: const Icon(Icons.arrow_forward_rounded, size: 15),
+                          icon: const Icon(
+                            Icons.arrow_forward_rounded,
+                            size: 15,
+                          ),
                           label: const Text(
                             'Next shift',
                             style: TextStyle(

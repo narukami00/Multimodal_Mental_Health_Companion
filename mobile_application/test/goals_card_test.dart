@@ -40,7 +40,7 @@ void main() {
   testWidgets('with no goals it invites one, and says nothing is taken away', (tester) async {
     await mount(tester);
     expect(find.byKey(const ValueKey('goal-first')), findsOneWidget);
-    expect(find.textContaining('Missing one takes nothing away'), findsOneWidget);
+    expect(find.textContaining('missing one takes nothing away'), findsOneWidget);
   });
 
   testWidgets('setting a goal starts from a little below the person\'s own usual', (tester) async {

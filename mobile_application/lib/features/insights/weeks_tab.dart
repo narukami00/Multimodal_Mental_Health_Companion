@@ -68,8 +68,8 @@ class WeeksTab extends StatelessWidget {
         if (recaps.isEmpty) {
           return const InsightEmpty(
             icon: Icons.calendar_view_week_rounded,
-            title: 'Your first week will show up here',
-            body: 'After a week with a check-in ends, its recap appears here.',
+            title: 'Your first week shows here',
+            body: 'A recap appears once a week with a check-in ends.',
           );
         }
         return Column(

@@ -8,8 +8,18 @@ import 'moments_sky_card.dart';
 import 'mood_tab.dart' show moodColors;
 
 const _months = [
-  'January', 'February', 'March', 'April', 'May', 'June', 'July', 'August',
-  'September', 'October', 'November', 'December',
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
 ];
 
 /// Where a first moment can begin, for someone staring at an empty box.
@@ -26,7 +36,12 @@ const momentStarters = [
 /// tone and never listed in analytics, and a moment that was set aside or is
 /// still waiting for a yes is not shown at all.
 class MomentsInsightsTab extends StatelessWidget {
-  const MomentsInsightsTab({required this.moments, this.onManage, this.onTalk, super.key});
+  const MomentsInsightsTab({
+    required this.moments,
+    this.onManage,
+    this.onTalk,
+    super.key,
+  });
 
   final MomentsController moments;
 
@@ -58,11 +73,10 @@ class MomentsInsightsTab extends StatelessWidget {
               const SizedBox(height: 14),
               const InsightEmpty(
                 icon: Icons.auto_awesome_rounded,
-                title: 'Good moments will gather here',
+                title: 'Good moments gather here',
                 body:
-                    'When you write about something good, Solace may ask whether to '
-                    'remember it. The ones you say yes to are kept here, in your own '
-                    'words, for the days you want a reminder. You can also add one yourself.',
+                    'Solace asks before keeping a good moment. Kept ones show here, '
+                    'in your words. You can add one yourself.',
               ),
               const InsightLabel('NEED A PLACE TO START?'),
               Wrap(
@@ -72,10 +86,21 @@ class MomentsInsightsTab extends StatelessWidget {
                   for (final starter in momentStarters)
                     ActionChip(
                       key: ValueKey('moment-starter-$starter'),
-                      label: Text(starter, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: insightSoft)),
+                      label: Text(
+                        starter,
+                        style: const TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                          color: insightSoft,
+                        ),
+                      ),
                       backgroundColor: Colors.white,
                       side: const BorderSide(color: Color(0x33FFB534)),
-                      onPressed: () => showAddMomentSheet(context, moments, prefill: '$starter '),
+                      onPressed: () => showAddMomentSheet(
+                        context,
+                        moments,
+                        prefill: '$starter ',
+                      ),
                     ),
                 ],
               ),
@@ -89,7 +114,9 @@ class MomentsInsightsTab extends StatelessWidget {
         String? month;
         for (final m in list) {
           final date = DateTime.tryParse(m.occurredOn);
-          final heading = date == null ? null : '${_months[date.month - 1]} ${date.year}';
+          final heading = date == null
+              ? null
+              : '${_months[date.month - 1]} ${date.year}';
           if (heading != null && heading != month) {
             month = heading;
             children.add(InsightLabel(heading.toUpperCase()));
@@ -128,18 +155,34 @@ class _HowSolUsesThese extends StatelessWidget {
         children: [
           const Row(
             children: [
-              Icon(Icons.favorite_border_rounded, size: 18, color: Color(0xFFB57A12)),
+              Icon(
+                Icons.favorite_border_rounded,
+                size: 18,
+                color: Color(0xFFB57A12),
+              ),
               SizedBox(width: 8),
               Expanded(
-                child: Text('How Sol uses these', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: insightInk)),
+                child: Text(
+                  'How Sol uses these',
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w800,
+                    color: insightInk,
+                  ),
+                ),
               ),
             ],
           ),
           const SizedBox(height: 8),
           const Text(
-            'Only if you allow it, Sol is told the moments you keep, so that it can mention one when it fits what you '
-            'are talking about. It never brings up anything you have not raised yourself, and only you see this list.',
-            style: TextStyle(fontSize: 12.5, height: 1.5, fontWeight: FontWeight.w600, color: insightSoft),
+            'Only you see this list. With your OK, Sol may mention a kept moment '
+            'when it fits, never unprompted.',
+            style: TextStyle(
+              fontSize: 12.5,
+              height: 1.5,
+              fontWeight: FontWeight.w600,
+              color: insightSoft,
+            ),
           ),
           if (onManage != null)
             TextButton(
@@ -151,7 +194,10 @@ class _HowSolUsesThese extends StatelessWidget {
                 minimumSize: const Size(0, 34),
                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
               ),
-              child: const Text('Manage what Sol remembers', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800)),
+              child: const Text(
+                'Manage what Sol remembers',
+                style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800),
+              ),
             ),
         ],
       ),
@@ -180,7 +226,10 @@ class _MomentCard extends StatelessWidget {
             width: 34,
             height: 34,
             margin: const EdgeInsets.only(right: 12),
-            decoration: BoxDecoration(shape: BoxShape.circle, color: accent.withValues(alpha: 0.18)),
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: accent.withValues(alpha: 0.18),
+            ),
             child: Icon(Icons.auto_awesome_rounded, size: 17, color: accent),
           ),
           Expanded(
@@ -189,15 +238,25 @@ class _MomentCard extends StatelessWidget {
               children: [
                 Text(
                   moment.text,
-                  style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, height: 1.45, color: insightInk),
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    height: 1.45,
+                    color: insightInk,
+                  ),
                 ),
                 const SizedBox(height: 6),
                 Text(
                   [
-                    if (date != null) '${date!.day} ${_months[date!.month - 1].substring(0, 3)}',
+                    if (date != null)
+                      '${date!.day} ${_months[date!.month - 1].substring(0, 3)}',
                     if (mood != null) 'you checked in as $mood',
                   ].join('  ·  '),
-                  style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: insightMuted),
+                  style: const TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w700,
+                    color: insightMuted,
+                  ),
                 ),
               ],
             ),
@@ -206,20 +265,32 @@ class _MomentCard extends StatelessWidget {
       ),
     );
     if (onTap == null) return card;
-    return GestureDetector(behavior: HitTestBehavior.opaque, onTap: onTap, child: card);
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: card,
+    );
   }
 }
 
 /// A sheet for writing a moment of your own: one sentence, in your own words, kept at once. With an [entry] (one of
 /// their journal entries or chat messages) it offers the person's own best sentence from it to keep, to trim or
 /// change first, and keeps the moment tied to that entry together with how the model read it.
-Future<void> showAddMomentSheet(BuildContext context, MomentsController moments, {String? prefill, MomentEntry? entry}) {
+Future<void> showAddMomentSheet(
+  BuildContext context,
+  MomentsController moments, {
+  String? prefill,
+  MomentEntry? entry,
+}) {
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
     backgroundColor: const Color(0xFFFFFDF7),
-    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(30))),
-    builder: (sheetContext) => _AddMomentSheet(moments: moments, prefill: prefill, entry: entry),
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(30)),
+    ),
+    builder: (sheetContext) =>
+        _AddMomentSheet(moments: moments, prefill: prefill, entry: entry),
   );
 }
 
@@ -236,14 +307,18 @@ class _AddMomentSheet extends StatefulWidget {
 
 class _AddMomentSheetState extends State<_AddMomentSheet> {
   late final _controller = TextEditingController(
-    text: widget.entry != null ? suggestMomentText(widget.entry!.text) : widget.prefill ?? '',
+    text: widget.entry != null
+        ? suggestMomentText(widget.entry!.text)
+        : widget.prefill ?? '',
   );
   bool _saving = false;
 
   @override
   void initState() {
     super.initState();
-    _controller.selection = TextSelection.collapsed(offset: _controller.text.length);
+    _controller.selection = TextSelection.collapsed(
+      offset: _controller.text.length,
+    );
   }
 
   @override
@@ -275,7 +350,11 @@ class _AddMomentSheetState extends State<_AddMomentSheet> {
     messenger
       ..hideCurrentSnackBar()
       ..showSnackBar(
-        const SnackBar(content: Text('Kept. A new star.'), behavior: SnackBarBehavior.floating, duration: Duration(seconds: 2)),
+        const SnackBar(
+          content: Text('Kept. A new star.'),
+          behavior: SnackBarBehavior.floating,
+          duration: Duration(seconds: 2),
+        ),
       );
   }
 
@@ -284,7 +363,12 @@ class _AddMomentSheetState extends State<_AddMomentSheet> {
     final enabled = _controller.text.trim().isNotEmpty && !_saving;
     return Padding(
       key: const ValueKey('moment-sheet'),
-      padding: EdgeInsets.fromLTRB(22, 16, 22, 22 + MediaQuery.viewInsetsOf(context).bottom),
+      padding: EdgeInsets.fromLTRB(
+        22,
+        16,
+        22,
+        22 + MediaQuery.viewInsetsOf(context).bottom,
+      ),
       child: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -294,20 +378,32 @@ class _AddMomentSheetState extends State<_AddMomentSheet> {
               child: Container(
                 width: 42,
                 height: 4.5,
-                decoration: BoxDecoration(color: const Color(0x293B2F26), borderRadius: BorderRadius.circular(99)),
+                decoration: BoxDecoration(
+                  color: const Color(0x293B2F26),
+                  borderRadius: BorderRadius.circular(99),
+                ),
               ),
             ),
             const SizedBox(height: 16),
             Text(
               widget.entry == null ? 'Add a moment' : 'Keep this as a moment',
-              style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: insightInk),
+              style: const TextStyle(
+                fontSize: 19,
+                fontWeight: FontWeight.w800,
+                color: insightInk,
+              ),
             ),
             const SizedBox(height: 4),
             Text(
               widget.entry == null
-                  ? 'Something good, however small. One sentence, in your own words.'
-                  : 'Trim it to the part you want to keep. It stays in your own words, and only you decide.',
-              style: const TextStyle(fontSize: 13, height: 1.45, fontWeight: FontWeight.w600, color: insightSoft),
+                  ? 'Something good, in one sentence.'
+                  : 'Trim it to what you want to keep. Only you decide.',
+              style: const TextStyle(
+                fontSize: 13,
+                height: 1.45,
+                fontWeight: FontWeight.w600,
+                color: insightSoft,
+              ),
             ),
             const SizedBox(height: 14),
             TextField(
@@ -319,14 +415,30 @@ class _AddMomentSheetState extends State<_AddMomentSheet> {
               maxLength: MemoryMoment.maxLength,
               textCapitalization: TextCapitalization.sentences,
               onChanged: (_) => setState(() {}),
-              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: insightInk),
+              style: const TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w600,
+                color: insightInk,
+              ),
               decoration: InputDecoration(
                 hintText: 'Today I…',
                 filled: true,
                 fillColor: Colors.white,
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: const BorderSide(color: Color(0x33FFB534))),
-                enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: const BorderSide(color: Color(0x33FFB534))),
-                focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: const BorderSide(color: Color(0xFFFFB534), width: 2)),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(18),
+                  borderSide: const BorderSide(color: Color(0x33FFB534)),
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(18),
+                  borderSide: const BorderSide(color: Color(0x33FFB534)),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(18),
+                  borderSide: const BorderSide(
+                    color: Color(0xFFFFB534),
+                    width: 2,
+                  ),
+                ),
               ),
             ),
             const SizedBox(height: 10),
@@ -335,7 +447,10 @@ class _AddMomentSheetState extends State<_AddMomentSheet> {
               child: FilledButton(
                 key: const ValueKey('moment-keep'),
                 onPressed: enabled ? _keep : null,
-                child: const Text('Keep this moment', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+                child: const Text(
+                  'Keep this moment',
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+                ),
               ),
             ),
           ],

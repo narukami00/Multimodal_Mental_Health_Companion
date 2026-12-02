@@ -495,7 +495,7 @@ void main() {
       expect(entry.awaitingRecording, isTrue);
       expect(entry.awaitingFace, isTrue); // the numbers wait with the audio
       final waiting = tester.widget<Text>(find.descendant(of: find.byKey(const ValueKey('journal-waiting')), matching: find.byType(Text))).data!;
-      expect(waiting, contains('Your face was read on this phone'));
+      expect(waiting, contains('Your face was read here'));
       expect(waiting, contains('never pictures'));
       expect(waiting, isNot(contains('camera is not read')));
 
@@ -535,7 +535,7 @@ void main() {
       }
       expect(sessions.sessions.single.awaitingFace, isFalse);
       final waiting = tester.widget<Text>(find.descendant(of: find.byKey(const ValueKey('journal-waiting')), matching: find.byType(Text))).data!;
-      expect(waiting, isNot(contains('Your face was read on this phone')));
+      expect(waiting, isNot(contains('Your face was read here')));
     });
 
     testWidgets('before starting it offers something to talk about, not a blank screen', (tester) async {
@@ -553,7 +553,7 @@ void main() {
     testWidgets('records, writes it down, saves it as a voice entry with its own reading, and nobody replies', (tester) async {
       await pump(tester);
       expect(find.text('Voice journal'), findsOneWidget);
-      expect(find.textContaining('Nobody replies'), findsOneWidget);
+      expect(find.textContaining('no replies'), findsOneWidget);
 
       await tester.tap(find.byKey(const ValueKey('journal-start')));
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 80))); // the page first looks for a phone speech model

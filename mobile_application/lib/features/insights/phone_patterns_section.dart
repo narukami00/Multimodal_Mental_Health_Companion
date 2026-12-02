@@ -90,9 +90,8 @@ class _PhonePatternsSectionState extends State<PhonePatternsSection> {
     final Widget body;
     if (!on && result.isEmpty) {
       body = _invitation(
-        'Phone patterns is off, so nothing is being read. Turn it on to see '
-            'screen time, night patterns, and app categories.',
-        'See what this would show',
+        'Off, so nothing is read. Turn it on to see screen time and nights.',
+        'See what this shows',
       );
     } else if (result.isLearning) {
       body = _learning(result);
@@ -133,11 +132,13 @@ class _PhonePatternsSectionState extends State<PhonePatternsSection> {
       listenable: goals,
       builder: (context, _) {
         final week = goals.lastWeek;
-        final recent = goals.days.length <= 7 ? goals.days : goals.days.sublist(goals.days.length - 7);
+        final recent = goals.days.length <= 7
+            ? goals.days
+            : goals.days.sublist(goals.days.length - 7);
         final text = !goals.hasGoals
-            ? 'Want something gentle to aim for? A goal is looked at the morning after, and meeting one waters your tree.'
+            ? 'Goals are checked each morning. Meeting one waters your tree.'
             : week.judged == 0
-            ? 'Your goals are set. Yesterday\'s numbers arrive in the morning.'
+            ? 'Goals set. Yesterday\'s numbers arrive in the morning.'
             : 'You met a goal on ${week.met} of the last ${week.judged} ${week.judged == 1 ? 'day' : 'days'}.';
         return Padding(
           padding: const EdgeInsets.only(top: 4),
@@ -148,12 +149,21 @@ class _PhonePatternsSectionState extends State<PhonePatternsSection> {
             child: _shell(
               child: Row(
                 children: [
-                  const Icon(Icons.flag_rounded, size: 20, color: Color(0xFF96620C)),
+                  const Icon(
+                    Icons.flag_rounded,
+                    size: 20,
+                    color: Color(0xFF96620C),
+                  ),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
                       text,
-                      style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, height: 1.45, color: Color(0xFF5E513F)),
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                        height: 1.45,
+                        color: Color(0xFF5E513F),
+                      ),
                     ),
                   ),
                   if (recent.isNotEmpty) ...[
@@ -165,8 +175,15 @@ class _PhonePatternsSectionState extends State<PhonePatternsSection> {
                         margin: const EdgeInsets.only(left: 3),
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
-                          color: d.anyMet ? const Color(0xFFFFB534) : Colors.transparent,
-                          border: Border.all(color: d.anyMet ? const Color(0xFFFFB534) : const Color(0x663B2F26), width: 1.2),
+                          color: d.anyMet
+                              ? const Color(0xFFFFB534)
+                              : Colors.transparent,
+                          border: Border.all(
+                            color: d.anyMet
+                                ? const Color(0xFFFFB534)
+                                : const Color(0x663B2F26),
+                            width: 1.2,
+                          ),
                         ),
                       ),
                   ],

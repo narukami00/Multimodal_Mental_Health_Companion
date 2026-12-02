@@ -183,7 +183,7 @@ void main() {
     await tester.tap(find.text('LAST 4 WEEKS'));
     await tester.pumpAndSettle();
 
-    expect(find.textContaining('Your usual'), findsNothing);
+    expect(find.textContaining('Usual: down around'), findsNothing);
 
     await tester.tap(find.text('Show my usual'));
     await tester.pumpAndSettle();

@@ -1310,7 +1310,7 @@ class _EditProfileFormState extends State<_EditProfileForm> {
         ),
         const SizedBox(height: 4),
         const Text(
-          'How Solace gently greets you in reflections.',
+          'How Solace greets you in reflections.',
           style: TextStyle(
             fontSize: 12,
             fontWeight: FontWeight.w600,
@@ -1433,10 +1433,7 @@ class _AppSettingsFormState extends State<_AppSettingsForm> {
       await _controller.setReminderEnabled(false);
       await service.cancel();
       if (!mounted) return;
-      _notify(
-        'Notifications are off for Solace. You can allow them in '
-        'system settings.',
-      );
+      _notify('Notifications are off. Allow them in system settings.');
       return;
     }
 
@@ -1452,7 +1449,7 @@ class _AppSettingsFormState extends State<_AppSettingsForm> {
     if (!mounted || scheduled) return;
     _notify(
       result.outcome == ReminderScheduleOutcome.notificationsDisabled
-          ? 'Notifications are off for Solace, so no reminder was set.'
+          ? 'Notifications are off, so no reminder was set.'
           : 'The reminder could not be set. ${result.error ?? ''}'.trim(),
     );
   }
@@ -1464,7 +1461,7 @@ class _AppSettingsFormState extends State<_AppSettingsForm> {
     _notify(
       sent
           ? 'Test reminder sent.'
-          : 'Notifications are off for Solace, so nothing was sent.',
+          : 'Notifications are off, so nothing was sent.',
     );
   }
 
@@ -1525,10 +1522,7 @@ class _AppSettingsFormState extends State<_AppSettingsForm> {
     if (enabled && !await CheckInReminderService.instance.requestPermission()) {
       await _controller.setIdeaPushEnabled(false);
       if (!mounted) return;
-      _notify(
-        'Notifications are off for Solace. You can allow them in system '
-        'settings.',
-      );
+      _notify('Notifications are off. Allow them in system settings.');
       return;
     }
     await _controller.setIdeaPushEnabled(enabled);
@@ -1649,7 +1643,7 @@ class _AppSettingsFormState extends State<_AppSettingsForm> {
                 icon: Icons.bedtime_outlined,
                 color: const Color(0xFF6E73C8),
                 title: 'Quiet hours',
-                subtitle: 'Pauses idea reminders. Check-in reminders still arrive.',
+                subtitle: 'Pauses idea reminders; check-ins still arrive.',
                 value: profile.quietHoursEnabled,
                 onChanged: (on) => _controller.setQuietHours(enabled: on),
               ),
@@ -1854,10 +1848,7 @@ class _ReminderSetting extends StatelessWidget {
                   ),
                 ),
               ),
-              Switch(
-                value: enabled,
-                onChanged: onToggle,
-              ),
+              Switch(value: enabled, onChanged: onToggle),
             ],
           ),
           Padding(
@@ -2240,7 +2231,7 @@ class _TherapistSheetContentState extends State<_TherapistSheetContent> {
                       ),
                     ),
                     Text(
-                      'Store your therapist\u2019s contact for quick access',
+                      'Quick access to your therapist\u2019s contact',
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
@@ -2698,7 +2689,7 @@ class _HabitsSheetContentState extends State<_HabitsSheetContent> {
                       SizedBox(width: 10),
                       Expanded(
                         child: Text(
-                          'No streak counters or penalties. Solace simply sends a gentle nudge at the time you choose.',
+                          'No streaks or penalties. A gentle nudge at your chosen time.',
                           style: TextStyle(
                             fontSize: 11.5,
                             fontWeight: FontWeight.w600,
@@ -2784,7 +2775,7 @@ class _HabitsSheetContentState extends State<_HabitsSheetContent> {
           ),
           const SizedBox(height: 12),
           const Text(
-            'No reminders set yet',
+            'No reminders yet',
             style: TextStyle(
               fontSize: 14.5,
               fontWeight: FontWeight.w800,
@@ -2793,7 +2784,7 @@ class _HabitsSheetContentState extends State<_HabitsSheetContent> {
           ),
           const SizedBox(height: 4),
           const Text(
-            'Add a gentle reminder for walking, reading, stretching, or any personal practice.',
+            'Add one for walking, reading, stretching or any practice.',
             textAlign: TextAlign.center,
             style: TextStyle(
               fontSize: 12,

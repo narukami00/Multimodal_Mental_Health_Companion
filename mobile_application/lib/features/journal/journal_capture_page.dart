@@ -85,15 +85,18 @@ class _JournalCapturePageState extends State<JournalCapturePage> {
   static const _warm = Color(0xFFFFB534);
   static const _maxSeconds = 170; // the server reads up to 180 s
 
-  late final JournalAnalysisClient _client = widget.client ?? JournalAnalysisClient();
-  late final PcmAudioRecorderService _recorder = widget.recorder ?? PcmAudioRecorderService();
+  late final JournalAnalysisClient _client =
+      widget.client ?? JournalAnalysisClient();
+  late final PcmAudioRecorderService _recorder =
+      widget.recorder ?? PcmAudioRecorderService();
   late final FrameSource _frames = widget.frameSource ?? PlatformFrameSource();
 
   _Phase _phase = _Phase.ready;
   bool get _video => widget.mode == CaptureMode.video;
 
   final _pcm = BytesBuilder(copy: false);
-  Uint8List? _held; // the finished recording, in memory only, so a failed upload can be retried
+  Uint8List?
+  _held; // the finished recording, in memory only, so a failed upload can be retried
   StreamSubscription<Uint8List>? _audioSub;
   StreamSubscription<Uint8List>? _frameSub;
   StreamSubscription<double>? _levelSub;
@@ -108,21 +111,25 @@ class _JournalCapturePageState extends State<JournalCapturePage> {
   String _message = '';
   SessionRecord? _saved;
   String _transcript = '';
-  bool _waiting = false; // saved while the server was away: the server reads how it sounded later
-  bool _waitingFace = false; // ...and, when the phone read the face itself, how the person looked (numbers only)
+  bool _waiting =
+      false; // saved while the server was away: the server reads how it sounded later
+  bool _waitingFace =
+      false; // ...and, when the phone read the face itself, how the person looked (numbers only)
 
   // The person said no to emotion reading, so this entry is only written down, on this phone: nothing is sent anywhere.
   bool _privateOnly = false;
 
   // Reading the face on the phone (only when the person chose that and the camera models are installed).
   bool _phoneFace = false;
-  Float32List? _faceVector; // the pooled 1,400 numbers for the recording being held
+  Float32List?
+  _faceVector; // the pooled 1,400 numbers for the recording being held
   bool _readingFrame = false;
   FaceReader get _faceReader => widget.faceReader ?? PhoneFace.reader;
 
   SttModelStore get _store => widget.modelStore ?? PhoneSpeech.store;
 
-  String? _heldWords; // what the phone wrote for the recording being held (asked once, kept for a retry)
+  String?
+  _heldWords; // what the phone wrote for the recording being held (asked once, kept for a retry)
   bool _heldWordsTried = false;
 
   Future<String?> _phoneWordsFor(Uint8List pcm) async {
@@ -135,7 +142,8 @@ class _JournalCapturePageState extends State<JournalCapturePage> {
 
   /// What the phone can write down by itself, or null when its speech model is not installed or heard nothing.
   Future<String?> _writeDownOnPhone(Uint8List pcm) async {
-    final transcriber = await (widget.transcriberFor ?? PhoneSpeech.transcriber)();
+    final transcriber =
+        await (widget.transcriberFor ?? PhoneSpeech.transcriber)();
     return transcriber?.transcribe(pcm);
   }
 
@@ -147,7 +155,11 @@ class _JournalCapturePageState extends State<JournalCapturePage> {
     unawaited(_levelSub?.cancel());
     unawaited(_recorder.stopRecording());
     unawaited(_frames.stop());
-    if (_phoneFace) unawaited(_faceReader.close()); // the camera models are only held while a video journal is open
+    if (_phoneFace) {
+      unawaited(
+        _faceReader.close(),
+      ); // the camera models are only held while a video journal is open
+    }
     if (widget.recorder == null) _recorder.dispose();
     super.dispose();
   }
@@ -158,17 +170,22 @@ class _JournalCapturePageState extends State<JournalCapturePage> {
     if (!mounted) return;
     // Saying no to emotion reading must not stop someone journaling: a phone that can write the words down itself still
     // can, and then nothing at all is sent to the server.
-    final phoneCanWrite = await (widget.transcriberFor ?? PhoneSpeech.transcriber)() != null;
+    final phoneCanWrite =
+        await (widget.transcriberFor ?? PhoneSpeech.transcriber)() != null;
     if (!mounted) return;
     if (!emotionAllowed && !phoneCanWrite) {
-      setState(() => _message = 'To write a recording down, Solace needs either your OK to send it to your companion server, '
-          'or the offline transcription model on this phone (you can get it below).');
+      setState(
+        () => _message =
+            'Allow the companion server, or download the offline model below.',
+      );
       return;
     }
     _privateOnly = !emotionAllowed;
     _faceAllowed = false;
     if (_video && !_privateOnly) {
-      _faceAllowed = consent.isGranted(ConsentKey.faceFeatures) || await askFaceConsent(context, consent);
+      _faceAllowed =
+          consent.isGranted(ConsentKey.faceFeatures) ||
+          await askFaceConsent(context, consent);
       if (!mounted) return;
     }
     // The person may have chosen to read their face on the phone. That needs the camera models and an Android that can
@@ -177,10 +194,15 @@ class _JournalCapturePageState extends State<JournalCapturePage> {
     _faceVector = null;
     var faceNote = '';
     if (_video && _faceAllowed) {
-      final directory = await (widget.phoneFaceDirectory ?? PhoneFace.directoryForPhoneReading)();
+      final directory =
+          await (widget.phoneFaceDirectory ??
+              PhoneFace.directoryForPhoneReading)();
       if (directory != null) {
         _phoneFace = await _faceReader.start(directory);
-        if (!_phoneFace) faceNote = "Couldn't start reading your face on this phone, so your companion server will read it instead.";
+        if (!_phoneFace) {
+          faceNote =
+              'Face reading on this phone failed. The server will read your face instead.';
+        }
       }
       if (!mounted) return;
     }
@@ -194,7 +216,10 @@ class _JournalCapturePageState extends State<JournalCapturePage> {
     _preview = null;
     _faceUsable = null;
     if (!await _recorder.startRecording()) {
-      setState(() => _message = 'The microphone could not be opened. Check the microphone permission and try again.');
+      setState(
+        () => _message =
+            'Microphone unavailable. Check its permission and try again.',
+      );
       return;
     }
     _audioSub = _recorder.audioStream.listen(_pcm.add);
@@ -205,7 +230,8 @@ class _JournalCapturePageState extends State<JournalCapturePage> {
       if (await _frames.start()) {
         _frameSub = _frames.frames.listen(_onFrame);
       } else {
-        _message = 'The camera could not be opened, so this will be a voice entry.';
+        _message =
+            'The camera could not be opened, so this will be a voice entry.';
       }
     }
     _clock = Timer.periodic(const Duration(seconds: 1), (_) {
@@ -220,21 +246,35 @@ class _JournalCapturePageState extends State<JournalCapturePage> {
     if (!mounted) return;
     setState(() => _preview = jpeg);
     final now = DateTime.now();
-    if (_faceAllowed && now.difference(_lastFrameSent) >= const Duration(seconds: 1)) {
+    if (_faceAllowed &&
+        now.difference(_lastFrameSent) >= const Duration(seconds: 1)) {
       _lastFrameSent = now;
       if (_phoneFace) {
         // Read on the phone: the picture goes no further than this call; only numbers are kept.
         if (!_readingFrame) {
           _readingFrame = true;
-          unawaited(_faceReader.addJpeg(jpeg).then((reading) {
-            if (mounted && reading != null) setState(() => _faceUsable = reading.usable);
-          }).whenComplete(() => _readingFrame = false));
+          unawaited(
+            _faceReader
+                .addJpeg(jpeg)
+                .then((reading) {
+                  if (mounted && reading != null) {
+                    setState(() => _faceUsable = reading.usable);
+                  }
+                })
+                .whenComplete(() => _readingFrame = false),
+          );
         }
-        if (kFaceCompareWithServer) unawaited(_client.sendFrame(_recordingId, jpeg)); // testing builds only
+        if (kFaceCompareWithServer) {
+          unawaited(
+            _client.sendFrame(_recordingId, jpeg),
+          ); // testing builds only
+        }
       } else {
-        unawaited(_client.sendFrame(_recordingId, jpeg).then((usable) {
-          if (mounted && usable != null) setState(() => _faceUsable = usable);
-        }));
+        unawaited(
+          _client.sendFrame(_recordingId, jpeg).then((usable) {
+            if (mounted && usable != null) setState(() => _faceUsable = usable);
+          }),
+        );
       }
     }
   }
@@ -250,7 +290,9 @@ class _JournalCapturePageState extends State<JournalCapturePage> {
     _held = _pcm.takeBytes();
     if (_phoneFace) {
       for (var i = 0; i < 20 && _readingFrame; i++) {
-        await Future<void>.delayed(const Duration(milliseconds: 50)); // let a frame that is being read finish
+        await Future<void>.delayed(
+          const Duration(milliseconds: 50),
+        ); // let a frame that is being read finish
       }
       _faceVector = _faceReader.pooled();
     }
@@ -258,7 +300,8 @@ class _JournalCapturePageState extends State<JournalCapturePage> {
     if (_held!.length < 16000 * 2) {
       setState(() {
         _phase = _Phase.failed;
-        _message = 'That was too short to write down. Try again and say a little more.';
+        _message =
+            'That was too short to write down. Try again and say a little more.';
         _held = null;
       });
       return;
@@ -278,14 +321,26 @@ class _JournalCapturePageState extends State<JournalCapturePage> {
     if (!mounted) return;
     // A face the phone read itself goes first, as numbers only, so the server reads voice, words and face together.
     final faceVector = _faceVector;
-    if (faceVector != null) await _client.sendFaceFeatures(_recordingId, faceVector);
+    if (faceVector != null) {
+      await _client.sendFaceFeatures(_recordingId, faceVector);
+    }
     if (!mounted) return;
-    final analysis = await _client.analyzeAudio(_recordingId, pcm, face: _faceAllowed && (!_phoneFace || kFaceCompareWithServer), words: phoneWords);
+    final analysis = await _client.analyzeAudio(
+      _recordingId,
+      pcm,
+      face: _faceAllowed && (!_phoneFace || kFaceCompareWithServer),
+      words: phoneWords,
+    );
     if (!mounted) return;
     if (analysis == null) {
       // The server is not there right now. Journaling must not wait for it: keep the recording on the
       // phone, save the entry as "waiting", and let the app read it for emotion when the server answers.
-      final waiting = await widget.sessionController.savePendingRecording(mode: widget.mode, pcm: pcm, text: phoneWords, faceVector: faceVector);
+      final waiting = await widget.sessionController.savePendingRecording(
+        mode: widget.mode,
+        pcm: pcm,
+        text: phoneWords,
+        faceVector: faceVector,
+      );
       if (!mounted) return;
       if (waiting != null) {
         _held = null;
@@ -301,8 +356,9 @@ class _JournalCapturePageState extends State<JournalCapturePage> {
       }
       setState(() {
         _phase = _Phase.failed;
-        _message = "Couldn't reach the companion server, so nothing was written down. "
-            'Your recording is still held here, not saved anywhere. Try again.';
+        _message =
+            "Companion server unreachable, so nothing was written down. "
+            'The recording is held here, not saved. Try again.';
       });
       return;
     }
@@ -310,7 +366,8 @@ class _JournalCapturePageState extends State<JournalCapturePage> {
       setState(() {
         _phase = _Phase.failed;
         _held = null;
-        _message = "I couldn't make out any words. Try again a little closer to the microphone.";
+        _message =
+            "Couldn't make out any words. Try again closer to the microphone.";
       });
       return;
     }
@@ -334,7 +391,10 @@ class _JournalCapturePageState extends State<JournalCapturePage> {
     if (level != null) {
       final assessment = await widget.safetyController.assessSignal(
         source: 'journal',
-        assessment: SafetyAssessment(level: level, matchedSignals: const ['server_safety_gate']),
+        assessment: SafetyAssessment(
+          level: level,
+          matchedSignals: const ['server_safety_gate'],
+        ),
       );
       if (!mounted) return;
       await Navigator.of(context).push(
@@ -357,11 +417,16 @@ class _JournalCapturePageState extends State<JournalCapturePage> {
       setState(() {
         _phase = _Phase.failed;
         _held = null;
-        _message = "I couldn't make out any words. Try again a little closer to the microphone.";
+        _message =
+            "Couldn't make out any words. Try again closer to the microphone.";
       });
       return;
     }
-    final session = await widget.sessionController.saveAnalyzed(mode: widget.mode, text: words, emotionResults: (_) => const []);
+    final session = await widget.sessionController.saveAnalyzed(
+      mode: widget.mode,
+      text: words,
+      emotionResults: (_) => const [],
+    );
     _held = null; // the recording is gone for good
     if (!mounted) return;
     setState(() {
@@ -374,7 +439,10 @@ class _JournalCapturePageState extends State<JournalCapturePage> {
 
   /// The same words check the server does, but on the phone, so a person in distress is met at once even offline.
   Future<void> _screenWords(String words) async {
-    final assessment = await widget.safetyController.assessText(source: 'journal', text: words);
+    final assessment = await widget.safetyController.assessText(
+      source: 'journal',
+      text: words,
+    );
     if (assessment.level == SafetyLevel.clear || !mounted) return;
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
@@ -425,14 +493,26 @@ class _JournalCapturePageState extends State<JournalCapturePage> {
                     Row(
                       children: [
                         PageBackButton(key: const ValueKey('journal-back')),
-                        Text(title, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: _ink)),
+                        Text(
+                          title,
+                          style: const TextStyle(
+                            fontSize: 19,
+                            fontWeight: FontWeight.w800,
+                            color: _ink,
+                          ),
+                        ),
                       ],
                     ),
                     const SizedBox(height: 4),
                     const Text(
-                      'Just you. Nobody replies. It is written down and kept in your journal.',
+                      'Just you, no replies. Kept in your journal.',
                       textAlign: TextAlign.center,
-                      style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, height: 1.4, color: _soft),
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w600,
+                        height: 1.4,
+                        color: _soft,
+                      ),
                     ),
                     Expanded(child: _body()),
                     if (_message.isNotEmpty)
@@ -442,7 +522,12 @@ class _JournalCapturePageState extends State<JournalCapturePage> {
                           _message,
                           key: const ValueKey('journal-message'),
                           textAlign: TextAlign.center,
-                          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, height: 1.4, color: Color(0xFFB4522C)),
+                          style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                            height: 1.4,
+                            color: Color(0xFFB4522C),
+                          ),
                         ),
                       ),
                     _controls(),
@@ -483,7 +568,15 @@ class _JournalCapturePageState extends State<JournalCapturePage> {
               children: [
                 _stage(idle: false),
                 const SizedBox(height: 14),
-                Text(_clockLabel, key: const ValueKey('journal-clock'), style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w800, color: _ink)),
+                Text(
+                  _clockLabel,
+                  key: const ValueKey('journal-clock'),
+                  style: const TextStyle(
+                    fontSize: 30,
+                    fontWeight: FontWeight.w800,
+                    color: _ink,
+                  ),
+                ),
                 const SizedBox(height: 8),
                 AnimatedSwitcher(
                   duration: const Duration(milliseconds: 500),
@@ -491,7 +584,12 @@ class _JournalCapturePageState extends State<JournalCapturePage> {
                     line,
                     key: ValueKey(line),
                     textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 14, height: 1.4, fontWeight: FontWeight.w700, color: trouble ? const Color(0xFFB4522C) : _soft),
+                    style: TextStyle(
+                      fontSize: 14,
+                      height: 1.4,
+                      fontWeight: FontWeight.w700,
+                      color: trouble ? const Color(0xFFB4522C) : _soft,
+                    ),
                   ),
                 ),
               ],
@@ -505,7 +603,15 @@ class _JournalCapturePageState extends State<JournalCapturePage> {
             children: [
               SoftDots(),
               SizedBox(height: 22),
-              Text('Writing it down…', key: ValueKey('journal-analysing'), style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: _ink)),
+              Text(
+                'Writing it down…',
+                key: ValueKey('journal-analysing'),
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                  color: _ink,
+                ),
+              ),
             ],
           ),
         );
@@ -519,7 +625,15 @@ class _JournalCapturePageState extends State<JournalCapturePage> {
                 const Center(child: SettleCheck()),
                 const SizedBox(height: 14),
                 const Center(
-                  child: Text('Saved to your journal', key: ValueKey('journal-saved'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: _ink)),
+                  child: Text(
+                    'Saved to your journal',
+                    key: ValueKey('journal-saved'),
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w800,
+                      color: _ink,
+                    ),
+                  ),
                 ),
                 const SizedBox(height: 4),
                 Center(
@@ -528,12 +642,17 @@ class _JournalCapturePageState extends State<JournalCapturePage> {
                         ? 'Written down on this phone. Nothing was sent anywhere.'
                         : _waiting && _transcript.isNotEmpty
                         ? (_waitingFace
-                            ? 'Written down on this phone. How you sounded and looked is read when the companion server is back.'
-                            : 'Written down on this phone. How it sounded is read when the companion server is back.')
+                              ? 'Written down on this phone. Voice and face are read when the server is back.'
+                              : 'Written down on this phone. Voice is read when the server is back.')
                         : 'That was a moment for yourself. Thank you for showing up.',
                     key: const ValueKey('journal-saved-note'),
                     textAlign: TextAlign.center,
-                    style: const TextStyle(fontSize: 13.5, height: 1.4, fontWeight: FontWeight.w600, color: _soft),
+                    style: const TextStyle(
+                      fontSize: 13.5,
+                      height: 1.4,
+                      fontWeight: FontWeight.w600,
+                      color: _soft,
+                    ),
                   ),
                 ),
                 const SizedBox(height: 18),
@@ -549,36 +668,63 @@ class _JournalCapturePageState extends State<JournalCapturePage> {
                     ),
                     child: Text(
                       _waitingFace
-                          ? "The companion server isn't reachable right now, so your recording is kept safely on this phone. "
-                              'Your face was read on this phone: only numbers about it are kept, never pictures. Your voice, '
-                              'words and face are read together when the server is back, then the recording is deleted.'
+                          ? 'Server unreachable, so the recording stays on this phone. '
+                                'Your face was read here: only numbers kept, never pictures. '
+                                'Voice, words and face are read when the server is back, then the recording is deleted.'
                           : _video && _faceAllowed
-                              ? "The companion server isn't reachable right now, so your recording is kept safely on this phone. "
-                                  'It will be written down and read when the server is back. The camera is not read for an entry '
-                                  'made like this, only your voice.'
-                              : "The companion server isn't reachable right now, so your recording is kept safely on this phone. "
-                                  'It will be written down and read when the server is back, then the recording is deleted.',
-                      style: const TextStyle(fontSize: 14.5, height: 1.5, fontWeight: FontWeight.w600, color: _ink),
+                          ? 'Server unreachable, so the recording stays on this phone. '
+                                'It is read when the server is back. The camera is not read '
+                                'for an entry like this, only your voice.'
+                          : 'Server unreachable, so the recording stays on this phone. '
+                                'It is read when the server is back, then the recording is deleted.',
+                      style: const TextStyle(
+                        fontSize: 14.5,
+                        height: 1.5,
+                        fontWeight: FontWeight.w600,
+                        color: _ink,
+                      ),
                     ),
                   )
                 else
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.9),
-                    borderRadius: BorderRadius.circular(22),
-                    border: Border.all(color: const Color(0xFFF2ECDD)),
-                    boxShadow: const [BoxShadow(color: Color(0x14B0782A), blurRadius: 18, spreadRadius: -8, offset: Offset(0, 8))],
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.9),
+                      borderRadius: BorderRadius.circular(22),
+                      border: Border.all(color: const Color(0xFFF2ECDD)),
+                      boxShadow: const [
+                        BoxShadow(
+                          color: Color(0x14B0782A),
+                          blurRadius: 18,
+                          spreadRadius: -8,
+                          offset: Offset(0, 8),
+                        ),
+                      ],
+                    ),
+                    child: Text(
+                      _transcript,
+                      key: const ValueKey('journal-transcript'),
+                      style: const TextStyle(
+                        fontSize: 15,
+                        height: 1.5,
+                        fontWeight: FontWeight.w600,
+                        color: _ink,
+                      ),
+                    ),
                   ),
-                  child: Text(_transcript, key: const ValueKey('journal-transcript'), style: const TextStyle(fontSize: 15, height: 1.5, fontWeight: FontWeight.w600, color: _ink)),
-                ),
               ],
             ),
           ),
         );
       case _Phase.failed:
-        return const Center(child: Icon(Icons.cloud_off_rounded, size: 52, color: Color(0xFFC9B79A)));
+        return const Center(
+          child: Icon(
+            Icons.cloud_off_rounded,
+            size: 52,
+            color: Color(0xFFC9B79A),
+          ),
+        );
     }
   }
 
@@ -594,12 +740,14 @@ class _JournalCapturePageState extends State<JournalCapturePage> {
           icon: Icons.graphic_eq_rounded,
           color: const Color(0xFFD9674A),
           title: 'Offline transcription',
-          offer: 'Writes your recording down on this phone, with no server. About ${SttModelStore.approximateMegabytes} MB, '
-              'downloaded once from your own server (best on Wi-Fi).',
-          onText: () => 'This phone can write your recording down by itself, even without the server.',
+          offer:
+              'Writes recordings down with no server. About ${SttModelStore.approximateMegabytes} MB, '
+              'once, from your own server (Wi-Fi best).',
+          onText: () => 'This phone writes recordings down by itself.',
           removeTitle: 'Remove offline transcription?',
-          removeBody: 'Voice and video journals will then wait for the companion server to be written down. '
-              'You can download it again any time.',
+          removeBody:
+              'Voice and video will wait for the companion server to be written down. '
+              'You can download it again anytime.',
         ),
         if (_video && PhoneFace.pipelineReady)
           OnDeviceModelRow(
@@ -608,15 +756,19 @@ class _JournalCapturePageState extends State<JournalCapturePage> {
             icon: Icons.face_retouching_natural_rounded,
             color: const Color(0xFF6E73C8),
             title: 'Read my face on this phone',
-            offer: 'Only numbers about your face ever leave the phone, never pictures. About '
-                '${FaceModelStore.approximateMegabytes} MB, from your own server.',
+            offer:
+                'Only numbers about your face leave the phone, never pictures. About '
+                '${FaceModelStore.approximateMegabytes} MB, from your server.',
             onText: () => PhoneFace.choice.place == FaceReadingPlace.phone
-                ? 'Your face is read on this phone: only numbers leave it. You can change this in Permissions & privacy.'
-                : 'On this phone. Your face is still read by the server: choose the phone in Permissions & privacy.',
+                ? 'Read on this phone; only numbers leave it. Change in Permissions & privacy.'
+                : 'The server reads your face. Choose the phone in Permissions & privacy.',
             removeTitle: 'Remove the camera models?',
-            removeBody: 'Your face will then be read by the companion server, with the video frames sent to it, '
-                'as before. You can download the models again any time.',
-            onInstalled: () => PhoneFace.choice.set(FaceReadingPlace.phone), // they downloaded it to use it
+            removeBody:
+                'The companion server will read your face, with video frames sent to it, '
+                'as before. You can download the models again anytime.',
+            onInstalled: () => PhoneFace.choice.set(
+              FaceReadingPlace.phone,
+            ), // they downloaded it to use it
             onRemoved: () => PhoneFace.choice.set(FaceReadingPlace.server),
           ),
       ],
@@ -634,7 +786,15 @@ class _JournalCapturePageState extends State<JournalCapturePage> {
       height: 312,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(34),
-        boxShadow: [BoxShadow(color: (trouble ? const Color(0xFFE5896A) : _warm).withValues(alpha: idle ? 0.28 : 0.4), blurRadius: 38, spreadRadius: 2)],
+        boxShadow: [
+          BoxShadow(
+            color: (trouble ? const Color(0xFFE5896A) : _warm).withValues(
+              alpha: idle ? 0.28 : 0.4,
+            ),
+            blurRadius: 38,
+            spreadRadius: 2,
+          ),
+        ],
       ),
       child: Stack(
         fit: StackFit.expand,
@@ -642,20 +802,42 @@ class _JournalCapturePageState extends State<JournalCapturePage> {
           ClipRRect(
             borderRadius: BorderRadius.circular(34),
             child: Container(
-              decoration: const BoxDecoration(gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFFFFE0B2), Color(0xFFFFC79B)])),
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [Color(0xFFFFE0B2), Color(0xFFFFC79B)],
+                ),
+              ),
               child: SelfView(
                 source: _frames,
                 active: _phase == _Phase.recording,
                 fallbackFrame: _preview,
                 fallbackKey: const ValueKey('journal-preview'),
-                placeholder: const Center(child: Icon(Icons.videocam_outlined, size: 44, color: Color(0xFFB57A12))),
+                placeholder: const Center(
+                  child: Icon(
+                    Icons.videocam_outlined,
+                    size: 44,
+                    color: Color(0xFFB57A12),
+                  ),
+                ),
               ),
             ),
           ),
-          IgnorePointer(child: CustomPaint(painter: _FaceGuidePainter(color: ring.withValues(alpha: idle ? 0.85 : 0.5), dashed: idle || trouble))),
+          IgnorePointer(
+            child: CustomPaint(
+              painter: _FaceGuidePainter(
+                color: ring.withValues(alpha: idle ? 0.85 : 0.5),
+                dashed: idle || trouble,
+              ),
+            ),
+          ),
           IgnorePointer(
             child: DecoratedBox(
-              decoration: BoxDecoration(borderRadius: BorderRadius.circular(34), border: Border.all(color: ring, width: 2.5)),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(34),
+                border: Border.all(color: ring, width: 2.5),
+              ),
             ),
           ),
           if (idle)
@@ -666,7 +848,12 @@ class _JournalCapturePageState extends State<JournalCapturePage> {
               child: Text(
                 'Centre your face in the oval',
                 textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: Colors.white, shadows: [Shadow(color: Color(0x66000000), blurRadius: 6)]),
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w800,
+                  color: Colors.white,
+                  shadows: [Shadow(color: Color(0x66000000), blurRadius: 6)],
+                ),
               ),
             ),
         ],
@@ -677,37 +864,67 @@ class _JournalCapturePageState extends State<JournalCapturePage> {
   Widget _controls() {
     switch (_phase) {
       case _Phase.ready:
-        return _primary(_video ? 'Start video journal' : 'Start recording', Icons.fiber_manual_record_rounded, _start, const ValueKey('journal-start'));
+        return _primary(
+          _video ? 'Start video journal' : 'Start recording',
+          Icons.fiber_manual_record_rounded,
+          _start,
+          const ValueKey('journal-start'),
+        );
       case _Phase.recording:
-        return _primary('Stop and save', Icons.stop_rounded, _stop, const ValueKey('journal-stop'));
+        return _primary(
+          'Stop and save',
+          Icons.stop_rounded,
+          _stop,
+          const ValueKey('journal-stop'),
+        );
       case _Phase.analysing:
         return const SizedBox(height: 52);
       case _Phase.done:
         return Column(
           children: [
             if (!_waiting && !_privateOnly)
-            _primary('See how it read', Icons.insights_rounded, () {
-              final saved = _saved;
-              if (saved == null) return;
-              Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => SessionDetailPage(
-                    session: saved,
-                    onDelete: (s) => widget.sessionController.deleteSession(s.id),
-                    onReanalyze: widget.sessionController.reanalyze,
-                    onReview: widget.sessionController.reviewReading,
-                  ),
-                ),
-              );
-            }, const ValueKey('journal-see-reading')),
-            TextButton(key: const ValueKey('journal-another'), onPressed: _reset, child: const Text('Record another')),
+              _primary(
+                'See how it read',
+                Icons.insights_rounded,
+                () {
+                  final saved = _saved;
+                  if (saved == null) return;
+                  Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => SessionDetailPage(
+                        session: saved,
+                        onDelete: (s) =>
+                            widget.sessionController.deleteSession(s.id),
+                        onReanalyze: widget.sessionController.reanalyze,
+                        onReview: widget.sessionController.reviewReading,
+                      ),
+                    ),
+                  );
+                },
+                const ValueKey('journal-see-reading'),
+              ),
+            TextButton(
+              key: const ValueKey('journal-another'),
+              onPressed: _reset,
+              child: const Text('Record another'),
+            ),
           ],
         );
       case _Phase.failed:
         return Column(
           children: [
-            if (_held != null) _primary('Try again', Icons.refresh_rounded, _analyse, const ValueKey('journal-retry')),
-            TextButton(key: const ValueKey('journal-new'), onPressed: _reset, child: const Text('Start over')),
+            if (_held != null)
+              _primary(
+                'Try again',
+                Icons.refresh_rounded,
+                _analyse,
+                const ValueKey('journal-retry'),
+              ),
+            TextButton(
+              key: const ValueKey('journal-new'),
+              onPressed: _reset,
+              child: const Text('Start over'),
+            ),
           ],
         );
     }
@@ -735,7 +952,11 @@ class _FaceGuidePainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final rect = Rect.fromCenter(center: Offset(size.width / 2, size.height * 0.45), width: size.width * 0.6, height: size.height * 0.58);
+    final rect = Rect.fromCenter(
+      center: Offset(size.width / 2, size.height * 0.45),
+      width: size.width * 0.6,
+      height: size.height * 0.58,
+    );
     final path = Path()..addOval(rect);
     final paint = Paint()
       ..style = PaintingStyle.stroke
@@ -748,11 +969,15 @@ class _FaceGuidePainter extends CustomPainter {
     }
     for (final metric in path.computeMetrics()) {
       for (double d = 0; d < metric.length; d += 15) {
-        canvas.drawPath(metric.extractPath(d, math.min(d + 8, metric.length)), paint);
+        canvas.drawPath(
+          metric.extractPath(d, math.min(d + 8, metric.length)),
+          paint,
+        );
       }
     }
   }
 
   @override
-  bool shouldRepaint(covariant _FaceGuidePainter old) => old.color != color || old.dashed != dashed;
+  bool shouldRepaint(covariant _FaceGuidePainter old) =>
+      old.color != color || old.dashed != dashed;
 }

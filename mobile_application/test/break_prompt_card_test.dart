@@ -48,7 +48,8 @@ List<DailyFeatures> _shiftedRows() {
         sources: const {'usage', 'usageFinal'},
         screenOnMinutes: (200 + 18 * gauss() + (i >= 57 ? 130 : 0)).round(),
         estimatedSleepStartMinute:
-            ((23 * 60 + 30 + 18 * gauss() + (i >= 57 ? 190 : 0)).round()) % 1440,
+            ((23 * 60 + 30 + 18 * gauss() + (i >= 57 ? 190 : 0)).round()) %
+            1440,
       ),
   ];
 }
@@ -61,11 +62,14 @@ class _NoCollector implements UsageCollectorService {
   @override
   Future<bool> openAccessSettings() async => true;
   @override
-  Future<List<UsageEvent>> events({required DateTime from, required DateTime to}) async =>
-      const [];
+  Future<List<UsageEvent>> events({
+    required DateTime from,
+    required DateTime to,
+  }) async => const [];
   @override
-  Future<Map<String, AppDescription>> describeApps(List<String> packages) async =>
-      const {};
+  Future<Map<String, AppDescription>> describeApps(
+    List<String> packages,
+  ) async => const {};
 }
 
 void main() {
@@ -141,8 +145,8 @@ void main() {
       );
       expect(
         find.text(
-          'Over the last few days, how much you have been on your phone and '
-          'when your days start and end looked different from your usual. '
+          'Lately, how much you have been on your phone and '
+          'when your days start and end looked different from usual. '
           'Anything going on?',
         ),
         findsOneWidget,
@@ -154,7 +158,15 @@ void main() {
 
       final body = tester.widget<Text>(key('break-prompt-body')).data!;
       expect(RegExp(r'\d').hasMatch(body), isFalse);
-      for (final word in ['because', 'caused', 'due to', 'depress', 'anxi', '3am', 'night']) {
+      for (final word in [
+        'because',
+        'caused',
+        'due to',
+        'depress',
+        'anxi',
+        '3am',
+        'night',
+      ]) {
         expect(body.toLowerCase(), isNot(contains(word)));
       }
     });
@@ -217,7 +229,7 @@ void main() {
       await pumpCard(tester);
 
       expect(
-        find.text('You can turn these questions off in My phone patterns.'),
+        find.text('Turn these questions off in My phone patterns.'),
         findsOneWidget,
       );
     });
@@ -236,7 +248,9 @@ void main() {
     });
 
     test('the controller changes it', () async {
-      final profile = ProfileController(repository: InMemoryProfileRepository());
+      final profile = ProfileController(
+        repository: InMemoryProfileRepository(),
+      );
       await profile.load();
 
       await profile.setPatternPromptsMuted(true);
@@ -253,9 +267,13 @@ void main() {
         tester.view.resetPhysicalSize();
         tester.view.resetDevicePixelRatio();
       });
-      final consent = ConsentController(repository: InMemoryConsentRepository());
+      final consent = ConsentController(
+        repository: InMemoryConsentRepository(),
+      );
       await consent.load();
-      final profile = ProfileController(repository: InMemoryProfileRepository());
+      final profile = ProfileController(
+        repository: InMemoryProfileRepository(),
+      );
       await profile.load();
       await tester.pumpWidget(
         MaterialApp(
@@ -284,7 +302,9 @@ void main() {
     });
   });
 
-  testWidgets('the Today page shows the question under the rail', (tester) async {
+  testWidgets('the Today page shows the question under the rail', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(1080, 3000);
     tester.view.devicePixelRatio = 2.0;
     addTearDown(() {

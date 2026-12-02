@@ -107,7 +107,7 @@ void main() {
     await pumpPage(tester);
 
     expect(
-      find.textContaining('Android owns these settings'),
+      find.textContaining('Android owns these.'),
       findsOneWidget,
     );
     expect(
@@ -146,19 +146,19 @@ void main() {
     );
     // Audio genuinely leaves the device, so the page must not claim otherwise.
     expect(
-      find.textContaining('send audio to your companion server'),
+      find.textContaining('send audio to your server'),
       findsOneWidget,
     );
     expect(
-      find.textContaining('sends text to your configured companion server'),
+      find.textContaining('sends text to your companion server'),
       findsOneWidget,
     );
     expect(
-      find.textContaining('Local-only voice mode'),
+      find.textContaining('Local-only voice keeps speech'),
       findsOneWidget,
     );
     // Live camera frames genuinely leave the device when face reading is on, so it says so too.
-    expect(find.textContaining('live camera frames'), findsOneWidget);
+    expect(find.textContaining('live frames'), findsOneWidget);
   });
 
   testWidgets('names what it deliberately does not collect', (

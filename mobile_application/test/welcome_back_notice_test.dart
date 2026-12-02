@@ -105,7 +105,7 @@ void main() {
 
       await pumpNotice(tester);
 
-      expect(find.textContaining('No catch-up needed'), findsOneWidget);
+      expect(find.textContaining('just as you left it'), findsOneWidget);
       expect(find.textContaining('paused'), findsOneWidget);
       // Marked as shown, so the next launch is quiet.
       expect(profileController.profile.welcomeBackShownAt, isNotNull);

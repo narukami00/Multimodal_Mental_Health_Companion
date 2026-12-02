@@ -147,7 +147,7 @@ void main() {
 
     expect(find.text('PHONE PATTERNS'), findsOneWidget);
     expect(key('phone-section-off'), findsOneWidget);
-    expect(find.textContaining('nothing is being read'), findsOneWidget);
+    expect(find.textContaining('nothing is read'), findsOneWidget);
     expect(key('phone-section-learning'), findsNothing);
     expect(find.textContaining('usually'), findsNothing);
   });

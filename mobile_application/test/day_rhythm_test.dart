@@ -65,7 +65,7 @@ void main() {
       _now,
     )!;
     expect(result.peakHour, isNull);
-    expect(result.caption, startsWith('Your screen was on'));
+    expect(result.caption, startsWith('Screen on about'));
   });
 
   test('rows without a 24-hour picture are skipped', () {

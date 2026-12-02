@@ -157,11 +157,11 @@ void main() {
     await pump(tester);
 
     expect(
-      find.textContaining('Phone down around 11:30 PM and next picked up around '
-          '7:00 AM, roughly 7 h 30 min.'),
+      find.textContaining('Phone down around 11:30 PM, up around '
+          '7:00 AM: roughly 7 h 30 min.'),
       findsOneWidget,
     );
-    expect(find.textContaining('an estimate'), findsOneWidget);
+    expect(find.textContaining('An estimate'), findsOneWidget);
   });
 
   testWidgets('judges nothing: no good, bad, goal, or comparison', (

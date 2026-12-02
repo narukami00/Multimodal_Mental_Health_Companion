@@ -24,8 +24,8 @@ class HelpedKind {
   /// One plain sentence. It says what they reported, never what caused it.
   String get text {
     final kind = typeName(type);
-    if (lighter == tries) return 'After $kind, you said you felt lighter all $tries times.';
-    return 'After $kind, you said you felt lighter $lighter of $tries times.';
+    if (lighter == tries) return 'Lighter all $tries times after $kind.';
+    return 'Lighter $lighter of $tries times after $kind.';
   }
 
   static String typeName(ActivityType type) => switch (type) {
@@ -66,26 +66,30 @@ List<HelpedKind> whatHelped(
       c[2]++;
     }
   }
-  final result = [
-    for (final e in counts.entries)
-      if (e.value[0] >= minTries && e.value[1] > 0)
-        HelpedKind(
-          type: e.key,
-          tries: e.value[0],
-          lighter: e.value[1],
-          same: e.value[2],
-          heavier: e.value[3],
-        ),
-  ]..sort((a, b) {
-      final byShare = (b.lighter / b.tries).compareTo(a.lighter / a.tries);
-      return byShare != 0 ? byShare : b.tries.compareTo(a.tries);
-    });
+  final result =
+      [
+        for (final e in counts.entries)
+          if (e.value[0] >= minTries && e.value[1] > 0)
+            HelpedKind(
+              type: e.key,
+              tries: e.value[0],
+              lighter: e.value[1],
+              same: e.value[2],
+              heavier: e.value[3],
+            ),
+      ]..sort((a, b) {
+        final byShare = (b.lighter / b.tries).compareTo(a.lighter / a.tries);
+        return byShare != 0 ? byShare : b.tries.compareTo(a.tries);
+      });
   return result;
 }
 
 /// How many before-and-after answers each kind of activity has so far, counting only the tries that
 /// [whatHelped] counts. The Helps tab shows this as progress toward the [minTries] it waits for.
-Map<ActivityType, int> helpsProgress(List<SuggestionRecord> history, List<Activity> library) {
+Map<ActivityType, int> helpsProgress(
+  List<SuggestionRecord> history,
+  List<Activity> library,
+) {
   final typeOf = {for (final a in library) a.id: a.type};
   final counts = {for (final t in ActivityType.values) t: 0};
   for (final record in history) {

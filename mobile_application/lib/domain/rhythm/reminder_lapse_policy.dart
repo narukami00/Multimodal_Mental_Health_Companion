@@ -37,8 +37,7 @@ abstract final class ReminderLapsePolicy {
   /// chose would be dishonest.
   static String? lapseMessage(int? daysSinceLastCheckIn) {
     if (!shouldPauseReminder(daysSinceLastCheckIn)) return null;
-    return 'No catch-up needed. One word is enough. '
-        'Your reminder is paused until you turn it back on.';
+    return 'No catch-up needed. Reminder paused until you turn it back on.';
   }
 
   /// Whether to show that line now.

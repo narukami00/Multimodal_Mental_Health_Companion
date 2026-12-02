@@ -24,7 +24,9 @@ class _DataOwnershipSectionState extends State<DataOwnershipSection> {
   void _say(String message) {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message), behavior: SnackBarBehavior.floating));
+      ..showSnackBar(
+        SnackBar(content: Text(message), behavior: SnackBarBehavior.floating),
+      );
   }
 
   Future<void> _export() async {
@@ -49,8 +51,10 @@ class _DataOwnershipSectionState extends State<DataOwnershipSection> {
       if (problem != null) {
         _say(switch (problem) {
           BackupProblem.notABackup => 'That file is not a Solace copy.',
-          BackupProblem.tooNew => 'That copy was made by a newer Solace. Update the app, then try again.',
-          BackupProblem.damaged => 'That copy looks damaged, so nothing was changed.',
+          BackupProblem.tooNew =>
+            'That copy was made by a newer Solace. Update the app, then try again.',
+          BackupProblem.damaged =>
+            'That copy looks damaged, so nothing was changed.',
         });
         return;
       }
@@ -61,7 +65,10 @@ class _DataOwnershipSectionState extends State<DataOwnershipSection> {
           title: const Text('Bring this copy back?'),
           content: Text(_importBody(backup)),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Cancel'),
+            ),
             FilledButton(
               key: const ValueKey('import-confirm'),
               onPressed: () => Navigator.pop(context, true),
@@ -83,11 +90,15 @@ class _DataOwnershipSectionState extends State<DataOwnershipSection> {
       builder: (context) => AlertDialog(
         title: const Text('Erase everything?'),
         content: const Text(
-          'This removes every check-in, journal entry, chat, moment, your forest and all your choices from this '
-          'phone, then starts Solace fresh. It cannot be undone.\n\nSave a copy first if you might want any of it back.',
+          'Removes check-ins, journal, chats, moments, forest and choices '
+          'from this phone, then starts Solace fresh. Cannot be undone.\n\n'
+          'Save a copy first to keep anything.',
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Keep my data')),
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Keep my data'),
+          ),
           FilledButton(
             key: const ValueKey('erase-confirm'),
             style: FilledButton.styleFrom(backgroundColor: kitCoral),
@@ -108,12 +119,27 @@ class _DataOwnershipSectionState extends State<DataOwnershipSection> {
 
   String _importBody(Backup backup) {
     final when = backup.createdAt;
-    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-    final made = when == null ? 'an earlier day' : '${when.day} ${months[when.month - 1]} ${when.year}';
+    const months = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
+    ];
+    final made = when == null
+        ? 'an earlier day'
+        : '${when.day} ${months[when.month - 1]} ${when.year}';
     final holds = backup.summary.sentence;
     return 'This copy was made on $made${holds == null ? '' : ' and holds $holds'}.\n\n'
-        'Bringing it back replaces everything on this phone now, then Solace restarts. '
-        'If you want to keep what is here, save a copy first.';
+        'Replaces everything on this phone, then Solace restarts. '
+        'Save a copy first to keep what is here.';
   }
 
   @override
@@ -132,7 +158,7 @@ class _DataOwnershipSectionState extends State<DataOwnershipSection> {
                 icon: Icons.ios_share_rounded,
                 color: kitAmber,
                 title: 'Save a copy',
-                subtitle: 'Everything on this phone, as one file you keep.',
+                subtitle: 'Everything on this phone, in one file.',
                 onTap: _export,
               ),
               const Divider(height: 8, color: kitLine),
@@ -141,7 +167,7 @@ class _DataOwnershipSectionState extends State<DataOwnershipSection> {
                 icon: Icons.file_download_outlined,
                 color: const Color(0xFF6E73C8),
                 title: 'Bring a copy back',
-                subtitle: 'From a Solace copy, on this phone or a new one.',
+                subtitle: 'From a Solace copy, here or on a new phone.',
                 onTap: _import,
               ),
               const Divider(height: 8, color: kitLine),
@@ -159,9 +185,14 @@ class _DataOwnershipSectionState extends State<DataOwnershipSection> {
         const Padding(
           padding: EdgeInsets.fromLTRB(4, 12, 4, 0),
           child: Text(
-            'A copy is plain text and holds your own words, so keep it somewhere private. Recordings still waiting '
-            'for your server and the downloaded models are not part of it.',
-            style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, height: 1.5, color: kitMuted),
+            'Plain text with your own words, so keep it private. Recordings '
+            'waiting for your server and downloaded models are not included.',
+            style: TextStyle(
+              fontSize: 11.5,
+              fontWeight: FontWeight.w600,
+              height: 1.5,
+              color: kitMuted,
+            ),
           ),
         ),
       ],

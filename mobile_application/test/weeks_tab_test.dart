@@ -41,7 +41,7 @@ void main() {
 
   testWidgets('before any week is over it says what will appear, and asks for nothing', (tester) async {
     await pumpTab(tester, await controller([entry(DateTime(2026, 3, 17), 'Steady')])); // this week only
-    expect(find.text('Your first week will show up here'), findsOneWidget);
+    expect(find.text('Your first week shows here'), findsOneWidget);
   });
 
   testWidgets('shows the bigger picture and a card for each finished week, newest first', (tester) async {

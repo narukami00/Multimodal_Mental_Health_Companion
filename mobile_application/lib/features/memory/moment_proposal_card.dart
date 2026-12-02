@@ -110,9 +110,8 @@ class _MomentProposalCardState extends State<MomentProposalCard> {
           ),
           const SizedBox(height: 6),
           const Text(
-            'Sol would be told your few most recent kept moments, word for word, '
-            'so it can gently bring up the good things. Otherwise they stay only '
-            'on this phone. You can change this any time in What Sol remembers.',
+            'Sol would see your latest kept moments, word for word, to gently bring up good things. '
+            'Otherwise they stay on this phone. Change any time in What Sol remembers.',
             style: TextStyle(
               fontSize: 12.5,
               fontWeight: FontWeight.w600,
@@ -268,8 +267,14 @@ class _MomentProposalCardState extends State<MomentProposalCard> {
                 spacing: 8,
                 runSpacing: 6,
                 children: [
-                  StatusPill(_sourceLabel(moment), color: const Color(0xFF8A6A1C)),
-                  const StatusPill('Only on this phone', color: Color(0xFF4F9D76)),
+                  StatusPill(
+                    _sourceLabel(moment),
+                    color: const Color(0xFF8A6A1C),
+                  ),
+                  const StatusPill(
+                    'Only on this phone',
+                    color: Color(0xFF4F9D76),
+                  ),
                 ],
               ),
               const SizedBox(height: 12),

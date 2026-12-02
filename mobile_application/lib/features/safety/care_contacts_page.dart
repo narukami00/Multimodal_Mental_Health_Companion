@@ -163,7 +163,11 @@ class _EmptyContacts extends StatelessWidget {
               child: Stack(
                 alignment: Alignment.center,
                 children: [
-                  for (final (i, color) in const [Color(0xFF8DBB9A), Color(0xFFFFB534), Color(0xFFEBA3A8)].indexed)
+                  for (final (i, color) in const [
+                    Color(0xFF8DBB9A),
+                    Color(0xFFFFB534),
+                    Color(0xFFEBA3A8),
+                  ].indexed)
                     Transform.translate(
                       offset: Offset((i - 1) * 38.0, 0),
                       child: Container(
@@ -174,7 +178,11 @@ class _EmptyContacts extends StatelessWidget {
                           color: color.withValues(alpha: 0.35),
                           border: Border.all(color: Colors.white, width: 3),
                         ),
-                        child: Icon(Icons.person_rounded, size: 28, color: color),
+                        child: Icon(
+                          Icons.person_rounded,
+                          size: 28,
+                          color: color,
+                        ),
                       ),
                     ),
                 ],
@@ -191,8 +199,8 @@ class _EmptyContacts extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             const Text(
-              'Add someone you trust, or a local helpline you want within reach. '
-              'Nothing is shared, and nothing is called for you.',
+              'Add someone you trust or a local helpline. '
+              'Nothing is shared or called for you.',
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 13,
@@ -232,7 +240,9 @@ class _ContactCard extends StatelessWidget {
     final initial = contact.name.trim().isEmpty
         ? '?'
         : contact.name.trim()[0].toUpperCase();
-    final hue = contact.isIce ? const Color(0xFFFFB534) : const Color(0xFF8DBB9A);
+    final hue = contact.isIce
+        ? const Color(0xFFFFB534)
+        : const Color(0xFF8DBB9A);
 
     return Container(
       margin: const EdgeInsets.only(bottom: 12),

@@ -38,11 +38,11 @@ void main() {
     expect(find.text('Your first star is waiting'), findsOneWidget);
     expect(find.byKey(const ValueKey('moment-add')), findsOneWidget);
     expect(find.byKey(const ValueKey('moment-talk')), findsOneWidget);
-    expect(find.text('Good moments will gather here'), findsOneWidget);
+    expect(find.text('Good moments gather here'), findsOneWidget);
     for (final starter in momentStarters) {
       expect(find.byKey(ValueKey('moment-starter-$starter')), findsOneWidget);
     }
-    expect(find.textContaining('Only if you allow it'), findsOneWidget);
+    expect(find.textContaining('Only you see this list'), findsOneWidget);
   });
 
   testWidgets('every kept moment is a star in the sky, and the count says so', (tester) async {

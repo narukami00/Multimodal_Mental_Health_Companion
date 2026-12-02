@@ -134,7 +134,9 @@ class _RhythmDetailPageState extends State<RhythmDetailPage> {
               PageHero(
                 scene: HeroScene.rhythm,
                 title: 'Your rhythm',
-                subtitle: summary.isEmpty ? 'A check-in or a rest day starts it off.' : 'The last four weeks, as they were.',
+                subtitle: summary.isEmpty
+                    ? 'A check-in or rest day starts it.'
+                    : 'The last four weeks.',
               ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(18, 18, 18, 28),
@@ -144,8 +146,13 @@ class _RhythmDetailPageState extends State<RhythmDetailPage> {
                     if (summary.isEmpty)
                       const KitCard(
                         child: Text(
-                          'Nothing here yet. A check-in or a rest day will start this off.',
-                          style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, height: 1.5, color: kitSoft),
+                          'Nothing yet. A check-in or rest day starts it.',
+                          style: TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w600,
+                            height: 1.5,
+                            color: kitSoft,
+                          ),
                         ),
                       )
                     else
@@ -178,11 +185,26 @@ class _RhythmDetailPageState extends State<RhythmDetailPage> {
     final attended = summary.days.where((d) => d.attended).length;
     return Row(
       children: [
-        StatTile(value: '${summary.checkInCount}', label: summary.checkInCount == 1 ? 'check-in' : 'check-ins', color: const Color(0xFFD98A12), icon: Icons.check_circle_outline_rounded),
+        StatTile(
+          value: '${summary.checkInCount}',
+          label: summary.checkInCount == 1 ? 'check-in' : 'check-ins',
+          color: const Color(0xFFD98A12),
+          icon: Icons.check_circle_outline_rounded,
+        ),
         const SizedBox(width: 10),
-        StatTile(value: '${summary.restCount}', label: summary.restCount == 1 ? 'rest day' : 'rest days', color: const Color(0xFFD9674A), icon: Icons.bedtime_outlined),
+        StatTile(
+          value: '${summary.restCount}',
+          label: summary.restCount == 1 ? 'rest day' : 'rest days',
+          color: const Color(0xFFD9674A),
+          icon: Icons.bedtime_outlined,
+        ),
         const SizedBox(width: 10),
-        StatTile(value: '$attended', label: 'days you showed up', color: const Color(0xFF4F8A52), icon: Icons.wb_sunny_outlined),
+        StatTile(
+          value: '$attended',
+          label: 'days you showed up',
+          color: const Color(0xFF4F8A52),
+          icon: Icons.wb_sunny_outlined,
+        ),
       ],
     );
   }
@@ -215,7 +237,11 @@ class _RhythmDetailPageState extends State<RhythmDetailPage> {
                     child: Center(
                       child: Text(
                         'MTWTFSS'[day.date.weekday - 1],
-                        style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: kitMuted),
+                        style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w800,
+                          color: kitMuted,
+                        ),
                       ),
                     ),
                   ),
@@ -229,7 +255,11 @@ class _RhythmDetailPageState extends State<RhythmDetailPage> {
                   width: 58,
                   child: Text(
                     _shortDate(row.first.date),
-                    style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: kitMuted),
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: kitMuted,
+                    ),
                   ),
                 ),
                 for (final day in row)
@@ -253,9 +283,23 @@ class _RhythmDetailPageState extends State<RhythmDetailPage> {
     );
   }
 
-  static const _monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  static const _monthNames = [
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
+  ];
 
-  static String _shortDate(DateTime d) => '${_monthNames[d.month - 1]} ${d.day}';
+  static String _shortDate(DateTime d) =>
+      '${_monthNames[d.month - 1]} ${d.day}';
 
   Widget _buildWeekdays(RhythmSummary summary) {
     final counts = List<double>.filled(7, 0);
@@ -286,15 +330,27 @@ class _RhythmDetailPageState extends State<RhythmDetailPage> {
         children: [
           Row(
             children: [
-              const IconTile(icon: Icons.insights_outlined, color: Color(0xFFB57A12)),
+              const IconTile(
+                icon: Icons.insights_outlined,
+                color: Color(0xFFB57A12),
+              ),
               const SizedBox(width: 12),
               Expanded(
                 child: Text(
                   _showUsual ? 'Hide my usual' : 'Show my usual',
-                  style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: Color(0xFF96620C)),
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800,
+                    color: Color(0xFF96620C),
+                  ),
                 ),
               ),
-              Icon(_showUsual ? Icons.expand_less_rounded : Icons.expand_more_rounded, color: kitMuted),
+              Icon(
+                _showUsual
+                    ? Icons.expand_less_rounded
+                    : Icons.expand_more_rounded,
+                color: kitMuted,
+              ),
             ],
           ),
           if (_showUsual) ...[
@@ -302,17 +358,34 @@ class _RhythmDetailPageState extends State<RhythmDetailPage> {
             if (usual == null)
               Text(
                 'Too early to call this a pattern. ${summary.checkInCount} check-ins so far.',
-                style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, height: 1.45, color: kitSoft),
+                style: const TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                  height: 1.45,
+                  color: kitSoft,
+                ),
               )
             else
               Row(
                 children: [
-                  RingGauge(value: usual.daysPerWeek.toDouble(), max: 7, centre: '${usual.daysPerWeek}', caption: 'days a week', size: 96, color: const Color(0xFFFFB534)),
+                  RingGauge(
+                    value: usual.daysPerWeek.toDouble(),
+                    max: 7,
+                    centre: '${usual.daysPerWeek}',
+                    caption: 'days a week',
+                    size: 96,
+                    color: const Color(0xFFFFB534),
+                  ),
                   const SizedBox(width: 16),
                   Expanded(
                     child: Text(
                       'Your usual: about ${usual.daysPerWeek} days a week. Just a reference.',
-                      style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, height: 1.45, color: kitSoft),
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                        height: 1.45,
+                        color: kitSoft,
+                      ),
                     ),
                   ),
                 ],
@@ -339,7 +412,12 @@ class _RhythmDetailPageState extends State<RhythmDetailPage> {
           const KitCard(
             child: Text(
               'Nothing to show yet. Try a couple of things first.',
-              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, height: 1.45, color: kitSoft),
+              style: TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w600,
+                height: 1.45,
+                color: kitSoft,
+              ),
             ),
           )
         else
@@ -365,7 +443,9 @@ class _RhythmDetailPageState extends State<RhythmDetailPage> {
                               children: [
                                 for (var s = 1; s <= 5; s++)
                                   Icon(
-                                    s <= entry.meanRating.round() ? Icons.star_rounded : Icons.star_outline_rounded,
+                                    s <= entry.meanRating.round()
+                                        ? Icons.star_rounded
+                                        : Icons.star_outline_rounded,
                                     size: 20,
                                     color: const Color(0xFFFFB534),
                                   ),
@@ -376,14 +456,23 @@ class _RhythmDetailPageState extends State<RhythmDetailPage> {
                               '${titles[entry.activityId] ?? 'An activity'}: '
                               'you rated ${entry.meanRating.round()} of 5 '
                               'as helpful.',
-                              style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, height: 1.4, color: kitInk),
+                              style: const TextStyle(
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w700,
+                                height: 1.4,
+                                color: kitInk,
+                              ),
                             ),
                             const SizedBox(height: 2),
                             Text(
                               'Based on ${entry.ratedCount} '
                               '${entry.ratedCount == 1 ? 'try' : 'tries'}. '
                               'Your ratings only.',
-                              style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: Color(0xFF93887A)),
+                              style: const TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w600,
+                                color: Color(0xFF93887A),
+                              ),
                             ),
                           ],
                         ),
@@ -446,11 +535,16 @@ class _DayMark extends StatelessWidget {
           Container(
             width: 30,
             height: 30,
-            decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: const Color(0xFFFF7F50), width: 1.5)),
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              border: Border.all(color: const Color(0xFFFF7F50), width: 1.5),
+            ),
           ),
         RhythmDot(day: day, size: 20),
-        if (day.hasCheckIn) const Icon(Icons.check_rounded, size: 12, color: Colors.white),
-        if (day.isRestDay && !day.hasCheckIn) const Icon(Icons.bedtime_rounded, size: 11, color: Color(0xFFFFB534)),
+        if (day.hasCheckIn)
+          const Icon(Icons.check_rounded, size: 12, color: Colors.white),
+        if (day.isRestDay && !day.hasCheckIn)
+          const Icon(Icons.bedtime_rounded, size: 11, color: Color(0xFFFFB534)),
       ],
     );
   }

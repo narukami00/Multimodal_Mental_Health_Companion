@@ -121,8 +121,7 @@ class ConversationBreakdownPage extends StatelessWidget {
                   const _Card(
                     key: ValueKey('breakdown-empty'),
                     child: Text(
-                      'None of your messages here have been read for how they felt yet. Once they are, this page shows the '
-                      'overall mood, how it moved, and what stood out.',
+                      'No messages read yet. Mood and trends show up once they are.',
                       style: TextStyle(
                         fontSize: 13.5,
                         height: 1.5,
@@ -145,8 +144,15 @@ class ConversationBreakdownPage extends StatelessWidget {
                   ],
                   _TalkedAboutCard(conversation: conv, breakdown: breakdown),
                   _NoticingCard(notes: breakdown.notes),
-                  if (breakdown.points.any((p) => p.reading.faceClasses != null))
-                    _LooksCard(points: [for (final p in breakdown.points) if (p.reading.faceClasses != null) p]),
+                  if (breakdown.points.any(
+                    (p) => p.reading.faceClasses != null,
+                  ))
+                    _LooksCard(
+                      points: [
+                        for (final p in breakdown.points)
+                          if (p.reading.faceClasses != null) p,
+                      ],
+                    ),
                 ],
                 _KeptCard(
                   conversation: conv,
@@ -154,7 +160,7 @@ class ConversationBreakdownPage extends StatelessWidget {
                 ),
                 const SizedBox(height: 6),
                 const Text(
-                  'These are guesses from your words and voice. They are never a diagnosis, and only you know how you felt.',
+                  'Guesses from your words and voice. Not a diagnosis. Only you know.',
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     fontSize: 11.5,
@@ -252,7 +258,9 @@ class _UnreadBannerState extends State<_UnreadBanner> {
         if (mounted) setState(() => _done = done);
       },
     );
-    final why = read == 0 ? await explainNoReading() : null; // what is actually in the way, not a guess
+    final why = read == 0
+        ? await explainNoReading()
+        : null; // what is actually in the way, not a guess
     if (!mounted) return;
     setState(() => _busy = false);
     ScaffoldMessenger.of(context)
@@ -692,13 +700,25 @@ class _TrajectoryAgreementCard extends StatelessWidget {
                 child: Row(
                   children: [
                     if (fit > 0)
-                      Expanded(flex: fit, child: Container(color: const Color(0xFF2E9E66))),
+                      Expanded(
+                        flex: fit,
+                        child: Container(color: const Color(0xFF2E9E66)),
+                      ),
                     if (otherReviewed > 0)
-                      Expanded(flex: otherReviewed, child: Container(color: const Color(0xFFE09F3E))),
+                      Expanded(
+                        flex: otherReviewed,
+                        child: Container(color: const Color(0xFFE09F3E)),
+                      ),
                     if (skipped > 0)
-                      Expanded(flex: skipped, child: Container(color: const Color(0xFFD6CEC2))),
+                      Expanded(
+                        flex: skipped,
+                        child: Container(color: const Color(0xFFD6CEC2)),
+                      ),
                     if (pending > 0)
-                      Expanded(flex: pending, child: Container(color: const Color(0xFFEFE8DC))),
+                      Expanded(
+                        flex: pending,
+                        child: Container(color: const Color(0xFFEFE8DC)),
+                      ),
                   ],
                 ),
               ),
@@ -711,7 +731,11 @@ class _TrajectoryAgreementCard extends StatelessWidget {
               const SizedBox(width: 8),
               _CoverageStat(label: 'Reviewed', value: reviewed),
               const SizedBox(width: 8),
-              _CoverageStat(label: 'Fit', value: fit, accent: const Color(0xFF2E9E66)),
+              _CoverageStat(
+                label: 'Fit',
+                value: fit,
+                accent: const Color(0xFF2E9E66),
+              ),
               const SizedBox(width: 8),
               _CoverageStat(label: 'Pending', value: pending + skipped),
             ],
@@ -727,7 +751,11 @@ class _TrajectoryAgreementCard extends StatelessWidget {
               ),
               child: Row(
                 children: [
-                  const Icon(Icons.auto_awesome_outlined, size: 14, color: Color(0xFF8A7A61)),
+                  const Icon(
+                    Icons.auto_awesome_outlined,
+                    size: 14,
+                    color: Color(0xFF8A7A61),
+                  ),
                   const SizedBox(width: 6),
                   Expanded(
                     child: Text(
@@ -842,11 +870,23 @@ class _LooksCardState extends State<_LooksCard> {
                 children: [
                   Expanded(
                     child: Text(
-                      _open ? 'Hide how you looked' : 'Show how your face looked (optional, a rough guess)',
-                      style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: ink),
+                      _open
+                          ? 'Hide how you looked'
+                          : 'Show how your face looked (rough guess)',
+                      style: const TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w800,
+                        color: ink,
+                      ),
                     ),
                   ),
-                  Icon(_open ? Icons.expand_less_rounded : Icons.expand_more_rounded, size: 20, color: soft),
+                  Icon(
+                    _open
+                        ? Icons.expand_less_rounded
+                        : Icons.expand_more_rounded,
+                    size: 20,
+                    color: soft,
+                  ),
                 ],
               ),
             ),
@@ -855,18 +895,27 @@ class _LooksCardState extends State<_LooksCard> {
             const Padding(
               padding: EdgeInsets.only(top: 4),
               child: Text(
-                'Your camera was on for part of this. What your face seemed to show is tucked away until you ask.',
+                'Camera was on for part of this. Hidden until you ask.',
                 key: ValueKey('looks-withheld'),
-                style: TextStyle(fontSize: 12, height: 1.4, fontWeight: FontWeight.w600, color: soft),
+                style: TextStyle(
+                  fontSize: 12,
+                  height: 1.4,
+                  fontWeight: FontWeight.w600,
+                  color: soft,
+                ),
               ),
             )
           else ...[
             const SizedBox(height: 6),
             const Text(
-              'The face is the hardest thing to read, and it often looks different from how you feel. Take this lightly: '
-              'it can easily be wrong.',
+              'Faces are hard to read and often wrong. Take this lightly.',
               key: ValueKey('looks-warning'),
-              style: TextStyle(fontSize: 12, height: 1.4, fontWeight: FontWeight.w700, color: Color(0xFFB4651F)),
+              style: TextStyle(
+                fontSize: 12,
+                height: 1.4,
+                fontWeight: FontWeight.w700,
+                color: Color(0xFFB4651F),
+              ),
             ),
             const SizedBox(height: 10),
             for (final p in widget.points)
@@ -878,22 +927,38 @@ class _LooksCardState extends State<_LooksCard> {
                   children: [
                     Text(
                       'While you said “${_snippet(p.message.spokenText, 80)}”',
-                      style: const TextStyle(fontSize: 12.5, height: 1.35, fontWeight: FontWeight.w600, color: Color(0xFF6E6252)),
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        height: 1.35,
+                        fontWeight: FontWeight.w600,
+                        color: Color(0xFF6E6252),
+                      ),
                     ),
                     const SizedBox(height: 3),
-                    Builder(builder: (context) {
-                      final (word, share) = _top(p.reading.faceClasses!);
-                      return Text(
-                        'Your face looked roughly ${word.toLowerCase()} (${(share * 100).round()}%)',
-                        style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: ink),
-                      );
-                    }),
+                    Builder(
+                      builder: (context) {
+                        final (word, share) = _top(p.reading.faceClasses!);
+                        return Text(
+                          'Your face looked roughly ${word.toLowerCase()} (${(share * 100).round()}%)',
+                          style: const TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w800,
+                            color: ink,
+                          ),
+                        );
+                      },
+                    ),
                   ],
                 ),
               ),
             const Text(
               'Only you know how you felt.',
-              style: TextStyle(fontSize: 11.5, height: 1.35, fontWeight: FontWeight.w600, color: soft),
+              style: TextStyle(
+                fontSize: 11.5,
+                height: 1.35,
+                fontWeight: FontWeight.w600,
+                color: soft,
+              ),
             ),
           ],
         ],
@@ -918,7 +983,7 @@ class _TalkedAboutCard extends StatelessWidget {
           Text(
             conversation.hasSummary
                 ? conversation.summary!.trim()
-                : 'No summary yet. Sol writes one once a conversation gets long.',
+                : 'No summary yet. Sol writes one in longer chats.',
             key: const ValueKey('breakdown-summary'),
             style: const TextStyle(
               fontSize: 13.5,
@@ -1036,7 +1101,7 @@ class _KeptCard extends StatelessWidget {
       title: 'Kept from this conversation',
       child: mine.isEmpty
           ? const Text(
-              'Nothing kept yet. When you choose to keep a good moment, it shows up here.',
+              'Nothing kept yet. Moments you keep show up here.',
               key: ValueKey('breakdown-kept-empty'),
               style: TextStyle(
                 fontSize: 13,

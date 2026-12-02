@@ -61,15 +61,15 @@ void main() {
         expect(text.toLowerCase(), isNot(contains('exception')));
         expect(text.toLowerCase(), isNot(contains('error')));
       }
-      expect(sentences[ReadingStatus.serverAway], contains("isn't reachable"));
-      expect(sentences[ReadingStatus.emotionOff], contains('switched off'));
-      expect(sentences[ReadingStatus.emotionNotAnswering], contains('may still be starting'));
+      expect(sentences[ReadingStatus.serverAway], contains('unreachable'));
+      expect(sentences[ReadingStatus.emotionOff], contains('is off on it'));
+      expect(sentences[ReadingStatus.emotionNotAnswering], contains('answering yet'));
       expect(sentences[ReadingStatus.needsConsent], contains('OK'));
     });
 
     test('explainNoReading gives the sentence for what it found', () async {
-      expect(await explainNoReading(client: _client(health: {'emotion': {'state': 'off'}}), consentGranted: true), contains('switched off'));
-      expect(await explainNoReading(client: _client(away: true), consentGranted: true), contains("isn't reachable"));
+      expect(await explainNoReading(client: _client(health: {'emotion': {'state': 'off'}}), consentGranted: true), contains('is off on it'));
+      expect(await explainNoReading(client: _client(away: true), consentGranted: true), contains('unreachable'));
     });
   });
 }

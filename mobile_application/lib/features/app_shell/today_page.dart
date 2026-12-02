@@ -179,102 +179,101 @@ class TodayPage extends StatelessWidget {
               child: SkyBackdrop(hour: now.hour + now.minute / 60),
             ),
           SafeArea(
-        // No horizontal padding here: several sections below are deliberately
-        // full-bleed, and a single padded column is what made the page read as
-        // one stack of identical slabs.
-        child: ListView(
-          // Room for the floating pill, which overlays the page rather than
-          // occupying a reserved strip.
-          padding: const EdgeInsets.only(bottom: 120),
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(22, 20, 22, 0),
-              child: _buildMasthead(context, greeting, date),
-            ),
-            // The week sits directly under the greeting, with no label of its
-            // own: the marks say enough, and the row taps through to rest.
-            // The setup meter shares the week's row, so the greeting lines up with
-            // the date and the week lines up with the meter, whether or not the
-            // meter is there.
-            if (weekDots != null || setupProgressBadge != null)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(22, 6, 22, 0),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    if (weekDots != null) weekDots!,
-                    const Spacer(),
-                    if (setupProgressBadge != null) setupProgressBadge!,
-                  ],
+            // No horizontal padding here: several sections below are deliberately
+            // full-bleed, and a single padded column is what made the page read as
+            // one stack of identical slabs.
+            child: ListView(
+              // Room for the floating pill, which overlays the page rather than
+              // occupying a reserved strip.
+              padding: const EdgeInsets.only(bottom: 120),
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(22, 20, 22, 0),
+                  child: _buildMasthead(context, greeting, date),
                 ),
-              ),
-            // No divider and no gap here. The shape rises into the greeting, and
-            // a rule with empty space either side just pushed the one thing worth
-            // looking at further down the page.
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 22),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (welcomeBackNotice != null) welcomeBackNotice!,
-                  if (recapCard != null) recapCard!,
-                  // Support resources keep their own card: when someone has
-                  // raised a safety flag, a companion shape is not what they
-                  // need on screen.
-                  if (primaryCard == HomeCardType.support)
-                    _buildPrimaryCard(card)
-                  else
-                    _buildCompanionAnchor(context, card),
-                ],
-              ),
+                // The week sits directly under the greeting, with no label of its
+                // own: the marks say enough, and the row taps through to rest.
+                // The setup meter shares the week's row, so the greeting lines up with
+                // the date and the week lines up with the meter, whether or not the
+                // meter is there.
+                if (weekDots != null || setupProgressBadge != null)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(22, 6, 22, 0),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        if (weekDots != null) weekDots!,
+                        const Spacer(),
+                        if (setupProgressBadge != null) setupProgressBadge!,
+                      ],
+                    ),
+                  ),
+                // No divider and no gap here. The shape rises into the greeting, and
+                // a rule with empty space either side just pushed the one thing worth
+                // looking at further down the page.
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 22),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (welcomeBackNotice != null) welcomeBackNotice!,
+                      if (recapCard != null) recapCard!,
+                      // Support resources keep their own card: when someone has
+                      // raised a safety flag, a companion shape is not what they
+                      // need on screen.
+                      if (primaryCard == HomeCardType.support)
+                        _buildPrimaryCard(card)
+                      else
+                        _buildCompanionAnchor(context, card),
+                    ],
+                  ),
+                ),
+                // The "last four weeks" strip and the "talk it through" card used to
+                // live here. Both are gone: the week is now the marks under the
+                // greeting, and the companion is the shape above the card, so both
+                // were saying the same thing a second time.
+                const SizedBox(height: 26),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 22),
+                  child: homeRail ?? _buildSolCompanionHub(context),
+                ),
+                if (dayRhythm != null)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(22, 14, 22, 0),
+                    child: dayRhythm!,
+                  ),
+                if (patternPrompt != null)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 22),
+                    child: patternPrompt!,
+                  ),
+                if (momentPrompt != null)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 22),
+                    child: momentPrompt!,
+                  ),
+                SizedBox(height: footer == null ? 26 : 0),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 22),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (setupCard != null) ...[
+                        const SizedBox(height: 22),
+                        setupCard!,
+                      ],
+                    ],
+                  ),
+                ),
+                if (footer != null)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(22, 14, 22, 0),
+                    child: footer!,
+                  ),
+                const SizedBox(height: 30),
+              ],
             ),
-            // The "last four weeks" strip and the "talk it through" card used to
-            // live here. Both are gone: the week is now the marks under the
-            // greeting, and the companion is the shape above the card, so both
-            // were saying the same thing a second time.
-            const SizedBox(height: 26),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 22),
-              child: homeRail ??
-                  _buildSolCompanionHub(context),
-            ),
-            if (dayRhythm != null)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(22, 14, 22, 0),
-                child: dayRhythm!,
-              ),
-            if (patternPrompt != null)
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 22),
-                child: patternPrompt!,
-              ),
-            if (momentPrompt != null)
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 22),
-                child: momentPrompt!,
-              ),
-            SizedBox(height: footer == null ? 26 : 0),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 22),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (setupCard != null) ...[
-                    const SizedBox(height: 22),
-                    setupCard!,
-                  ],
-                ],
-              ),
-            ),
-            if (footer != null)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(22, 14, 22, 0),
-                child: footer!,
-              ),
-            const SizedBox(height: 30),
-          ],
-        ),
-      ),
+          ),
         ],
       ),
     );
@@ -461,9 +460,7 @@ class TodayPage extends StatelessWidget {
         borderRadius: BorderRadius.circular(24),
         child: Stack(
           children: [
-            const Positioned.fill(
-              child: _AnimatedSpinningSun(),
-            ),
+            const Positioned.fill(child: _AnimatedSpinningSun()),
             Padding(
               padding: const EdgeInsets.fromLTRB(24, 26, 24, 24),
               child: Column(
@@ -524,10 +521,7 @@ class TodayPage extends StatelessWidget {
                         gradient: const LinearGradient(
                           begin: Alignment.topCenter,
                           end: Alignment.bottomCenter,
-                          colors: [
-                            Color(0xFFFFFEF7),
-                            Color(0xFFFFF6DE),
-                          ],
+                          colors: [Color(0xFFFFFEF7), Color(0xFFFFF6DE)],
                         ),
                         borderRadius: BorderRadius.circular(999),
                         boxShadow: const [
@@ -558,10 +552,7 @@ class TodayPage extends StatelessWidget {
                               gradient: LinearGradient(
                                 begin: Alignment.topLeft,
                                 end: Alignment.bottomRight,
-                                colors: [
-                                  Color(0xFFFFC24F),
-                                  Color(0xFFFF9F45),
-                                ],
+                                colors: [Color(0xFFFFC24F), Color(0xFFFF9F45)],
                               ),
                               shape: BoxShape.circle,
                               boxShadow: [
@@ -635,7 +626,8 @@ class TodayPage extends StatelessWidget {
         '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}';
     final convs = chatController?.conversations ?? const [];
     final hasHistory = convs.isNotEmpty;
-    final activeConv = chatController?.activeConversation != null &&
+    final activeConv =
+        chatController?.activeConversation != null &&
             chatController!.activeConversation!.hasUserMessage
         ? chatController!.activeConversation!
         : (hasHistory ? convs.first : null);
@@ -646,10 +638,7 @@ class TodayPage extends StatelessWidget {
       decoration: BoxDecoration(
         color: const Color(0xF5FFFDF8),
         borderRadius: BorderRadius.circular(22),
-        border: Border.all(
-          color: const Color(0x38FFB534),
-          width: 1.0,
-        ),
+        border: Border.all(color: const Color(0x38FFB534), width: 1.0),
         boxShadow: const [
           BoxShadow(
             color: Color(0x0C784614),
@@ -807,7 +796,7 @@ class TodayPage extends StatelessWidget {
                                       ),
                                       SizedBox(height: 2),
                                       Text(
-                                        'A quiet, private space to speak or write whatever is on your mind right now.',
+                                        'A private space to talk or write what is on your mind.',
                                         maxLines: 2,
                                         overflow: TextOverflow.ellipsis,
                                         style: TextStyle(
@@ -829,8 +818,9 @@ class TodayPage extends StatelessWidget {
                               isPrimary: true,
                               onTap: () {
                                 if (activeConv != null) {
-                                  chatController
-                                      ?.switchConversation(activeConv.id);
+                                  chatController?.switchConversation(
+                                    activeConv.id,
+                                  );
                                 }
                                 onOpenChat?.call();
                               },
@@ -996,23 +986,20 @@ class _BreathingGlowState extends State<_BreathingGlow>
   }
 
   Widget _glow(double opacity, double scale) => Opacity(
-        opacity: opacity,
-        child: Transform.scale(
-          scale: scale,
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              gradient: RadialGradient(
-                colors: const [
-                  Color(0x57FFB534),
-                  Color(0x00FFB534),
-                ],
-              ),
-            ),
-            child: const SizedBox.expand(),
+    opacity: opacity,
+    child: Transform.scale(
+      scale: scale,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          gradient: RadialGradient(
+            colors: const [Color(0x57FFB534), Color(0x00FFB534)],
           ),
         ),
-      );
+        child: const SizedBox.expand(),
+      ),
+    ),
+  );
 }
 
 class _LivingAudioWaveform extends StatefulWidget {
@@ -1103,10 +1090,7 @@ class _LivingAudioWaveformState extends State<_LivingAudioWaveform>
         gradient: const LinearGradient(
           begin: Alignment.bottomCenter,
           end: Alignment.topCenter,
-          colors: [
-            Color(0xFFE86034),
-            Color(0xFFFFB534),
-          ],
+          colors: [Color(0xFFE86034), Color(0xFFFFB534)],
         ),
       ),
     );
@@ -1224,53 +1208,53 @@ class _PrimaryCardContent {
   factory _PrimaryCardContent.fromType(HomeCardType type) {
     return switch (type) {
       HomeCardType.support => const _PrimaryCardContent(
-          eyebrow: 'SUPPORT AVAILABLE',
-          title: 'Support is\nhere when needed',
-          subtitle: 'You do not have to figure out the next moment alone.',
-          action: 'View support',
-          icon: Icons.favorite_rounded,
-          gradientColors: [
-            Color(0xFFFF9E7A),
-            Color(0xFFFF7F50),
-            Color(0xFFE86034),
-          ],
-          shadowColor: Color(0x55E86034),
-          foregroundColor: Colors.white,
-          ctaTextColor: Color(0xFFD64D20),
-        ),
+        eyebrow: 'SUPPORT AVAILABLE',
+        title: 'Support is\nhere when needed',
+        subtitle: 'You do not have to face the next moment alone.',
+        action: 'View support',
+        icon: Icons.favorite_rounded,
+        gradientColors: [
+          Color(0xFFFF9E7A),
+          Color(0xFFFF7F50),
+          Color(0xFFE86034),
+        ],
+        shadowColor: Color(0x55E86034),
+        foregroundColor: Colors.white,
+        ctaTextColor: Color(0xFFD64D20),
+      ),
       HomeCardType.checkIn => const _PrimaryCardContent(
-          eyebrow: 'DAILY CHECK-IN',
-          title: 'How does your mind\nfeel right now?',
-          subtitle: 'A calm 2-minute space to notice where you are.',
-          action: 'Check in now',
-          icon: Icons.arrow_forward_rounded,
-        ),
+        eyebrow: 'DAILY CHECK-IN',
+        title: 'How does your mind\nfeel right now?',
+        subtitle: 'A calm 2-minute space to notice where you are.',
+        action: 'Check in now',
+        icon: Icons.arrow_forward_rounded,
+      ),
       // Setup is a utility, so it is the least saturated card on the page
       // rather than the loudest. It used to be a saturated orange slab whose
       // white button out-shouted the companion, for the least valuable action
       // on the screen.
       HomeCardType.onboarding => const _PrimaryCardContent(
-          eyebrow: 'GETTING STARTED',
-          title: 'Make Solace\nfeel more like you',
-          subtitle: 'A few gentle choices help shape what you see here.',
-          action: 'Continue setup',
-          icon: Icons.arrow_forward_rounded,
-          gradientColors: [
-            Color(0xFFFFF3DE),
-            Color(0xFFFBE4C0),
-            Color(0xFFF6D5A5),
-          ],
-          shadowColor: Color(0x33B0793A),
-          foregroundColor: Color(0xFF4A3213),
-          ctaTextColor: Color(0xFF8A5A16),
-        ),
+        eyebrow: 'GETTING STARTED',
+        title: 'Make Solace\nfeel more like you',
+        subtitle: 'A few choices shape what you see here.',
+        action: 'Continue setup',
+        icon: Icons.arrow_forward_rounded,
+        gradientColors: [
+          Color(0xFFFFF3DE),
+          Color(0xFFFBE4C0),
+          Color(0xFFF6D5A5),
+        ],
+        shadowColor: Color(0x33B0793A),
+        foregroundColor: Color(0xFF4A3213),
+        ctaTextColor: Color(0xFF8A5A16),
+      ),
       HomeCardType.defaultAction => const _PrimaryCardContent(
-          eyebrow: "TODAY'S JOURNAL",
-          title: 'Got anything\nelse to say?',
-          subtitle: 'Add another entry to today whenever you like: text, voice or video.',
-          action: 'Add to today',
-          icon: Icons.arrow_forward_rounded,
-        ),
+        eyebrow: "TODAY'S JOURNAL",
+        title: 'Got anything\nelse to say?',
+        subtitle: 'Add another entry today: text, voice or video.',
+        action: 'Add to today',
+        icon: Icons.arrow_forward_rounded,
+      ),
     };
   }
 }
@@ -1398,7 +1382,8 @@ class _WaterBubblePainter extends CustomPainter {
     for (var i = 0; i < numPoints; i++) {
       final theta = (i / numPoints) * 2 * math.pi;
 
-      final harmR = 1.0 +
+      final harmR =
+          1.0 +
           amp1 * math.sin(2 * theta + freq1 * tau + phase1) +
           amp2 * math.cos(3 * theta + freq2 * tau + phase2) +
           amp3 * math.sin(5 * theta + freq3 * tau + phase3);
@@ -1448,17 +1433,20 @@ class _WaterBubblePainter extends CustomPainter {
     final orbitX = 0.32 * math.cos(tau) - 0.12;
     final orbitY = 0.32 * math.sin(tau) - 0.18;
     final bodyPaint = Paint()
-      ..shader = RadialGradient(
-        center: Alignment(orbitX, orbitY),
-        radius: 0.98,
-        colors: const [
-          Color(0xFFFFF1D6), // Sunlight reflection core
-          Color(0xFFFFC248), // Golden honey body
-          Color(0xFFFF8B3D), // Warm amber refraction
-          Color(0xFFFF6238), // Soft coral water depth
-        ],
-        stops: [0.0, 0.36, 0.72, 1.0],
-      ).createShader(Rect.fromCircle(center: center, radius: baseRadius * 1.15));
+      ..shader =
+          RadialGradient(
+            center: Alignment(orbitX, orbitY),
+            radius: 0.98,
+            colors: const [
+              Color(0xFFFFF1D6), // Sunlight reflection core
+              Color(0xFFFFC248), // Golden honey body
+              Color(0xFFFF8B3D), // Warm amber refraction
+              Color(0xFFFF6238), // Soft coral water depth
+            ],
+            stops: [0.0, 0.36, 0.72, 1.0],
+          ).createShader(
+            Rect.fromCircle(center: center, radius: baseRadius * 1.15),
+          );
     canvas.drawPath(outerPath, bodyPaint);
 
     // 3. Inner Counter-Swirling Liquid Depth
@@ -1483,18 +1471,19 @@ class _WaterBubblePainter extends CustomPainter {
     );
 
     final innerPaint = Paint()
-      ..shader = RadialGradient(
-        center: const Alignment(-0.25, -0.25),
-        radius: 0.88,
-        colors: [
-          Colors.white.withValues(alpha: 0.45),
-          const Color(0xFFFFE6A8).withValues(alpha: 0.28),
-          const Color(0xFFFF953E).withValues(alpha: 0.0),
-        ],
-        stops: const [0.0, 0.48, 1.0],
-      ).createShader(
-        Rect.fromCircle(center: innerCenter, radius: baseRadius * 0.72),
-      );
+      ..shader =
+          RadialGradient(
+            center: const Alignment(-0.25, -0.25),
+            radius: 0.88,
+            colors: [
+              Colors.white.withValues(alpha: 0.45),
+              const Color(0xFFFFE6A8).withValues(alpha: 0.28),
+              const Color(0xFFFF953E).withValues(alpha: 0.0),
+            ],
+            stops: const [0.0, 0.48, 1.0],
+          ).createShader(
+            Rect.fromCircle(center: innerCenter, radius: baseRadius * 0.72),
+          );
     canvas.drawPath(innerPath, innerPaint);
 
     // 4. Floating Micro-Bubbles (effervescent liquid droplets inside)
@@ -1564,33 +1553,37 @@ class _WaterBubblePainter extends CustomPainter {
     );
     final bounceRadius = baseRadius * 0.42;
     final bouncePaint = Paint()
-      ..shader = RadialGradient(
-        colors: [
-          const Color(0xFFFFE8C2).withValues(alpha: 0.35),
-          const Color(0xFFFFB534).withValues(alpha: 0.0),
-        ],
-        stops: const [0.0, 1.0],
-      ).createShader(
-        Rect.fromCircle(center: bounceCenter, radius: bounceRadius),
-      );
+      ..shader =
+          RadialGradient(
+            colors: [
+              const Color(0xFFFFE8C2).withValues(alpha: 0.35),
+              const Color(0xFFFFB534).withValues(alpha: 0.0),
+            ],
+            stops: const [0.0, 1.0],
+          ).createShader(
+            Rect.fromCircle(center: bounceCenter, radius: bounceRadius),
+          );
     canvas.drawCircle(bounceCenter, bounceRadius, bouncePaint);
 
     // 6. Surface-Tension Shimmer Rim Stroke
     final rimPaint = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.15
-      ..shader = SweepGradient(
-        startAngle: 0.0,
-        endAngle: 2 * math.pi,
-        transform: GradientRotation(tau - math.pi * 0.75),
-        colors: [
-          Colors.white.withValues(alpha: 0.88),
-          Colors.white.withValues(alpha: 0.35),
-          const Color(0xFFFFCA7A).withValues(alpha: 0.22),
-          Colors.white.withValues(alpha: 0.88),
-        ],
-        stops: const [0.0, 0.38, 0.70, 1.0],
-      ).createShader(Rect.fromCircle(center: center, radius: baseRadius * 1.15));
+      ..shader =
+          SweepGradient(
+            startAngle: 0.0,
+            endAngle: 2 * math.pi,
+            transform: GradientRotation(tau - math.pi * 0.75),
+            colors: [
+              Colors.white.withValues(alpha: 0.88),
+              Colors.white.withValues(alpha: 0.35),
+              const Color(0xFFFFCA7A).withValues(alpha: 0.22),
+              Colors.white.withValues(alpha: 0.88),
+            ],
+            stops: const [0.0, 0.38, 0.70, 1.0],
+          ).createShader(
+            Rect.fromCircle(center: center, radius: baseRadius * 1.15),
+          );
     canvas.drawPath(outerPath, rimPaint);
   }
 
@@ -1636,10 +1629,7 @@ class _SolPillButtonState extends State<_SolPillButton> {
             gradient: const LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
-              colors: [
-                Color(0xFFFFB534),
-                Color(0xFFFF954E),
-              ],
+              colors: [Color(0xFFFFB534), Color(0xFFFF954E)],
             ),
             borderRadius: BorderRadius.circular(999),
             boxShadow: const [
@@ -1666,11 +1656,7 @@ class _SolPillButtonState extends State<_SolPillButton> {
                 ),
               ),
               const SizedBox(width: 4),
-              Icon(
-                widget.icon,
-                size: 13,
-                color: const Color(0xFF3F2A0E),
-              ),
+              Icon(widget.icon, size: 13, color: const Color(0xFF3F2A0E)),
             ],
           ),
         ),

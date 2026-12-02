@@ -80,9 +80,30 @@ class ChatPage extends StatefulWidget {
 }
 
 const List<double> _mockSpeechWaveform = [
-  0.15, 0.28, 0.58, 0.84, 0.66, 0.38, 0.20, 0.44,
-  0.80, 0.96, 0.72, 0.36, 0.18, 0.28, 0.62, 0.88,
-  0.70, 0.48, 0.22, 0.38, 0.65, 0.50, 0.28, 0.15,
+  0.15,
+  0.28,
+  0.58,
+  0.84,
+  0.66,
+  0.38,
+  0.20,
+  0.44,
+  0.80,
+  0.96,
+  0.72,
+  0.36,
+  0.18,
+  0.28,
+  0.62,
+  0.88,
+  0.70,
+  0.48,
+  0.22,
+  0.38,
+  0.65,
+  0.50,
+  0.28,
+  0.15,
 ];
 
 class _Msg {
@@ -152,7 +173,6 @@ class _Msg {
     );
   }
 }
-
 
 const _bubbleInk = Color(0xFF46382A);
 const _faint = Color(0xFFB7A98F);
@@ -242,7 +262,8 @@ class _ChatPageState extends State<ChatPage> {
     super.initState();
     _wsService = widget.webSocketService ?? CompanionWebSocketService();
     _audioRecorder = widget.audioRecorderService ?? PcmAudioRecorderService();
-    _ttsPlayback = widget.ttsPlaybackService ??
+    _ttsPlayback =
+        widget.ttsPlaybackService ??
         TtsPlaybackService(webSocketService: _wsService);
     _wsStatus = _wsService.status;
     _lastLatencyMs = _wsService.lastLatencyMs;
@@ -428,15 +449,17 @@ class _ChatPageState extends State<ChatPage> {
       final turnId = data['turn_id'] as String?;
       setState(() {
         if (_messages.isEmpty || !_messages.last.isStreaming) {
-          _messages.add(_Msg(
-            false,
-            '',
-            _now(),
-            id: msgId,
-            isStreaming: true,
-            utteranceId: uttId,
-            turnId: turnId,
-          ));
+          _messages.add(
+            _Msg(
+              false,
+              '',
+              _now(),
+              id: msgId,
+              isStreaming: true,
+              utteranceId: uttId,
+              turnId: turnId,
+            ),
+          );
         }
       });
       _scrollDown();
@@ -464,15 +487,17 @@ class _ChatPageState extends State<ChatPage> {
           );
         } else {
           final msgId = 'msg_${DateTime.now().microsecondsSinceEpoch}';
-          _messages.add(_Msg(
-            false,
-            delta,
-            _now(),
-            id: msgId,
-            isStreaming: true,
-            utteranceId: uttId,
-            turnId: turnId,
-          ));
+          _messages.add(
+            _Msg(
+              false,
+              delta,
+              _now(),
+              id: msgId,
+              isStreaming: true,
+              utteranceId: uttId,
+              turnId: turnId,
+            ),
+          );
         }
       });
       _scrollDown();
@@ -645,7 +670,9 @@ class _ChatPageState extends State<ChatPage> {
   /// up. Quiet: nothing in the chat changes, and a missing answer just means
   /// trying again after a later turn.
   Future<void> _maybeSummarize() async {
-    if (_summarizing || _wsStatus != CompanionConnectionStatus.connected) return;
+    if (_summarizing || _wsStatus != CompanionConnectionStatus.connected) {
+      return;
+    }
     final conversation = _chatController.activeConversation;
     if (conversation == null) return;
     final plan = planSummary(conversation);
@@ -657,7 +684,11 @@ class _ChatPageState extends State<ChatPage> {
         previousSummary: conversation.summary,
       );
       if (summary != null) {
-        await _chatController.setSummary(conversation.id, summary, plan.throughId);
+        await _chatController.setSummary(
+          conversation.id,
+          summary,
+          plan.throughId,
+        );
       }
     } finally {
       _summarizing = false;
@@ -705,32 +736,39 @@ class _ChatPageState extends State<ChatPage> {
   }
 
   void _loadSavedServerConfig() {
-    SharedPreferences.getInstance().then((prefs) {
-      final configuredHost = prefs.getString(CompanionServerConfig.prefKeyHost);
-      final savedHost = configuredHost == null || configuredHost.trim().isEmpty
-          ? '127.0.0.1'
-          : configuredHost;
-      final savedPort = prefs.getInt(CompanionServerConfig.prefKeyPort);
-      _ttsEnabled = prefs.getBool('companion_tts_enabled') ?? true;
-      _localOnlyTts = prefs.getBool('companion_tts_local_only') ?? true;
-      _selectedVoiceId =
-          prefs.getString('companion_tts_voice_id') ?? 'af_bella';
-      _ttsSpeed = prefs.getDouble('companion_tts_speed') ?? 0.96;
+    SharedPreferences.getInstance()
+        .then((prefs) {
+          final configuredHost = prefs.getString(
+            CompanionServerConfig.prefKeyHost,
+          );
+          final savedHost =
+              configuredHost == null || configuredHost.trim().isEmpty
+              ? '127.0.0.1'
+              : configuredHost;
+          final savedPort = prefs.getInt(CompanionServerConfig.prefKeyPort);
+          _ttsEnabled = prefs.getBool('companion_tts_enabled') ?? true;
+          _localOnlyTts = prefs.getBool('companion_tts_local_only') ?? true;
+          _selectedVoiceId =
+              prefs.getString('companion_tts_voice_id') ?? 'af_bella';
+          _ttsSpeed = prefs.getDouble('companion_tts_speed') ?? 0.96;
 
-      _wsService.host = savedHost;
-      if (savedPort != null && savedPort > 0) {
-        _wsService.port = savedPort;
-      }
-      if (mounted) setState(() {});
+          _wsService.host = savedHost;
+          if (savedPort != null && savedPort > 0) {
+            _wsService.port = savedPort;
+          }
+          if (mounted) setState(() {});
 
-      // Auto-connect once config is loaded if not already connected/connecting
-      if (widget.autoConnect &&
-          !CompanionServerConfig.isTestEnvironment &&
-          _wsService.status != CompanionConnectionStatus.connected &&
-          _wsService.status != CompanionConnectionStatus.connecting) {
-        _wsService.connect(sessionId: _chatController.activeConversation?.id);
-      }
-    }).catchError((_) {});
+          // Auto-connect once config is loaded if not already connected/connecting
+          if (widget.autoConnect &&
+              !CompanionServerConfig.isTestEnvironment &&
+              _wsService.status != CompanionConnectionStatus.connected &&
+              _wsService.status != CompanionConnectionStatus.connecting) {
+            _wsService.connect(
+              sessionId: _chatController.activeConversation?.id,
+            );
+          }
+        })
+        .catchError((_) {});
   }
 
   @override
@@ -800,7 +838,7 @@ class _ChatPageState extends State<ChatPage> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Microphone permission is required to record voice reflections.'),
+            content: Text('Microphone permission needed to record.'),
             duration: Duration(seconds: 2),
             behavior: SnackBarBehavior.floating,
           ),
@@ -908,10 +946,7 @@ class _ChatPageState extends State<ChatPage> {
     );
 
     if (turnId != null && _wsStatus == CompanionConnectionStatus.connected) {
-      _wsService.sendAudioEnd(
-        turnId: turnId,
-        durationMs: durMs,
-      );
+      _wsService.sendAudioEnd(turnId: turnId, durationMs: durMs);
     }
 
     if (!mounted) return;
@@ -1042,7 +1077,9 @@ class _ChatPageState extends State<ChatPage> {
       context: context,
       anchor: anchor,
       message: message,
-      read: _chatController.canReadMessages ? () => _chatController.readMessage(conv.id, messageId) : null,
+      read: _chatController.canReadMessages
+          ? () => _chatController.readMessage(conv.id, messageId)
+          : null,
       onKeep: KeepMoment.available
           ? (reading) => KeepMoment.open(
               context,
@@ -1195,7 +1232,10 @@ class _ChatPageState extends State<ChatPage> {
                         ),
                         Expanded(
                           child: _messages.isEmpty
-                              ? _ChatWelcome(starters: _welcomeStarters(), onSelect: _send)
+                              ? _ChatWelcome(
+                                  starters: _welcomeStarters(),
+                                  onSelect: _send,
+                                )
                               : AnimatedBuilder(
                                   animation: _chatController,
                                   builder: (context, _) {
@@ -1212,7 +1252,8 @@ class _ChatPageState extends State<ChatPage> {
                                       itemCount: _messages.length,
                                       itemBuilder: (_, i) {
                                         final msg = _messages[i];
-                                        final isSpeaking = !msg.isUser &&
+                                        final isSpeaking =
+                                            !msg.isUser &&
                                             (_ttsPlayback.isPlaying ||
                                                 _ttsPlayback
                                                     .isReceivingStream) &&
@@ -1230,29 +1271,32 @@ class _ChatPageState extends State<ChatPage> {
                                                 (_ttsPlayback
                                                             .activeUtteranceId ==
                                                         null &&
-                                                    i ==
-                                                        _messages.length - 1));
+                                                    i == _messages.length - 1));
 
                                         return _Bubble(
                                           msg: msg,
                                           highlightQuery: query,
                                           isSpeaking: isSpeaking,
-                                          onLongPress: msg.isUser &&
+                                          onLongPress:
+                                              msg.isUser &&
                                                   msg.id != null &&
                                                   !msg.isStreaming
-                                              ? (anchor) =>
-                                                  _showReading(msg.id!, anchor)
+                                              ? (anchor) => _showReading(
+                                                  msg.id!,
+                                                  anchor,
+                                                )
                                               : null,
                                           onCancelVoice: () =>
                                               _ttsPlayback.cancelVoice(
-                                            utteranceId: msg.utteranceId,
-                                          ),
+                                                utteranceId: msg.utteranceId,
+                                              ),
                                           onReplayVoice: msg.audioPath != null
-                                              ? () => _ttsPlayback.playAudioFile(
-                                                    msg.audioPath!,
-                                                    utteranceId:
-                                                        msg.utteranceId,
-                                                  )
+                                              ? () =>
+                                                    _ttsPlayback.playAudioFile(
+                                                      msg.audioPath!,
+                                                      utteranceId:
+                                                          msg.utteranceId,
+                                                    )
                                               : null,
                                         );
                                       },
@@ -1276,22 +1320,21 @@ class _ChatPageState extends State<ChatPage> {
 
   Widget _buildHeader() {
     final conv = _chatController.activeConversation;
-    final headerTitle =
-        conv != null && conv.hasUserMessage ? conv.title : 'Sol';
+    final headerTitle = conv != null && conv.hasUserMessage
+        ? conv.title
+        : 'Sol';
     final statusColor = _wsStatus == CompanionConnectionStatus.connected
         ? const Color(0xFF10B981)
         : _wsStatus == CompanionConnectionStatus.connecting
-            ? const Color(0xFFF59E0B)
-            : const Color(0xFFD6CBBB);
+        ? const Color(0xFFF59E0B)
+        : const Color(0xFFD6CBBB);
 
     return Container(
       height: 62,
       padding: const EdgeInsets.symmetric(horizontal: 10),
       decoration: const BoxDecoration(
         color: Color(0xEBFEFCE8),
-        border: Border(
-          bottom: BorderSide(color: Color(0x24B4965A)),
-        ),
+        border: Border(bottom: BorderSide(color: Color(0x24B4965A))),
       ),
       child: Row(
         children: [
@@ -1335,28 +1378,32 @@ class _ChatPageState extends State<ChatPage> {
               borderRadius: BorderRadius.circular(999),
               onTap: () {
                 setState(() => _callActive = true);
-                Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => CallPage(
-                      safetyController: widget.safetyController,
-                      profileController: widget.profileController,
-                      webSocketService: _wsService,
-                      audioRecorderService: _audioRecorder,
-                      ttsPlaybackService: _ttsPlayback,
-                      chatController: _chatController,
-                    ),
-                  ),
-                ).then((_) {
-                  if (!mounted) return;
-                  setState(() => _callActive = false);
-                  final conv = _chatController.activeConversation;
-                  if (conv != null) {
-                    setState(() {
-                      _messages = conv.messages.map(_Msg.fromRecord).toList();
+                Navigator.of(context)
+                    .push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => CallPage(
+                          safetyController: widget.safetyController,
+                          profileController: widget.profileController,
+                          webSocketService: _wsService,
+                          audioRecorderService: _audioRecorder,
+                          ttsPlaybackService: _ttsPlayback,
+                          chatController: _chatController,
+                        ),
+                      ),
+                    )
+                    .then((_) {
+                      if (!mounted) return;
+                      setState(() => _callActive = false);
+                      final conv = _chatController.activeConversation;
+                      if (conv != null) {
+                        setState(() {
+                          _messages = conv.messages
+                              .map(_Msg.fromRecord)
+                              .toList();
+                        });
+                        _scrollDown();
+                      }
                     });
-                    _scrollDown();
-                  }
-                });
               },
               child: Container(
                 padding: const EdgeInsets.symmetric(
@@ -1424,7 +1471,8 @@ class _ChatPageState extends State<ChatPage> {
         return StatefulBuilder(
           builder: (ctx, setModalState) {
             _modalSetState = setModalState;
-            final isConnected = _wsStatus == CompanionConnectionStatus.connected;
+            final isConnected =
+                _wsStatus == CompanionConnectionStatus.connected;
 
             void sendVoiceConfig() {
               if (!isConnected) return;
@@ -1458,7 +1506,10 @@ class _ChatPageState extends State<ChatPage> {
                 final prefs = await SharedPreferences.getInstance();
                 await prefs.setString(CompanionServerConfig.prefKeyHost, host);
                 await prefs.setInt(CompanionServerConfig.prefKeyPort, port);
-                await prefs.setBool(CompanionServerConfig.prefKeyTailscaleMigrated, true);
+                await prefs.setBool(
+                  CompanionServerConfig.prefKeyTailscaleMigrated,
+                  true,
+                );
                 _wsService.connect(customHost: host, customPort: port);
                 setModalState(() {});
                 setState(() {});
@@ -1522,7 +1573,9 @@ class _ChatPageState extends State<ChatPage> {
     final hasText = _input.text.trim().isNotEmpty;
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
-      child: _isRecording ? _buildRecordingBar() : _buildNormalInputBar(hasText),
+      child: _isRecording
+          ? _buildRecordingBar()
+          : _buildNormalInputBar(hasText),
     );
   }
 
@@ -1592,11 +1645,7 @@ class _ChatPageState extends State<ChatPage> {
                   width: 44,
                   height: 44,
                   alignment: Alignment.center,
-                  child: const Icon(
-                    Icons.mic_rounded,
-                    size: 22,
-                    color: _coral,
-                  ),
+                  child: const Icon(Icons.mic_rounded, size: 22, color: _coral),
                 ),
               ),
             ),
@@ -1713,7 +1762,11 @@ class _ChatPageState extends State<ChatPage> {
             ),
           ),
           const SizedBox(width: 10),
-          Expanded(child: ClipRect(child: _AnimatedAudioWave(amplitude: _currentAmplitude))),
+          Expanded(
+            child: ClipRect(
+              child: _AnimatedAudioWave(amplitude: _currentAmplitude),
+            ),
+          ),
           const SizedBox(width: 8),
           if (!_isLocked) ...[
             Transform.translate(
@@ -1806,7 +1859,6 @@ class _ChatPageState extends State<ChatPage> {
   }
 }
 
-
 class _ChatWelcome extends StatelessWidget {
   const _ChatWelcome({required this.starters, required this.onSelect});
 
@@ -1830,7 +1882,9 @@ class _ChatWelcome extends StatelessWidget {
                   child: RepaintBoundary(
                     child: TweenAnimationBuilder<double>(
                       tween: Tween(begin: 0, end: 1),
-                      duration: reduceMotion ? Duration.zero : const Duration(seconds: 5),
+                      duration: reduceMotion
+                          ? Duration.zero
+                          : const Duration(seconds: 5),
                       builder: (_, t, _) => CustomPaint(
                         size: const Size(168, 116),
                         painter: _WelcomeIllustration(t),
@@ -1841,19 +1895,34 @@ class _ChatWelcome extends StatelessWidget {
                 const SizedBox(height: 15),
                 const Text(
                   'A MOMENT WITH SOL',
-                  style: TextStyle(fontSize: 11, letterSpacing: 1.6, fontWeight: FontWeight.w800, color: Color(0xFF89612D)),
+                  style: TextStyle(
+                    fontSize: 11,
+                    letterSpacing: 1.6,
+                    fontWeight: FontWeight.w800,
+                    color: Color(0xFF89612D),
+                  ),
                 ),
                 const SizedBox(height: 7),
                 const Text(
                   'What’s on your mind?',
                   textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 29, height: 1.14, fontWeight: FontWeight.w800, letterSpacing: -0.7, color: Color(0xFF3E3024)),
+                  style: TextStyle(
+                    fontSize: 29,
+                    height: 1.14,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.7,
+                    color: Color(0xFF3E3024),
+                  ),
                 ),
                 const SizedBox(height: 8),
                 const Text(
-                  'Start wherever you are. A few words are enough.',
+                  'Start wherever you are.',
                   textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 14, height: 1.45, color: Color(0xFF695A49)),
+                  style: TextStyle(
+                    fontSize: 14,
+                    height: 1.45,
+                    color: Color(0xFF695A49),
+                  ),
                 ),
                 const SizedBox(height: 18),
                 Wrap(
@@ -1864,7 +1933,12 @@ class _ChatWelcome extends StatelessWidget {
                     for (var i = 0; i < starters.length; i++)
                       ActionChip(
                         avatar: Icon(
-                          const [Icons.air_rounded, Icons.nights_stay_outlined, Icons.chat_bubble_outline_rounded, Icons.edit_note_rounded][i],
+                          const [
+                            Icons.air_rounded,
+                            Icons.nights_stay_outlined,
+                            Icons.chat_bubble_outline_rounded,
+                            Icons.edit_note_rounded,
+                          ][i],
                           size: 17,
                           color: const Color(0xFF557251),
                         ),
@@ -1872,7 +1946,9 @@ class _ChatWelcome extends StatelessWidget {
                         onPressed: () => onSelect(starters[i]),
                         backgroundColor: _surface,
                         side: const BorderSide(color: Color(0xFFD6DCCC)),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(16),
+                        ),
                       ),
                   ],
                 ),
@@ -1895,39 +1971,70 @@ class _WelcomeIllustration extends CustomPainter {
     final breath = math.sin(progress * math.pi);
     final center = Offset(size.width / 2, size.height / 2);
     canvas.translate(center.dx, center.dy);
-    final halo = Rect.fromCircle(center: const Offset(0, -7), radius: 51 + 6 * breath);
+    final halo = Rect.fromCircle(
+      center: const Offset(0, -7),
+      radius: 51 + 6 * breath,
+    );
     canvas.drawOval(
       halo,
-      Paint()..shader = const RadialGradient(colors: [Color(0xFFFFDC92), Color(0x00FFDA91)]).createShader(halo),
+      Paint()
+        ..shader = const RadialGradient(
+          colors: [Color(0xFFFFDC92), Color(0x00FFDA91)],
+        ).createShader(halo),
     );
     final arc = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.1
       ..color = const Color(0xFFDABB84).withValues(alpha: 0.45 + 0.3 * breath);
     for (final inset in [0.0, 8.0]) {
-      canvas.drawOval(Rect.fromCenter(center: const Offset(0, 31), width: 118 - inset * 3 + 4 * breath, height: 29 - inset), arc);
+      canvas.drawOval(
+        Rect.fromCenter(
+          center: const Offset(0, 31),
+          width: 118 - inset * 3 + 4 * breath,
+          height: 29 - inset,
+        ),
+        arc,
+      );
     }
-    canvas.drawCircle(const Offset(15, -21), 16, Paint()..color = const Color(0xFFF6BD65));
+    canvas.drawCircle(
+      const Offset(15, -21),
+      16,
+      Paint()..color = const Color(0xFFF6BD65),
+    );
     canvas.translate(-4, 32);
     canvas.rotate(-0.065 * breath);
-    final stem = Path()..moveTo(0, 0)..quadraticBezierTo(-4, -25, 1, -40);
-    canvas.drawPath(stem, Paint()
-      ..color = const Color(0xFF45654C)
-      ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.round
-      ..strokeWidth = 2.5);
+    final stem = Path()
+      ..moveTo(0, 0)
+      ..quadraticBezierTo(-4, -25, 1, -40);
     canvas.drawPath(
-      Path()..moveTo(-1, -16)..cubicTo(-16, -15, -26, -26, -28, -38)..cubicTo(-13, -37, -4, -28, -1, -16)..close(),
+      stem,
+      Paint()
+        ..color = const Color(0xFF45654C)
+        ..style = PaintingStyle.stroke
+        ..strokeCap = StrokeCap.round
+        ..strokeWidth = 2.5,
+    );
+    canvas.drawPath(
+      Path()
+        ..moveTo(-1, -16)
+        ..cubicTo(-16, -15, -26, -26, -28, -38)
+        ..cubicTo(-13, -37, -4, -28, -1, -16)
+        ..close(),
       Paint()..color = const Color(0xFF64875C),
     );
     canvas.drawPath(
-      Path()..moveTo(0, -26)..cubicTo(3, -41, 14, -49, 29, -49)..cubicTo(25, -35, 14, -26, 0, -26)..close(),
+      Path()
+        ..moveTo(0, -26)
+        ..cubicTo(3, -41, 14, -49, 29, -49)
+        ..cubicTo(25, -35, 14, -26, 0, -26)
+        ..close(),
       Paint()..color = const Color(0xFF83A16B),
     );
   }
 
   @override
-  bool shouldRepaint(covariant _WelcomeIllustration old) => old.progress != progress;
+  bool shouldRepaint(covariant _WelcomeIllustration old) =>
+      old.progress != progress;
 }
 
 class _RecordingDot extends StatefulWidget {
@@ -1963,7 +2070,9 @@ class _RecordingDotState extends State<_RecordingDot>
             color: const Color(0xFFFF5238),
             boxShadow: [
               BoxShadow(
-                color: const Color(0xFFFF5238).withValues(alpha: 0.4 + 0.4 * _ctrl.value),
+                color: const Color(
+                  0xFFFF5238,
+                ).withValues(alpha: 0.4 + 0.4 * _ctrl.value),
                 blurRadius: 6 + 4 * _ctrl.value,
                 spreadRadius: 1 * _ctrl.value,
               ),
@@ -2205,8 +2314,9 @@ class _VoiceBubbleContentState extends State<_VoiceBubbleContent> {
     });
     final totalMs = _parseDurationMs(widget.duration);
     const intervalMs = 60;
-    _simulatedTimer =
-        Timer.periodic(const Duration(milliseconds: intervalMs), (timer) {
+    _simulatedTimer = Timer.periodic(const Duration(milliseconds: intervalMs), (
+      timer,
+    ) {
       if (!mounted) {
         timer.cancel();
         return;
@@ -2268,7 +2378,10 @@ class _VoiceBubbleContentState extends State<_VoiceBubbleContent> {
             const spacing = 2.5;
             final totalWidth =
                 bars.length * barWidth + (bars.length - 1) * spacing;
-            final ratio = (details.localPosition.dx / totalWidth).clamp(0.0, 1.0);
+            final ratio = (details.localPosition.dx / totalWidth).clamp(
+              0.0,
+              1.0,
+            );
             _seekToProgress(ratio);
           },
           child: SizedBox(
@@ -2286,8 +2399,8 @@ class _VoiceBubbleContentState extends State<_VoiceBubbleContent> {
                       color: (i / bars.length) <= _progress
                           ? const Color(0xFFFF7F50)
                           : (widget.isUser
-                              ? const Color(0xFFC99B6A)
-                              : const Color(0xFFD6BE98)),
+                                ? const Color(0xFFC99B6A)
+                                : const Color(0xFFD6BE98)),
                     ),
                   ),
                   if (i < bars.length - 1) const SizedBox(width: 2.5),
@@ -2348,8 +2461,9 @@ class _Bubble extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: Column(
-        crossAxisAlignment:
-            isUser ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+        crossAxisAlignment: isUser
+            ? CrossAxisAlignment.end
+            : CrossAxisAlignment.start,
         children: [
           Builder(
             builder: (bubbleContext) => GestureDetector(
@@ -2358,122 +2472,121 @@ class _Bubble extends StatelessWidget {
               onLongPress: onLongPress == null
                   ? null
                   : () {
-                      final box = bubbleContext.findRenderObject() as RenderBox?;
+                      final box =
+                          bubbleContext.findRenderObject() as RenderBox?;
                       if (box == null || !box.attached) return;
                       onLongPress!(box.localToGlobal(Offset.zero) & box.size);
                     },
-              child:
-Container(
-            constraints: const BoxConstraints(maxWidth: 256),
-            padding: EdgeInsets.symmetric(
-              horizontal: isVoice ? 12 : 15,
-              vertical: isVoice ? 10 : 11,
-            ),
-            decoration: BoxDecoration(
-              color: isUser ? const Color(0xFFFFE2D4) : const Color(0xFFFFF8E8),
-              borderRadius: radius,
-              border: highlightQuery.trim().isNotEmpty &&
-                      splitHighlightSegments(
-                        '${msg.text} ${msg.transcription ?? ''}',
-                        highlightQuery,
-                      ).any((s) => s.highlighted)
-                  ? Border.all(color: const Color(0xFFFFB534), width: 1.6)
-                  : isUser
-                  ? null
-                  : Border.all(color: const Color(0x24FFB534)),
-              boxShadow: const [
-                BoxShadow(
-                  color: Color(0x177A5A28),
-                  blurRadius: 10,
-                  offset: Offset(0, 3),
+              child: Container(
+                constraints: const BoxConstraints(maxWidth: 256),
+                padding: EdgeInsets.symmetric(
+                  horizontal: isVoice ? 12 : 15,
+                  vertical: isVoice ? 10 : 11,
                 ),
-              ],
-            ),
-            child: isVoice
-                ? Column(
-                    crossAxisAlignment: isUser
-                        ? CrossAxisAlignment.end
-                        : CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      _VoiceBubbleContent(
-                        duration: msg.voiceDuration,
-                        isUser: isUser,
-                        audioPath: msg.localAudioPath,
-                        waveform: msg.waveform,
-                      ),
-                      if (msg.transcription != null &&
-                          msg.transcription!.isNotEmpty) ...[
-                        const SizedBox(height: 7),
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 2),
-                          child: HighlightedText(
-                            msg.transcription!,
-                            query: highlightQuery,
-                            style: TextStyle(
-                              fontSize: 12.5,
-                              fontStyle: FontStyle.italic,
-                              fontWeight: FontWeight.w500,
-                              color: isUser
-                                  ? const Color(0xFF6E4A22)
-                                  : const Color(0xFF5A4A28),
-                              height: 1.35,
-                            ),
+                decoration: BoxDecoration(
+                  color: isUser
+                      ? const Color(0xFFFFE2D4)
+                      : const Color(0xFFFFF8E8),
+                  borderRadius: radius,
+                  border:
+                      highlightQuery.trim().isNotEmpty &&
+                          splitHighlightSegments(
+                            '${msg.text} ${msg.transcription ?? ''}',
+                            highlightQuery,
+                          ).any((s) => s.highlighted)
+                      ? Border.all(color: const Color(0xFFFFB534), width: 1.6)
+                      : isUser
+                      ? null
+                      : Border.all(color: const Color(0x24FFB534)),
+                  boxShadow: const [
+                    BoxShadow(
+                      color: Color(0x177A5A28),
+                      blurRadius: 10,
+                      offset: Offset(0, 3),
+                    ),
+                  ],
+                ),
+                child: isVoice
+                    ? Column(
+                        crossAxisAlignment: isUser
+                            ? CrossAxisAlignment.end
+                            : CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          _VoiceBubbleContent(
+                            duration: msg.voiceDuration,
+                            isUser: isUser,
+                            audioPath: msg.localAudioPath,
+                            waveform: msg.waveform,
                           ),
+                          if (msg.transcription != null &&
+                              msg.transcription!.isNotEmpty) ...[
+                            const SizedBox(height: 7),
+                            Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 2,
+                              ),
+                              child: HighlightedText(
+                                msg.transcription!,
+                                query: highlightQuery,
+                                style: TextStyle(
+                                  fontSize: 12.5,
+                                  fontStyle: FontStyle.italic,
+                                  fontWeight: FontWeight.w500,
+                                  color: isUser
+                                      ? const Color(0xFF6E4A22)
+                                      : const Color(0xFF5A4A28),
+                                  height: 1.35,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ],
+                      )
+                    : Text.rich(
+                        TextSpan(
+                          children: [
+                            for (final seg in splitHighlightSegments(
+                              msg.text,
+                              highlightQuery,
+                            ))
+                              TextSpan(
+                                text: seg.text,
+                                style: seg.highlighted
+                                    ? const TextStyle(
+                                        backgroundColor: Color(0xFFFFD978),
+                                        color: Color(0xFF3A3125),
+                                        fontWeight: FontWeight.w800,
+                                      )
+                                    : null,
+                              ),
+                            if (msg.isStreaming)
+                              const WidgetSpan(
+                                alignment: PlaceholderAlignment.middle,
+                                child: Padding(
+                                  padding: EdgeInsets.only(left: 4),
+                                  child: _BlinkingCursor(),
+                                ),
+                              ),
+                          ],
                         ),
-                      ],
-                    ],
-                  )
-                : Text.rich(
-                    TextSpan(
-                      children: [
-                        for (final seg in splitHighlightSegments(
-                          msg.text,
-                          highlightQuery,
-                        ))
-                          TextSpan(
-                            text: seg.text,
-                            style: seg.highlighted
-                                ? const TextStyle(
-                                    backgroundColor: Color(0xFFFFD978),
-                                    color: Color(0xFF3A3125),
-                                    fontWeight: FontWeight.w800,
-                                  )
-                                : null,
-                          ),
-                        if (msg.isStreaming)
-                          const WidgetSpan(
-                            alignment: PlaceholderAlignment.middle,
-                            child: Padding(
-                              padding: EdgeInsets.only(left: 4),
-                              child: _BlinkingCursor(),
-                            ),
-                          ),
-                      ],
-                    ),
-                    style: const TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                      color: _bubbleInk,
-                      height: 1.55,
-                      letterSpacing: -0.1,
-                    ),
-                  ),
-          ),
+                        style: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                          color: _bubbleInk,
+                          height: 1.55,
+                          letterSpacing: -0.1,
+                        ),
+                      ),
+              ),
             ),
           ),
           if (!isUser && isSpeaking) ...[
             const SizedBox(height: 6),
-            _AssistantVoicePill(
-              isSpeaking: true,
-              onStop: onCancelVoice,
-            ),
+            _AssistantVoicePill(isSpeaking: true, onStop: onCancelVoice),
           ] else if (!isUser && msg.audioPath != null) ...[
             const SizedBox(height: 5),
-            _AssistantVoicePill(
-              isSpeaking: false,
-              onReplay: onReplayVoice,
-            ),
+            _AssistantVoicePill(isSpeaking: false, onReplay: onReplayVoice),
           ],
           const SizedBox(height: 3),
           Text(
@@ -2567,11 +2680,7 @@ class _AssistantVoicePill extends StatelessWidget {
           child: const Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(
-                Icons.volume_up_rounded,
-                size: 14,
-                color: Color(0xFF7A6855),
-              ),
+              Icon(Icons.volume_up_rounded, size: 14, color: Color(0xFF7A6855)),
               SizedBox(width: 5),
               Text(
                 'Listen',
@@ -2711,4 +2820,3 @@ class _BlinkingCursorState extends State<_BlinkingCursor>
     );
   }
 }
-

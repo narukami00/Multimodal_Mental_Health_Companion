@@ -14,7 +14,12 @@ import '../profile/profile_controller.dart';
 /// The "what may Solace read" choices shown in onboarding. They are the same switches as in Permissions & privacy,
 /// so nothing is decided that can't be changed later, and leaving them off just means being asked at the moment it matters.
 class ReadingChoices extends StatelessWidget {
-  const ReadingChoices({required this.consent, this.phonePatterns, this.showMedia = true, super.key});
+  const ReadingChoices({
+    required this.consent,
+    this.phonePatterns,
+    this.showMedia = true,
+    super.key,
+  });
 
   final ConsentController consent;
 
@@ -37,8 +42,9 @@ class ReadingChoices extends StatelessWidget {
               icon: Icons.phone_android_rounded,
               color: const Color(0xFF4F8A52),
               title: 'Phone patterns',
-              detail: 'Daily screen time and pickups, read on this phone, to show trends and set gentle goals. '
-                  'Android asks you to switch on usage access.',
+              detail:
+                  'Screen time and pickups, read on this phone for trends and gentle goals. '
+                  'Android asks for usage access.',
               value: phone.status != PhonePatternsStatus.off,
               onChanged: (on) => on ? phone.turnOn() : phone.turnOff(),
             ),
@@ -47,9 +53,14 @@ class ReadingChoices extends StatelessWidget {
           if (showMedia) ..._mediaTiles(),
           const SizedBox(height: 10),
           const Text(
-            'Everything here is off until you say yes, and you can change it any time in Permissions & privacy.',
+            'All off until you say yes. Change any time in Permissions & privacy.',
             textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 12, height: 1.4, color: AppColors.mutedInk, fontWeight: FontWeight.w600),
+            style: TextStyle(
+              fontSize: 12,
+              height: 1.4,
+              color: AppColors.mutedInk,
+              fontWeight: FontWeight.w600,
+            ),
           ),
         ],
       ),
@@ -57,31 +68,35 @@ class ReadingChoices extends StatelessWidget {
   }
 
   List<Widget> _mediaTiles() => [
-          _ChoiceTile(
-            key: const ValueKey('onboarding-consent-voice'),
-            icon: Icons.graphic_eq_rounded,
-            color: const Color(0xFFD9674A),
-            title: 'Notice how I sound',
-            detail: 'Your words and voice are read once by your companion server to guess if an entry sounds low, tense or '
-                'upbeat. Never kept, and only a weak guess.',
-            value: consent.isGranted(ConsentKey.emotionEstimate),
-            onChanged: (on) => on ? consent.grant(ConsentKey.emotionEstimate) : consent.decline(ConsentKey.emotionEstimate),
-          ),
-          const SizedBox(height: 10),
-          _ChoiceTile(
-            key: const ValueKey('onboarding-consent-face'),
-            icon: Icons.face_retouching_natural_rounded,
-            color: const Color(0xFF6E73C8),
-            title: 'Notice my face in video',
-            detail: consent.isGranted(ConsentKey.emotionEstimate)
-                ? 'Only while the camera is on. Pictures are never saved, and you can have your face read on this phone '
-                    'instead of your server.'
-                : 'Needs "Notice how I sound" first. Only while the camera is on, and pictures are never saved.',
-            enabled: consent.isGranted(ConsentKey.emotionEstimate),
-            value: consent.isGranted(ConsentKey.faceFeatures),
-            onChanged: (on) => on ? consent.grant(ConsentKey.faceFeatures) : consent.decline(ConsentKey.faceFeatures),
-          ),
-        ];
+    _ChoiceTile(
+      key: const ValueKey('onboarding-consent-voice'),
+      icon: Icons.graphic_eq_rounded,
+      color: const Color(0xFFD9674A),
+      title: 'Notice how I sound',
+      detail:
+          'Your server reads your words and voice once to guess if an entry sounds low, tense or upbeat. '
+          'Never kept; a weak guess.',
+      value: consent.isGranted(ConsentKey.emotionEstimate),
+      onChanged: (on) => on
+          ? consent.grant(ConsentKey.emotionEstimate)
+          : consent.decline(ConsentKey.emotionEstimate),
+    ),
+    const SizedBox(height: 10),
+    _ChoiceTile(
+      key: const ValueKey('onboarding-consent-face'),
+      icon: Icons.face_retouching_natural_rounded,
+      color: const Color(0xFF6E73C8),
+      title: 'Notice my face in video',
+      detail: consent.isGranted(ConsentKey.emotionEstimate)
+          ? 'Only with the camera on. Pictures are never saved. Can be read on this phone instead of your server.'
+          : 'Needs "Notice how I sound" first. Only with the camera on; pictures are never saved.',
+      enabled: consent.isGranted(ConsentKey.emotionEstimate),
+      value: consent.isGranted(ConsentKey.faceFeatures),
+      onChanged: (on) => on
+          ? consent.grant(ConsentKey.faceFeatures)
+          : consent.decline(ConsentKey.faceFeatures),
+    ),
+  ];
 }
 
 class _ChoiceTile extends StatelessWidget {
@@ -114,17 +129,38 @@ class _ChoiceTile extends StatelessWidget {
         child: Row(
           children: [
             DecoratedBox(
-              decoration: BoxDecoration(color: color.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(13)),
-              child: Padding(padding: const EdgeInsets.all(10), child: Icon(icon, color: color, size: 21)),
+              decoration: BoxDecoration(
+                color: color.withValues(alpha: 0.14),
+                borderRadius: BorderRadius.circular(13),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.all(10),
+                child: Icon(icon, color: color, size: 21),
+              ),
             ),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(title, style: const TextStyle(color: AppColors.ink, fontSize: 14, fontWeight: FontWeight.w800)),
+                  Text(
+                    title,
+                    style: const TextStyle(
+                      color: AppColors.ink,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
                   const SizedBox(height: 2),
-                  Text(detail, style: const TextStyle(color: AppColors.mutedInk, fontSize: 12, height: 1.35, fontWeight: FontWeight.w600)),
+                  Text(
+                    detail,
+                    style: const TextStyle(
+                      color: AppColors.mutedInk,
+                      fontSize: 12,
+                      height: 1.35,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -139,7 +175,13 @@ class _ChoiceTile extends StatelessWidget {
 /// Offers the downloads that let voice and video journals work without the server. Optional: it says plainly that the
 /// download needs the companion server to be on right now, and that it can wait.
 class OfflineModelChoices extends StatelessWidget {
-  const OfflineModelChoices({this.speech, this.face, this.choice, this.offerFace = true, super.key});
+  const OfflineModelChoices({
+    this.speech,
+    this.face,
+    this.choice,
+    this.offerFace = true,
+    super.key,
+  });
 
   final ModelPackStore? speech;
   final ModelPackStore? face;
@@ -154,7 +196,9 @@ class OfflineModelChoices extends StatelessWidget {
     return Column(
       children: [
         OnDeviceModelsPanel(
-          key: ValueKey('models-panel-face-$offerFace'), // its rows are fixed when it starts, so a new set is a new panel
+          key: ValueKey(
+            'models-panel-face-$offerFace',
+          ), // its rows are fixed when it starts, so a new set is a new panel
           rows: [
             OnDeviceModelRow(
               store: speech ?? PhoneSpeech.store,
@@ -162,11 +206,14 @@ class OfflineModelChoices extends StatelessWidget {
               icon: Icons.graphic_eq_rounded,
               color: const Color(0xFFD9674A),
               title: 'Offline transcription',
-              offer: 'Writes your recordings down on this phone, with no server. About ${SttModelStore.approximateMegabytes} MB.',
-              onText: () => 'Ready. Voice and video journals can be written down without the server.',
+              offer:
+                  'Writes recordings down on this phone, no server. About ${SttModelStore.approximateMegabytes} MB.',
+              onText: () =>
+                  'Ready. Voice and video entries work without the server.',
               removeTitle: 'Remove offline transcription?',
-              removeBody: 'Voice and video journals will then wait for the companion server to be written down. '
-                  'You can download it again any time.',
+              removeBody:
+                  'Voice and video entries will wait for the server to write them down. '
+                  'Download again any time.',
             ),
             if (offerFace && PhoneFace.pipelineReady)
               OnDeviceModelRow(
@@ -175,13 +222,15 @@ class OfflineModelChoices extends StatelessWidget {
                 icon: Icons.face_retouching_natural_rounded,
                 color: const Color(0xFF6E73C8),
                 title: 'Read my face on this phone',
-                offer: 'Only numbers about your face leave the phone, never pictures. About ${FaceModelStore.approximateMegabytes} MB.',
+                offer:
+                    'Only numbers about your face leave the phone, never pictures. About ${FaceModelStore.approximateMegabytes} MB.',
                 onText: () => faceChoice.place == FaceReadingPlace.phone
-                    ? 'Ready. Your face is read on this phone and only numbers leave it.'
-                    : 'On this phone, but your server still reads your face: switch in Permissions & privacy.',
+                    ? 'Ready. Your face is read on this phone; only numbers leave it.'
+                    : 'On this phone, but your server still reads your face. Switch in Permissions & privacy.',
                 removeTitle: 'Remove the camera models?',
-                removeBody: 'Your face will then be read by the companion server, with the video frames sent to it. '
-                    'You can download the models again any time.',
+                removeBody:
+                    'Your server will read your face, with video frames sent to it. '
+                    'Download again any time.',
                 onInstalled: () => faceChoice.set(FaceReadingPlace.phone),
                 onRemoved: () => faceChoice.set(FaceReadingPlace.server),
               ),
@@ -189,10 +238,14 @@ class OfflineModelChoices extends StatelessWidget {
         ),
         const SizedBox(height: 10),
         const Text(
-          'Downloaded once from your own companion server, so it needs to be on right now. Not now? You can get these any time in '
-          'Permissions & privacy.',
+          'Downloads once from your companion server, so it must be on now. Not now? Get them later in Permissions & privacy.',
           textAlign: TextAlign.center,
-          style: TextStyle(fontSize: 12, height: 1.4, color: AppColors.mutedInk, fontWeight: FontWeight.w600),
+          style: TextStyle(
+            fontSize: 12,
+            height: 1.4,
+            color: AppColors.mutedInk,
+            fontWeight: FontWeight.w600,
+          ),
         ),
       ],
     );
@@ -211,7 +264,10 @@ class ReminderChoice extends StatelessWidget {
       listenable: controller,
       builder: (context, _) {
         final profile = controller.profile;
-        final time = TimeOfDay(hour: (profile.reminderMinutes ~/ 60) % 24, minute: profile.reminderMinutes % 60).format(context);
+        final time = TimeOfDay(
+          hour: (profile.reminderMinutes ~/ 60) % 24,
+          minute: profile.reminderMinutes % 60,
+        ).format(context);
         return Card(
           margin: EdgeInsets.zero,
           child: Padding(
@@ -219,20 +275,34 @@ class ReminderChoice extends StatelessWidget {
             child: Row(
               children: [
                 DecoratedBox(
-                  decoration: BoxDecoration(color: AppColors.amber.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(13)),
+                  decoration: BoxDecoration(
+                    color: AppColors.amber.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(13),
+                  ),
                   child: Padding(
                     padding: const EdgeInsets.all(10),
-                    child: Icon(profile.reminderEnabled ? Icons.check_circle_outline_rounded : Icons.notifications_none_rounded, color: AppColors.amber, size: 21),
+                    child: Icon(
+                      profile.reminderEnabled
+                          ? Icons.check_circle_outline_rounded
+                          : Icons.notifications_none_rounded,
+                      color: AppColors.amber,
+                      size: 21,
+                    ),
                   ),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(
                     profile.reminderEnabled
-                        ? 'Reminder set for $time every day. You can change or stop it in Settings.'
-                        : 'One gentle nudge a day, at a time you pick. Optional, and easy to stop.',
+                        ? 'Set for $time daily. Change or stop it in Settings.'
+                        : 'One gentle nudge a day, at a time you pick. Optional.',
                     key: const ValueKey('onboarding-reminder-status'),
-                    style: const TextStyle(color: AppColors.ink, fontSize: 12.5, fontWeight: FontWeight.w700, height: 1.35),
+                    style: const TextStyle(
+                      color: AppColors.ink,
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                      height: 1.35,
+                    ),
                   ),
                 ),
               ],

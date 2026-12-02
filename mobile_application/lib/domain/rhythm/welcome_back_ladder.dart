@@ -53,22 +53,26 @@ abstract final class WelcomeBackLadder {
 
   /// The welcome line, or null when nothing should be said. [name] is used if there is one; [reminderPaused] adds the
   /// honest note that the daily reminder was switched off while they were away.
-  static String? message(ReturnTier tier, {String? name, bool reminderPaused = false}) {
+  static String? message(
+    ReturnTier tier, {
+    String? name,
+    bool reminderPaused = false,
+  }) {
     final first = name?.trim().split(RegExp(r'\s+')).first ?? '';
     final who = first.isEmpty ? '' : ', $first';
     switch (tier) {
       case ReturnTier.none:
         return null;
       case ReturnTier.brief:
-        return 'Welcome back$who. No catch-up needed. Whenever you are ready, one word is enough.';
+        return 'Welcome back$who. No catch-up needed. One word is enough.';
       case ReturnTier.week:
-        return 'Good to see you$who. It has been a little while, and that is okay. Start as small as you like.';
+        return 'Good to see you$who. Start as small as you like.';
       case ReturnTier.longAway:
-        return 'Welcome back$who. Life gets full. No catch-up needed, and everything you wrote is still here.'
-            '${reminderPaused ? ' Your reminder is paused until you turn it back on.' : ''}';
+        return 'Welcome back$who. No catch-up needed; your entries are still here.'
+            '${reminderPaused ? ' Reminder paused until you turn it back on.' : ''}';
       case ReturnTier.freshStart:
-        return 'A fresh start$who, whenever you want one. No catch-up needed: your journal is just as you left it.'
-            '${reminderPaused ? ' Your reminder is paused until you turn it back on.' : ''}';
+        return 'A fresh start$who, whenever you want one. Your journal is just as you left it.'
+            '${reminderPaused ? ' Reminder paused until you turn it back on.' : ''}';
     }
   }
 

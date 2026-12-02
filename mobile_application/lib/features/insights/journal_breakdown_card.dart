@@ -35,7 +35,7 @@ class JournalBreakdownCard extends StatelessWidget {
     final energy = b.energyWord;
     final dominant = b.dominantWord;
     final overall = [
-      if (lean != null) 'Overall your entries read $lean',
+      if (lean != null) 'Overall: $lean',
       if (energy != null) '$energy energy',
     ].join(', ');
     return InsightCard(
@@ -49,11 +49,21 @@ class JournalBreakdownCard extends StatelessWidget {
               children: [
                 TextSpan(
                   text: '${b.total}',
-                  style: const TextStyle(fontSize: 34, height: 1.1, fontWeight: FontWeight.w800, color: insightInk),
+                  style: const TextStyle(
+                    fontSize: 34,
+                    height: 1.1,
+                    fontWeight: FontWeight.w800,
+                    color: insightInk,
+                  ),
                 ),
                 TextSpan(
-                  text: ' ${b.total == 1 ? 'entry' : 'entries'} in the last ${b.days} days',
-                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: insightSoft),
+                  text:
+                      ' ${b.total == 1 ? 'entry' : 'entries'} in the last ${b.days} days',
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: insightSoft,
+                  ),
                 ),
               ],
             ),
@@ -70,12 +80,23 @@ class JournalBreakdownCard extends StatelessWidget {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Container(width: 9, height: 9, decoration: BoxDecoration(color: colorForWord(dominant), shape: BoxShape.circle)),
+                  Container(
+                    width: 9,
+                    height: 9,
+                    decoration: BoxDecoration(
+                      color: colorForWord(dominant),
+                      shape: BoxShape.circle,
+                    ),
+                  ),
                   const SizedBox(width: 7),
                   Flexible(
                     child: Text(
                       'Mostly ${dominant.toLowerCase()}',
-                      style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: insightInk),
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w800,
+                        color: insightInk,
+                      ),
                     ),
                   ),
                 ],
@@ -88,7 +109,8 @@ class JournalBreakdownCard extends StatelessWidget {
             Column(
               children: [
                 for (final mode in CaptureMode.values) ...[
-                  if (mode != CaptureMode.values.first) const SizedBox(height: 8),
+                  if (mode != CaptureMode.values.first)
+                    const SizedBox(height: 8),
                   _ModeTile(
                     key: ValueKey('journal-mode-${mode.name}'),
                     icon: modeIcon(mode),
@@ -105,7 +127,8 @@ class JournalBreakdownCard extends StatelessWidget {
             Row(
               children: [
                 for (final mode in CaptureMode.values) ...[
-                  if (mode != CaptureMode.values.first) const SizedBox(width: 8),
+                  if (mode != CaptureMode.values.first)
+                    const SizedBox(width: 8),
                   Expanded(
                     child: _ModeTile(
                       key: ValueKey('journal-mode-${mode.name}'),
@@ -122,11 +145,16 @@ class JournalBreakdownCard extends StatelessWidget {
           const SizedBox(height: 18),
           const Text(
             'HOW THEY READ',
-            style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, letterSpacing: 1.2, color: insightMuted),
+            style: TextStyle(
+              fontSize: 10.5,
+              fontWeight: FontWeight.w800,
+              letterSpacing: 1.2,
+              color: insightMuted,
+            ),
           ),
           const SizedBox(height: 8),
           if (b.read == 0)
-            const InsightBody('None of these entries has been read for how it felt yet.')
+            const InsightBody('None read for how they felt yet.')
           else ...[
             ClipRRect(
               borderRadius: BorderRadius.circular(8),
@@ -135,7 +163,10 @@ class JournalBreakdownCard extends StatelessWidget {
                 children: [
                   for (final w in JournalBreakdown.wordOrder)
                     if ((b.moodCounts[w] ?? 0) > 0)
-                      Expanded(flex: b.moodCounts[w]!, child: Container(height: 14, color: colorForWord(w))),
+                      Expanded(
+                        flex: b.moodCounts[w]!,
+                        child: Container(height: 14, color: colorForWord(w)),
+                      ),
                 ],
               ),
             ),
@@ -149,13 +180,31 @@ class JournalBreakdownCard extends StatelessWidget {
                     Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Container(width: 8, height: 8, decoration: BoxDecoration(color: colorForWord(w), shape: BoxShape.circle)),
+                        Container(
+                          width: 8,
+                          height: 8,
+                          decoration: BoxDecoration(
+                            color: colorForWord(w),
+                            shape: BoxShape.circle,
+                          ),
+                        ),
                         const SizedBox(width: 6),
-                        Text(w, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: insightSoft)),
+                        Text(
+                          w,
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: insightSoft,
+                          ),
+                        ),
                         const SizedBox(width: 4),
                         Text(
                           '${b.moodCounts[w]}',
-                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: insightMuted),
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w800,
+                            color: insightMuted,
+                          ),
                         ),
                       ],
                     ),
@@ -166,7 +215,11 @@ class JournalBreakdownCard extends StatelessWidget {
               Text(
                 overall,
                 key: const ValueKey('journal-overall'),
-                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: insightSoft),
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  color: insightSoft,
+                ),
               ),
             ],
           ],
@@ -201,7 +254,10 @@ class _ModeTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.fromLTRB(12, 12, 12, 10),
-    decoration: BoxDecoration(color: const Color(0xFFFAF5E9), borderRadius: BorderRadius.circular(16)),
+    decoration: BoxDecoration(
+      color: const Color(0xFFFAF5E9),
+      borderRadius: BorderRadius.circular(16),
+    ),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -214,16 +270,36 @@ class _ModeTile extends StatelessWidget {
                 name,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: insightSoft),
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: insightSoft,
+                ),
               ),
             ),
             if (wide)
-              Text('$count', style: const TextStyle(fontSize: 22, height: 1.1, fontWeight: FontWeight.w800, color: insightInk)),
+              Text(
+                '$count',
+                style: const TextStyle(
+                  fontSize: 22,
+                  height: 1.1,
+                  fontWeight: FontWeight.w800,
+                  color: insightInk,
+                ),
+              ),
           ],
         ),
         if (!wide) ...[
           const SizedBox(height: 6),
-          Text('$count', style: const TextStyle(fontSize: 24, height: 1.1, fontWeight: FontWeight.w800, color: insightInk)),
+          Text(
+            '$count',
+            style: const TextStyle(
+              fontSize: 24,
+              height: 1.1,
+              fontWeight: FontWeight.w800,
+              color: insightInk,
+            ),
+          ),
         ],
         const SizedBox(height: 8),
         ClipRRect(
@@ -246,7 +322,11 @@ class _ModeTile extends StatelessWidget {
                     'reads ${lean!.toLowerCase()}',
                     maxLines: wide ? 2 : 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: insightMuted),
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: insightMuted,
+                    ),
                   ),
                 ),
         ),

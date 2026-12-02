@@ -335,7 +335,7 @@ void main() {
 
       expect(find.text('Notice your phone rhythm?'), findsOneWidget);
       expect(
-        find.textContaining('never reads what is inside an app'),
+        find.textContaining('Never reads inside an app'),
         findsOneWidget,
       );
       expect(find.textContaining('Nothing is sent anywhere'), findsOneWidget);
@@ -381,7 +381,7 @@ void main() {
 
       expect(find.text('On'), findsOneWidget);
       expect(
-        find.textContaining('Screen time and app categories stay on this phone'),
+        find.textContaining('Screen time and app kinds stay on this phone'),
         findsOneWidget,
       );
     });
@@ -413,7 +413,7 @@ void main() {
       await tester.tap(key('phone-patterns-turn-off'));
       await tester.pumpAndSettle();
 
-      expect(find.textContaining('Delete the 4 days'), findsOneWidget);
+      expect(find.textContaining('delete the 4 days'), findsOneWidget);
 
       await tester.tap(key('phone-patterns-keep'));
       await tester.pumpAndSettle();

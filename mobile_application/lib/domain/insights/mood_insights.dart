@@ -36,13 +36,18 @@ class MoodDay {
 }
 
 /// The last [days] days, oldest first, ending today. Always exactly [days] long.
-List<MoodDay> moodStrip(List<SessionRecord> sessions, DateTime now, {int days = 30}) {
+List<MoodDay> moodStrip(
+  List<SessionRecord> sessions,
+  DateTime now, {
+  int days = 30,
+}) {
   final byDay = <String, List<SessionRecord>>{};
   final unsureByDay = <String, List<SessionRecord>>{};
   final unreadByDay = <String, List<SessionRecord>>{};
   for (final session in sessions) {
     if (Moods.score(session.effectiveMood) == null) {
-      final isRead = session.reading != null ||
+      final isRead =
+          session.reading != null ||
           (session.moodReview?.status == MoodReviewStatus.noneFits &&
               session.isCurrentReadingReviewed);
       final target = isRead ? unsureByDay : unreadByDay;
@@ -56,8 +61,10 @@ List<MoodDay> moodStrip(List<SessionRecord> sessions, DateTime now, {int days = 
     for (var back = days - 1; back >= 0; back--)
       () {
         final day = DateTime(today.year, today.month, today.day - back);
-        final unsure = [...?unsureByDay[dayKey(day)]]..sort((a, b) => a.createdAt.compareTo(b.createdAt));
-        final unread = [...?unreadByDay[dayKey(day)]]..sort((a, b) => a.createdAt.compareTo(b.createdAt));
+        final unsure = [...?unsureByDay[dayKey(day)]]
+          ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
+        final unread = [...?unreadByDay[dayKey(day)]]
+          ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
         final entries = byDay[dayKey(day)];
         if (entries == null) {
           return MoodDay(
@@ -77,7 +84,10 @@ List<MoodDay> moodStrip(List<SessionRecord> sessions, DateTime now, {int days = 
         final top = counts.values.reduce((a, b) => a > b ? a : b);
         // Latest check-in among the most frequent words wins a tie.
         final word = Moods.values.firstWhere(
-          (m) => counts[m] == top && m.toLowerCase() == entries.last.effectiveMood!.trim().toLowerCase(),
+          (m) =>
+              counts[m] == top &&
+              m.toLowerCase() ==
+                  entries.last.effectiveMood!.trim().toLowerCase(),
           orElse: () => counts.entries.firstWhere((e) => e.value == top).key,
         );
         return MoodDay(
@@ -95,7 +105,10 @@ List<MoodDay> moodStrip(List<SessionRecord> sessions, DateTime now, {int days = 
 /// A plain summary of a strip: how many days have a mood and which word came up
 /// most. Null when there is nothing to say.
 String? moodStripSummary(List<MoodDay> strip) {
-  final withMood = [for (final d in strip) if (d.mood != null) d];
+  final withMood = [
+    for (final d in strip)
+      if (d.mood != null) d,
+  ];
   if (withMood.isEmpty) return null;
   final counts = <String, int>{};
   for (final d in withMood) {
@@ -108,8 +121,8 @@ String? moodStripSummary(List<MoodDay> strip) {
     });
   final top = ranked.first;
   final days = withMood.length;
-  return 'You checked in on $days of the last ${strip.length} days. '
-      '${Moods.display(top.key)} came up most, on ${top.value}.';
+  return 'Checked in on $days of the last ${strip.length} days. '
+      '${Moods.display(top.key)} most often, on ${top.value} ${top.value == 1 ? 'day' : 'days'}.';
 }
 
 /// What can honestly be said about late nights and the mood words on the days
@@ -129,11 +142,10 @@ class NightsAndMoods {
   final int usualNights;
   final int usualNightsLow;
 
+  /// Two short lines. The "together, not cause" caveat is shown beside them.
   String get text =>
-      'After $laterNights nights your phone went down later than usual, '
-      '$laterNightsLow of the next days had a lower mood word. After your usual '
-      'nights, $usualNightsLow of $usualNights did. These tended to coincide; '
-      'it does not mean one caused the other.';
+      'Later nights: $laterNights, lower mood after $laterNightsLow.\n'
+      'Usual nights: $usualNights, lower mood after $usualNightsLow.';
 }
 
 /// Pairs each finished night with the mood word chosen the next day.
@@ -162,19 +174,21 @@ NightsAndMoods? nightsAndMoods(
   final scoresByDay = <String, List<double>>{};
   for (final s in sessions) {
     final score = Moods.score(s.effectiveMood);
-    if (score != null) scoresByDay.putIfAbsent(dayKey(s.createdAt), () => []).add(score);
+    if (score != null) {
+      scoresByDay.putIfAbsent(dayKey(s.createdAt), () => []).add(score);
+    }
   }
 
   var later = 0, laterLow = 0, normal = 0, normalLow = 0;
   for (final entry in starts.entries) {
-    final next = dayKey(
-      DateTime.parse(entry.key).add(const Duration(days: 1)),
-    );
+    final next = dayKey(DateTime.parse(entry.key).add(const Duration(days: 1)));
     final scores = scoresByDay[next];
     if (scores == null) continue;
     final sorted = [...scores]..sort();
     final mid = sorted.length ~/ 2;
-    final day = sorted.length.isOdd ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+    final day = sorted.length.isOdd
+        ? sorted[mid]
+        : (sorted[mid - 1] + sorted[mid]) / 2;
     final low = day < 0;
     if (entry.value - usual >= laterByMinutes) {
       later++;
@@ -184,7 +198,9 @@ NightsAndMoods? nightsAndMoods(
       if (low) normalLow++;
     }
   }
-  if (later + normal < minDays || later < minEach || normal < minEach) return null;
+  if (later + normal < minDays || later < minEach || normal < minEach) {
+    return null;
+  }
   return NightsAndMoods(
     laterNights: later,
     laterNightsLow: laterLow,
@@ -258,7 +274,8 @@ MoodThroughTheDay? moodThroughTheDay(
   double gap = 0.25,
 }) {
   final counts = {
-    for (final part in DayPart.values) part: {for (final m in Moods.values) m: 0},
+    for (final part in DayPart.values)
+      part: {for (final m in Moods.values) m: 0},
   };
   for (final s in sessions) {
     if (Moods.score(s.effectiveMood) == null) continue;
@@ -269,7 +286,8 @@ MoodThroughTheDay? moodThroughTheDay(
     counts[part]![word] = counts[part]![word]! + 1;
   }
   final parts = [
-    for (final part in DayPart.values) DayPartMood(part: part, counts: counts[part]!),
+    for (final part in DayPart.values)
+      DayPartMood(part: part, counts: counts[part]!),
   ];
   final total = parts.fold<int>(0, (a, p) => a + p.total);
   if (total < minCheckIns) return null;
@@ -284,9 +302,8 @@ MoodThroughTheDay? moodThroughTheDay(
     if (difference >= gap && difference > best) {
       best = difference;
       noticing =
-          'In the ${p.part.lower}, ${p.heavier} of your ${p.total} check-ins '
-          'used ${Moods.display('Tender')} or ${Moods.display('Wobbly')}. In the rest of the day, $restHeavier of '
-          '$restTotal did.';
+          'In the ${p.part.lower}: ${p.heavier} of ${p.total} were '
+          '${Moods.display('Tender')} or ${Moods.display('Wobbly')}. Rest of day: $restHeavier of $restTotal.';
     }
   }
   return MoodThroughTheDay(parts: parts, noticing: noticing);

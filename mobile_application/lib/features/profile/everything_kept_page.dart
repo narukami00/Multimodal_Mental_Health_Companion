@@ -196,8 +196,8 @@ class EverythingKeptPage extends StatelessWidget {
       const Padding(
         padding: EdgeInsets.fromLTRB(4, 14, 4, 0),
         child: Text(
-          'Your choices, like sleep hours and preferences, are kept too. '
-          'Nothing leaves unless you switch it on in What Sol remembers.',
+          'Choices (sleep hours, preferences) are kept too. Nothing leaves '
+          'unless you switch it on in What Sol remembers.',
           style: TextStyle(
             fontSize: 11.5,
             fontWeight: FontWeight.w600,

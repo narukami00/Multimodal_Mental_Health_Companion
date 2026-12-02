@@ -16,9 +16,10 @@ import '../../core/widgets/visual_kit.dart';
 /// legal text. Nothing here has been reviewed by anyone.
 ///
 /// Deliberately restrained about claims. Every statement is something the code
-/// does today: local storage, optional online identity, no clinical claims. No encryption
-/// claims and no compliance claims, because those are not settled and a
-/// settings page is the last place to overstate them.
+/// does today: local storage encrypted on the device (AES-256-GCM with an Android
+/// Keystore key, see MainActivity.kt), optional online identity, no clinical claims.
+/// No compliance claims, because those are not settled and a settings page is the
+/// last place to overstate them.
 
 const _green = Color(0xFF4F9D76);
 const _blue = Color(0xFF6E73C8);
@@ -319,7 +320,7 @@ class AboutSolacePage extends StatelessWidget {
           _Line(
             Icons.edit_note_rounded,
             kitAmber,
-            'Brief check-ins and a journal of how you are.',
+            'Quick check-ins and a journal.',
             lead: 'Reflect',
           ),
           _Line(
@@ -337,13 +338,13 @@ class AboutSolacePage extends StatelessWidget {
           _Line(
             Icons.graphic_eq_rounded,
             kitCoral,
-            'Rough readings of how you sound, write or look, only if you allow them.',
+            'Rough mood readings from voice, text or camera, if you allow.',
             lead: 'Notice',
           ),
           _Line(
             Icons.park_outlined,
             _green,
-            'A forest that grows as you check in, and good moments you choose to keep.',
+            'A forest that grows with your check-ins.',
             lead: 'Grow',
           ),
         ]),
@@ -363,20 +364,20 @@ class AboutSolacePage extends StatelessWidget {
           _Line(
             Icons.phone_android_rounded,
             _green,
-            'Reflections, check-ins and settings work without an account. Email or Google sign-in is optional for online features.',
+            'Works without an account. Email or Google sign-in is optional.',
             lead: 'On this phone',
           ),
           _Line(
             Icons.cloud_queue_rounded,
             _blue,
-            'Conversations with Sol go to the companion service you connect '
-            'to. More about you goes only if you switch it on.',
+            'Chats with Sol go to your companion service. More about you '
+            'only if you switch it on.',
             lead: 'Sent to answer you',
           ),
           _Line(
             Icons.delete_outline_rounded,
             kitCoral,
-            'Delete any entry or conversation, or erase everything at once.',
+            'Delete any entry, or erase everything.',
             lead: 'Yours to remove',
           ),
         ]),
@@ -477,10 +478,7 @@ class TermsAndPrivacyPage extends StatelessWidget {
       title: 'Terms & privacy',
       subtitle: 'What is kept, where it goes, what you control.',
       children: [
-        const _DraftBanner(
-          'This describes what the app does today. The final terms are '
-          'written once the app is finished.',
-        ),
+        const _DraftBanner('Describes today\'s app. Final terms come later.'),
         const KitLabel('STAYS ON THIS PHONE'),
         const _Grid([
           _GridTile(Icons.edit_note_rounded, kitAmber, 'Check-ins and journal'),
@@ -497,8 +495,8 @@ class TermsAndPrivacyPage extends StatelessWidget {
         const Padding(
           padding: EdgeInsets.fromLTRB(4, 8, 4, 0),
           child: Text(
-            'With phone patterns on: daily totals of screen time, activity, an '
-            'estimated night and kinds of app. App names only if you choose.',
+            'Phone patterns on: daily screen time, activity, estimated night '
+            'and app kinds. App names only if you choose.',
             style: TextStyle(
               fontSize: 11.5,
               height: 1.4,
@@ -512,14 +510,13 @@ class TermsAndPrivacyPage extends StatelessWidget {
           _Line(
             Icons.chat_bubble_outline_rounded,
             _blue,
-            'Messages, and voice you send in a chat or call, so it can answer.',
+            'Messages and voice you send, so Sol can answer.',
             lead: 'To be answered',
           ),
           _Line(
             Icons.summarize_outlined,
             _blue,
-            'When a chat gets long, older messages go once more to write a '
-            'short note.',
+            'Long chats: older messages go once more to write a short note.',
             lead: 'To summarise',
           ),
         ]),
@@ -528,14 +525,13 @@ class TermsAndPrivacyPage extends StatelessWidget {
           _Line(
             Icons.notes_rounded,
             _green,
-            'A short note about how you like things.',
+            'A short note on your preferences.',
             lead: 'Your note',
           ),
           _Line(
             Icons.favorite_border_rounded,
             _green,
-            'Your few most recent kept moments. What Sol remembers shows them '
-            'word for word.',
+            'Your latest kept moments, shown word for word in What Sol remembers.',
             lead: 'Kept moments',
           ),
         ]),
@@ -582,8 +578,8 @@ class TermsAndPrivacyPage extends StatelessWidget {
           _Line(
             Icons.toggle_off_outlined,
             kitAmber,
-            'Turn each optional thing off. Everything Solace keeps lists each '
-            'kind and where to manage it.',
+            'Turn off any optional item. Everything Solace keeps lists where '
+            'to manage it.',
           ),
         ]),
         const KitLabel('STILL TO WRITE'),
@@ -623,101 +619,104 @@ class FaqPage extends StatelessWidget {
           color: kitCoral,
           question: 'Is Solace a replacement for therapy?',
           answer:
-              'No. It is a reflection tool and cannot diagnose or treat '
-              'anything. If you are in crisis, please use the support page.',
+              'No. It is a reflection tool and cannot diagnose or treat. '
+              'In crisis, use the support page.',
         ),
         _Faq(
           icon: Icons.phone_android_rounded,
           color: _green,
           question: 'Where are my reflections stored?',
           answer:
-              'On this device, encrypted. An optional account identifies you to online features; signing in does not '
-              'upload or restore your history. Conversations with Sol are sent to the companion server to be answered.',
+              'On this device. An optional account identifies you to online '
+              'features; signing in does not upload or restore history. Chats '
+              'with Sol go to the companion server to be answered.',
         ),
         _Faq(
           icon: Icons.dns_outlined,
           color: _blue,
           question: 'What is the companion server?',
           answer:
-              'The computer that runs Sol\'s conversations, voice calls and emotion readings. It can be your own '
-              'computer on your network. Without it, check-ins, journals, suggestions and the forest all still work.',
+              'Runs Sol\'s chats, voice calls and emotion readings. Can be your '
+              'own computer. Without it, check-ins, journals, suggestions and '
+              'the forest still work.',
         ),
         _Faq(
           icon: Icons.graphic_eq_rounded,
           color: kitCoral,
           question: 'How accurate are the emotion readings?',
           answer:
-              'They are rough estimates, not facts. They are fairly good on clear speech and much less sure in '
-              'everyday conversation, so the app stays quiet when it is unsure and Sol only uses them as soft hints. '
-              'You can correct any reading, or turn readings off in What Sol remembers.',
+              'Rough estimates, not facts. Better on clear speech, less sure in '
+              'everyday talk, so the app stays quiet when unsure. Sol uses them '
+              'only as soft hints. Correct any reading, or turn readings off in '
+              'What Sol remembers.',
         ),
         _Faq(
           icon: Icons.videocam_off_outlined,
           color: _blue,
           question: 'Does the camera record me?',
           answer:
-              'No. Only if you allow it, live frames are read in memory to estimate emotion and are never saved as '
-              'pictures or video. Turn it off any time in What Sol remembers.',
+              'No. If you allow it, live frames are read in memory and never '
+              'saved as pictures or video. Turn it off in What Sol remembers.',
         ),
         _Faq(
           icon: Icons.bookmark_border_rounded,
           color: kitAmber,
           question: 'What are moments?',
           answer:
-              'Good things you mentioned. Sol may ask whether you want to keep one; nothing is saved unless you say '
-              'yes, and you can delete any moment. Sol never offers to keep anything about health, loss or money.',
+              'Good things you mentioned. Sol asks before keeping one; nothing '
+              'is saved unless you say yes. Delete any moment. Never about '
+              'health, loss or money.',
         ),
         _Faq(
           icon: Icons.park_outlined,
           color: _green,
           question: 'How does the forest grow?',
           answer:
-              'Each check-in waters it, and a voice or video journal waters it a little more. Days away never make '
-              'it smaller, and deleting an entry does not take any growth back.',
+              'Check-ins water it; voice or video journals water it more. Days '
+              'away never shrink it, and deleting an entry takes no growth back.',
         ),
         _Faq(
           icon: Icons.lightbulb_outline_rounded,
           color: kitAmber,
           question: 'Why am I seeing this suggestion?',
           answer:
-              'In your first two weeks of use, ideas are a varied tour, nudged by your answers to the short check. '
-              'After that they follow what has helped you. The How Solace decides page explains the reasoning and '
-              'lists anything currently withheld.',
+              'First two weeks: a varied tour, nudged by your check answers. '
+              'After that, ideas follow what has helped. How Solace decides '
+              'explains why, and lists what is withheld.',
         ),
         _Faq(
           icon: Icons.replay_rounded,
           color: kitCoral,
           question: 'I said I did not want something. Why is it still here?',
           answer:
-              'A "not now" is remembered for a while and then the idea may return. To keep a kind of idea out for '
-              'good, add it to Never suggest in your preferences.',
+              '"Not now" is remembered for a while, then the idea may return. '
+              'For good, add it to Never suggest in preferences.',
         ),
         _Faq(
           icon: Icons.notifications_paused_outlined,
           color: _blue,
           question: 'Why did my reminder stop?',
           answer:
-              'If Solace has not been opened for two weeks, the daily reminder goes quiet on its own, so you are not '
-              'nudged while you are away. Turn it back on in the reminder settings whenever you like.',
+              'After two weeks unopened, the daily reminder goes quiet on its '
+              'own. Turn it back on in reminder settings.',
         ),
         _Faq(
           icon: Icons.wifi_off_rounded,
           color: _blue,
           question: 'Does Solace work offline?',
           answer:
-              'Reflection, check-in and written journals work offline. Voice and '
-              'video journals do too, once you have downloaded the offline '
-              'models (Permissions & privacy): they are kept on your phone '
-              'and read when your companion server is back. A live '
-              'conversation needs a connection.',
+              'Check-ins and written journals work offline. Voice and video '
+              'journals too, once offline models are downloaded (Permissions & '
+              'privacy); they wait on your phone for the companion server. '
+              'Live chat needs a connection.',
         ),
         _Faq(
           icon: Icons.ios_share_rounded,
           color: _green,
           question: 'Can I take my data somewhere else, or delete it all?',
           answer:
-              'Yes. Export gives you a formatted journal or a complete backup you can bring back on a new phone. '
-              'Erase everything removes all of it from this phone and starts fresh.',
+              'Yes. Export a journal or a full backup for a new phone. Erase '
+              'everything removes it all from this phone.',
         ),
         _Faq(
           icon: Icons.code_rounded,

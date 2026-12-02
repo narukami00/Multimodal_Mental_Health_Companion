@@ -45,7 +45,7 @@ class DayRhythm {
         'phone down ${clockLabel(sleepStartMinute!)}, up ${clockLabel(sleepEndMinute!)}',
       );
     }
-    if (parts.isEmpty) return 'Your screen was on for about ${durationLabel(totalMinutes)}.';
+    if (parts.isEmpty) return 'Screen on about ${durationLabel(totalMinutes)}.';
     final text = parts.join(', ');
     return '${text[0].toUpperCase()}${text.substring(1)}.';
   }
@@ -89,7 +89,11 @@ DayRhythm? dayRhythm(
   if (recent.length >= minUsualDays) {
     usual = [
       for (var h = 0; h < 24; h++)
-        (median([for (final r in recent) r.hourlyActiveMinutes![h].toDouble()]) ?? 0) / 60,
+        (median([
+                  for (final r in recent) r.hourlyActiveMinutes![h].toDouble(),
+                ]) ??
+                0) /
+            60,
     ];
   }
 

@@ -29,7 +29,7 @@ void main() {
   testWidgets('says what will fill it, and shows nothing invented', (tester) async {
     await pump(tester);
 
-    expect(find.text('Good moments will gather here'), findsOneWidget);
+    expect(find.text('Good moments gather here'), findsOneWidget);
     expect(find.byKey(const ValueKey('moments-list')), findsNothing);
   });
 

@@ -89,9 +89,8 @@ class ProfileInsightsPage extends StatelessWidget {
                   KitCard(child: _never()),
                   const SizedBox(height: 18),
                   const Text(
-                    'Your choices and phone patterns stay on this device. '
-                    'Sol is told only what you switch on in What Sol '
-                    'remembers.',
+                    'Choices and phone patterns stay on this device. Sol only '
+                    'hears what you switch on in What Sol remembers.',
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       fontSize: 11.5,
@@ -146,9 +145,7 @@ class ProfileInsightsPage extends StatelessWidget {
             child: _InfoRow(
               icon: Icons.hourglass_empty_rounded,
               color: kitAmber,
-              text:
-                  'No ideas answered yet. Accept or turn down a few and '
-                  'this fills in.',
+              text: 'No ideas answered yet. Accept or turn down a few.',
             ),
           ),
         const SizedBox(height: 10),
@@ -191,10 +188,9 @@ class ProfileInsightsPage extends StatelessWidget {
             icon: Icons.route_rounded,
             color: _green,
             text:
-                'You are in the gentle starter tour: short, easy ideas '
-                'while Solace learns what fits. '
+                'Starter tour: short, easy ideas while Solace learns. '
                 '${engine.daysLeftOfStarterTour} '
-                '${engine.daysLeftOfStarterTour == 1 ? 'day remains' : 'days remain'}.',
+                '${engine.daysLeftOfStarterTour == 1 ? 'day' : 'days'} left.',
           ),
         ] else ...[
           _Meter(
@@ -207,9 +203,8 @@ class ProfileInsightsPage extends StatelessWidget {
             icon: Icons.explore_outlined,
             color: _blue,
             text:
-                'Roughly ${(engine.exploreShare * 100).round()}% of recent '
-                'ideas were new to you, against a target of about '
-                '${(engine.exploreTargetShare * 100).round()}%.',
+                'Recently ${(engine.exploreShare * 100).round()}% new to you; '
+                'target about ${(engine.exploreTargetShare * 100).round()}%.',
           ),
         ],
         const SizedBox(height: 12),
@@ -217,7 +212,7 @@ class ProfileInsightsPage extends StatelessWidget {
           const _InfoRow(
             icon: Icons.verified_outlined,
             color: kitAmber,
-            text: 'Enough good days to offer from experience:',
+            text: 'Ready to offer from experience:',
           ),
           const SizedBox(height: 8),
           Wrap(
@@ -232,18 +227,14 @@ class ProfileInsightsPage extends StatelessWidget {
           const _InfoRow(
             icon: Icons.verified_outlined,
             color: kitMuted,
-            text:
-                'No type has enough history yet to be offered from '
-                'experience. Ideas are still being explored.',
+            text: 'No type has enough history yet. Still exploring.',
           ),
         if (engine.effortCapped) ...[
           const SizedBox(height: 12),
           const _InfoRow(
             icon: Icons.speed_rounded,
             color: kitCoral,
-            text:
-                'A recent "too hard" keeps ideas gentle for a couple of '
-                'weeks.',
+            text: 'A recent "too hard" keeps ideas gentle for two weeks.',
           ),
         ],
       ],
@@ -255,9 +246,7 @@ class ProfileInsightsPage extends StatelessWidget {
       return const _InfoRow(
         icon: Icons.visibility_outlined,
         color: _green,
-        text:
-            'Nothing is hidden. Everything in the library can currently be '
-            'offered.',
+        text: 'Nothing hidden. The whole library can be offered.',
       );
     }
     return Column(
@@ -268,9 +257,9 @@ class ProfileInsightsPage extends StatelessWidget {
             icon: Icons.visibility_off_outlined,
             color: kitCoral,
             text:
-                'You asked not to see: '
+                'Asked not to see: '
                 '${profile.neverSuggestedTypes.join(', ')}. '
-                'Those stay out until you change your baseline.',
+                'Stays out until your baseline changes.',
           ),
         if (profile.shelvedActivities.isNotEmpty) ...[
           if (profile.neverSuggestedTypes.isNotEmpty)
@@ -278,7 +267,7 @@ class ProfileInsightsPage extends StatelessWidget {
           const _InfoRow(
             icon: Icons.inventory_2_outlined,
             color: kitMuted,
-            text: 'Turned down three times, so no longer offered:',
+            text: 'Turned down three times, now shelved:',
           ),
           const SizedBox(height: 8),
           Wrap(
@@ -302,16 +291,16 @@ class ProfileInsightsPage extends StatelessWidget {
           icon: Icons.schedule_rounded,
           color: _blue,
           text:
-              'Time of day and the sleep hours you gave. Late, or soon '
-              'after waking, ideas get smaller and gentler.',
+              'Time of day and your sleep hours. Late or just after waking, '
+              'ideas get smaller and gentler.',
         ),
         const SizedBox(height: 12),
         const _InfoRow(
           icon: Icons.mood_outlined,
           color: kitAmber,
           text:
-              'Your latest mood word and how the last few days felt. A '
-              'lower stretch means shorter ideas first.',
+              'Your latest mood word and recent days. A lower stretch means '
+              'shorter ideas first.',
         ),
         if (signals.phonePatterns == PhoneSignal.on) ...[
           const SizedBox(height: 12),
@@ -319,8 +308,8 @@ class ProfileInsightsPage extends StatelessWidget {
             icon: Icons.phone_android_rounded,
             color: _green,
             text:
-                'A short night, estimated from phone use, can count too. '
-                'It only ever makes ideas gentler.',
+                'A short night from phone use can count too. It only makes '
+                'ideas gentler.',
           ),
         ],
         const SizedBox(height: 12),
@@ -328,8 +317,8 @@ class ProfileInsightsPage extends StatelessWidget {
           icon: Icons.info_outline_rounded,
           color: kitMuted,
           text:
-              'A rough reading and a nudge, never a diagnosis. With only '
-              'the clock to go on, Solace says so.',
+              'A rough reading and a nudge, never a diagnosis. With only the '
+              'clock to go on, Solace says so.',
         ),
       ],
     );
@@ -345,14 +334,13 @@ class ProfileInsightsPage extends StatelessWidget {
       PhoneSignal.needsAccess => (
         'Needs access',
         kitCoral,
-        'You said yes, but Android usage access is off for Solace, so '
-            'nothing is being read.',
+        'Allowed, but Android usage access is off. Nothing is read.',
       ),
       PhoneSignal.on => (
         'On',
         _green,
-        'On. Solace reads screen time, when you are active, an estimated '
-            'night and kinds of app. It stays on this phone.',
+        'On. Reads screen time, active hours, estimated night and app '
+            'kinds. Stays on this phone.',
       ),
     };
     return Column(
@@ -382,17 +370,15 @@ class ProfileInsightsPage extends StatelessWidget {
           icon: Icons.chat_bubble_outline_rounded,
           color: kitAmber,
           text:
-              'If several patterns shift together, Solace may ask once '
-              'whether anything is going on. At most weekly, and you can '
-              'turn it off.',
+              'If several patterns shift, Solace may ask once if anything is '
+              'going on. Weekly at most; can be turned off.',
         ),
         const SizedBox(height: 10),
         const _InfoRow(
           icon: Icons.apps_rounded,
           color: _green,
           text:
-              'Only totals for kinds of app are kept, not app names, unless '
-              'you choose that.',
+              'Only app-kind totals are kept, not app names, unless you choose.',
         ),
       ],
     );
@@ -407,8 +393,8 @@ class ProfileInsightsPage extends StatelessWidget {
           icon: Icons.favorite_border_rounded,
           color: kitCoral,
           text:
-              'Solace may ask whether to remember something good. Only '
-              'your yes keeps it, and hard topics are never offered.',
+              'Solace may ask to remember something good. Only your yes keeps '
+              'it; hard topics are never offered.',
         ),
         const SizedBox(height: 12),
         _InfoRow(
@@ -427,8 +413,7 @@ class ProfileInsightsPage extends StatelessWidget {
           color: signals.snippetShared ? _blue : kitMuted,
           text: signals.snippetShared
               ? 'Sol is told a short note about how you like things.'
-              : 'Sol is not told anything about you beyond the conversation '
-                    'itself.',
+              : 'Sol is told nothing beyond the conversation.',
         ),
         const SizedBox(height: 12),
         _InfoRow(
@@ -445,8 +430,8 @@ class ProfileInsightsPage extends StatelessWidget {
           icon: Icons.manage_search_rounded,
           color: kitMuted,
           text:
-              'What Sol remembers shows exactly what would be sent, and is '
-              'where you change or delete any of it.',
+              'What Sol remembers shows what would be sent, and where to change '
+              'or delete it.',
         ),
       ],
     );
@@ -459,17 +444,15 @@ class ProfileInsightsPage extends StatelessWidget {
         _InfoRow(
           icon: Icons.apps_outage_rounded,
           color: kitCoral,
-          text:
-              'What is inside your other apps or messages, and where you '
-              'are.',
+          text: 'Other apps or messages, and where you are.',
         ),
         SizedBox(height: 12),
         _InfoRow(
           icon: Icons.mic_off_outlined,
           color: kitCoral,
           text:
-              'Your microphone or camera, except when you start a voice or '
-              'video check-in, send a voice message, or make a call.',
+              'Microphone or camera, except during a voice or video check-in, '
+              'voice message or call.',
         ),
         SizedBox(height: 12),
         _InfoRow(
@@ -488,9 +471,9 @@ class ProfileInsightsPage extends StatelessWidget {
           icon: Icons.sentiment_neutral_rounded,
           color: kitCoral,
           text:
-              'Emotion read from your words or voice. Labels on an entry '
-              'are placeholders and shape nothing. If that changes, it will '
-              'be explained here and be yours to switch off first.',
+              'Emotion from your words or voice. Entry labels are placeholders '
+              'that shape nothing. Any change would be explained here first, '
+              'and be yours to switch off.',
         ),
       ],
     );
@@ -682,7 +665,7 @@ class _AfterTrying extends StatelessWidget {
         const Padding(
           padding: EdgeInsets.fromLTRB(4, 8, 4, 0),
           child: Text(
-            'Skipping the question never counts as it not working.',
+            'Skipping never counts as it not working.',
             style: TextStyle(
               fontSize: 11.5,
               fontWeight: FontWeight.w600,
@@ -729,7 +712,7 @@ class _TryItState extends State<_TryIt> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Text(
-            'Pretend today looks like this:',
+            'Pretend today is:',
             style: TextStyle(
               fontSize: 13,
               fontWeight: FontWeight.w800,
@@ -861,9 +844,8 @@ class _TryItState extends State<_TryIt> {
           ),
           const SizedBox(height: 12),
           const Text(
-            'A picture of the rules, not your live data. Low energy comes '
-            'from the hour, the sleep hours you gave, and your latest mood '
-            'word.',
+            'The rules, not your live data. Low energy comes from the hour, '
+            'sleep hours and latest mood word.',
             style: TextStyle(
               fontSize: 11,
               height: 1.4,
@@ -1124,9 +1106,7 @@ class _PreferenceChips extends StatelessWidget {
           const _InfoRow(
             icon: Icons.pending_outlined,
             color: kitAmber,
-            text:
-                'Preferences are not finished yet, so the app is using '
-                'editorial picks until then.',
+            text: 'Not finished yet. Editorial picks are used until then.',
           ),
       ],
     );

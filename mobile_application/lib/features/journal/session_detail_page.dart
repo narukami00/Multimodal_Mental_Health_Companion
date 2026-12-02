@@ -38,7 +38,8 @@ class SessionDetailPage extends StatefulWidget {
     String sessionId, {
     required MoodReviewStatus status,
     String? correctedMood,
-  })? onReview;
+  })?
+  onReview;
 
   @override
   State<SessionDetailPage> createState() => _SessionDetailPageState();
@@ -66,9 +67,14 @@ class _SessionDetailPageState extends State<SessionDetailPage> {
           border: Border.all(color: const Color(0xFFF6E4C8)),
         ),
         child: const Text(
-          'This recording is kept safely on your phone and will be written down and read as soon as the '
-          'companion server is reachable. Then the recording is deleted from your phone.',
-          style: TextStyle(fontSize: 14, height: 1.5, fontWeight: FontWeight.w600, color: _ink),
+          'Kept on your phone. It is written down and read when the companion '
+          'server is reachable, then deleted from your phone.',
+          style: TextStyle(
+            fontSize: 14,
+            height: 1.5,
+            fontWeight: FontWeight.w600,
+            color: _ink,
+          ),
         ),
       );
     }
@@ -114,7 +120,9 @@ class _SessionDetailPageState extends State<SessionDetailPage> {
   Future<void> _reanalyze() async {
     setState(() => _reading = true);
     final updated = await widget.onReanalyze!(session);
-    final why = updated == null ? await explainNoReading() : null; // what is actually in the way, not a guess
+    final why = updated == null
+        ? await explainNoReading()
+        : null; // what is actually in the way, not a guess
     if (!mounted) return;
     setState(() {
       _reading = false;
@@ -124,10 +132,7 @@ class _SessionDetailPageState extends State<SessionDetailPage> {
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
         ..showSnackBar(
-          SnackBar(
-            content: Text(why!),
-            behavior: SnackBarBehavior.floating,
-          ),
+          SnackBar(content: Text(why!), behavior: SnackBarBehavior.floating),
         );
     }
   }
@@ -312,7 +317,7 @@ class _SessionDetailPageState extends State<SessionDetailPage> {
                             SizedBox(width: 10),
                             Expanded(
                               child: Text(
-                                'Solace offers reflections, not diagnoses. Model signals are optional and may be incomplete.',
+                                'Reflections, not diagnoses. Model signals may be incomplete.',
                                 style: TextStyle(
                                   color: Color(0xFF8A6112),
                                   fontSize: 12,
@@ -367,7 +372,9 @@ class _SessionDetailPageState extends State<SessionDetailPage> {
             context,
             MomentEntry(
               text: text,
-              source: text.length > 80 ? MomentSource.journal : MomentSource.checkIn,
+              source: text.length > 80
+                  ? MomentSource.journal
+                  : MomentSource.checkIn,
               sourceRef: session.id,
               at: session.createdAt,
               moodWord: session.effectiveMood,
@@ -377,11 +384,15 @@ class _SessionDetailPageState extends State<SessionDetailPage> {
           if (mounted) setState(() {});
         },
         icon: Icon(
-          KeepMoment.isKept(session.id) ? Icons.check_rounded : Icons.auto_awesome_rounded,
+          KeepMoment.isKept(session.id)
+              ? Icons.check_rounded
+              : Icons.auto_awesome_rounded,
           size: 17,
         ),
         label: Text(
-          KeepMoment.isKept(session.id) ? 'Kept as a moment. Keep another' : 'Keep as a moment',
+          KeepMoment.isKept(session.id)
+              ? 'Kept as a moment. Keep another'
+              : 'Keep as a moment',
           style: const TextStyle(fontWeight: FontWeight.w800),
         ),
       ),

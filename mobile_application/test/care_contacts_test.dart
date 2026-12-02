@@ -185,7 +185,7 @@ void main() {
 
       expect(find.text('No one saved yet'), findsOneWidget);
       expect(
-        find.textContaining('nothing is called for you'),
+        find.textContaining('called for you'),
         findsOneWidget,
       );
     });

@@ -11,23 +11,27 @@ import '../insights/mood_tab.dart' show moodColors;
 import '../suggestions/suggestion_controller.dart';
 
 String _kind(ActivityType type) => switch (type) {
-      ActivityType.movement => 'Move',
-      ActivityType.social => 'Connect',
-      ActivityType.creative => 'Create',
-      ActivityType.nature => 'Outside',
-      ActivityType.mindfulness => 'Pause',
-      ActivityType.learning => 'Learn',
-      ActivityType.productivity => 'Small task',
-    };
+  ActivityType.movement => 'Move',
+  ActivityType.social => 'Connect',
+  ActivityType.creative => 'Create',
+  ActivityType.nature => 'Outside',
+  ActivityType.mindfulness => 'Pause',
+  ActivityType.learning => 'Learn',
+  ActivityType.productivity => 'Small task',
+};
 
 String _effort(ActivityEffort e) => switch (e) {
-      ActivityEffort.low => 'Gentle',
-      ActivityEffort.medium => 'Some effort',
-      ActivityEffort.high => 'More effort',
-    };
+  ActivityEffort.low => 'Gentle',
+  ActivityEffort.medium => 'Some effort',
+  ActivityEffort.high => 'More effort',
+};
 
 String _ago(DateTime at, DateTime now) {
-  final days = DateTime(now.year, now.month, now.day).difference(DateTime(at.year, at.month, at.day)).inDays;
+  final days = DateTime(
+    now.year,
+    now.month,
+    now.day,
+  ).difference(DateTime(at.year, at.month, at.day)).inDays;
   if (days <= 0) return 'today';
   if (days == 1) return 'yesterday';
   if (days < 14) return '$days days ago';
@@ -75,7 +79,7 @@ class _ActivityLibraryPageState extends State<ActivityLibraryPage> {
               child: Padding(
                 padding: EdgeInsets.all(24),
                 child: Text(
-                  'This library is unavailable until every entry passes review.',
+                  'Unavailable until every entry passes review.',
                   textAlign: TextAlign.center,
                 ),
               ),
@@ -86,11 +90,17 @@ class _ActivityLibraryPageState extends State<ActivityLibraryPage> {
           }
           final controller = widget.suggestionController;
           return ListenableBuilder(
-            listenable: controller ?? ValueNotifier<int>(0),
+            // A const listenable that never fires: no new notifier (and no leak) on every rebuild.
+            listenable: controller ?? const AlwaysStoppedAnimation<int>(0),
             builder: (context, _) {
               final all = snapshot.data!;
-              final stats = ActivityStats.byActivity(controller?.history ?? const []);
-              final shown = [for (final a in all) if (_filter == null || a.type == _filter) a];
+              final stats = ActivityStats.byActivity(
+                controller?.history ?? const [],
+              );
+              final shown = [
+                for (final a in all)
+                  if (_filter == null || a.type == _filter) a,
+              ];
               final now = DateTime.now();
               return Center(
                 child: ConstrainedBox(
@@ -119,7 +129,11 @@ class _ActivityLibraryPageState extends State<ActivityLibraryPage> {
                           stats: stats[activity.id] ?? ActivityStats.empty,
                           open: _open == activity.id,
                           now: now,
-                          onTap: () => setState(() => _open = _open == activity.id ? null : activity.id),
+                          onTap: () => setState(
+                            () => _open = _open == activity.id
+                                ? null
+                                : activity.id,
+                          ),
                         ),
                       );
                     },
@@ -135,7 +149,12 @@ class _ActivityLibraryPageState extends State<ActivityLibraryPage> {
 }
 
 class _Header extends StatelessWidget {
-  const _Header({required this.all, required this.stats, required this.filter, required this.onFilter});
+  const _Header({
+    required this.all,
+    required this.stats,
+    required this.filter,
+    required this.onFilter,
+  });
 
   final List<Activity> all;
   final Map<String, ActivityStats> stats;
@@ -163,8 +182,8 @@ class _Header extends StatelessWidget {
           child: Row(
             children: [
               _Stat(value: '${all.length}', label: 'ideas'),
-              _Stat(value: '$tried', label: 'you have tried'),
-              _Stat(value: '$lighter', label: 'times you felt lighter'),
+              _Stat(value: '$tried', label: 'tried'),
+              _Stat(value: '$lighter', label: 'felt lighter'),
             ],
           ),
         ),
@@ -174,21 +193,36 @@ class _Header extends StatelessWidget {
           child: ListView(
             scrollDirection: Axis.horizontal,
             children: [
-              _KindChip(label: 'All', selected: filter == null, onTap: () => onFilter(null), child: const Icon(Icons.apps_rounded, color: Color(0xFF8A5A1E))),
+              _KindChip(
+                label: 'All',
+                selected: filter == null,
+                onTap: () => onFilter(null),
+                child: const Icon(Icons.apps_rounded, color: Color(0xFF8A5A1E)),
+              ),
               for (final type in ActivityType.values)
                 _KindChip(
                   label: _kind(type),
                   selected: filter == type,
                   onTap: () => onFilter(filter == type ? null : type),
-                  child: ActivityArt(type: type, animate: false, progress: 0.3, circle: true),
+                  child: ActivityArt(
+                    type: type,
+                    animate: false,
+                    progress: 0.3,
+                    circle: true,
+                  ),
                 ),
             ],
           ),
         ),
         const SizedBox(height: 8),
         const Text(
-          'Lifestyle ideas, not treatment. Each one was reviewed before it could be offered.',
-          style: TextStyle(fontSize: 11.5, height: 1.4, fontWeight: FontWeight.w600, color: AppColors.mutedInk),
+          'Lifestyle ideas, not treatment. Each was reviewed first.',
+          style: TextStyle(
+            fontSize: 11.5,
+            height: 1.4,
+            fontWeight: FontWeight.w600,
+            color: AppColors.mutedInk,
+          ),
         ),
         const SizedBox(height: 14),
       ],
@@ -204,18 +238,38 @@ class _Stat extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Expanded(
-        child: Column(
-          children: [
-            Text(value, style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w800, color: Color(0xFF5B3A12))),
-            const SizedBox(height: 2),
-            Text(label, textAlign: TextAlign.center, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Color(0xFF8A5A1E))),
-          ],
+    child: Column(
+      children: [
+        Text(
+          value,
+          style: const TextStyle(
+            fontSize: 28,
+            fontWeight: FontWeight.w800,
+            color: Color(0xFF5B3A12),
+          ),
         ),
-      );
+        const SizedBox(height: 2),
+        Text(
+          label,
+          textAlign: TextAlign.center,
+          style: const TextStyle(
+            fontSize: 11.5,
+            fontWeight: FontWeight.w700,
+            color: Color(0xFF8A5A1E),
+          ),
+        ),
+      ],
+    ),
+  );
 }
 
 class _KindChip extends StatelessWidget {
-  const _KindChip({required this.label, required this.selected, required this.onTap, required this.child});
+  const _KindChip({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+    required this.child,
+  });
 
   final String label;
   final bool selected;
@@ -239,14 +293,24 @@ class _KindChip extends StatelessWidget {
               padding: const EdgeInsets.all(3),
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: selected ? const Color(0xFFFFB534) : const Color(0x14000000),
+                color: selected
+                    ? const Color(0xFFFFB534)
+                    : const Color(0x14000000),
               ),
-              child: ClipOval(child: Center(child: SizedBox(width: 52, height: 52, child: child))),
+              child: ClipOval(
+                child: Center(
+                  child: SizedBox(width: 52, height: 52, child: child),
+                ),
+              ),
             ),
             const SizedBox(height: 5),
             Text(
               label,
-              style: TextStyle(fontSize: 11, fontWeight: selected ? FontWeight.w800 : FontWeight.w600, color: const Color(0xFF5C4C36)),
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+                color: const Color(0xFF5C4C36),
+              ),
             ),
           ],
         ),
@@ -256,7 +320,14 @@ class _KindChip extends StatelessWidget {
 }
 
 class _IdeaTile extends StatelessWidget {
-  const _IdeaTile({required this.activity, required this.stats, required this.open, required this.now, required this.onTap, super.key});
+  const _IdeaTile({
+    required this.activity,
+    required this.stats,
+    required this.open,
+    required this.now,
+    required this.onTap,
+    super.key,
+  });
 
   final Activity activity;
   final ActivityStats stats;
@@ -272,8 +343,18 @@ class _IdeaTile extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: open ? palette.a.withValues(alpha: 0.5) : const Color(0x1A000000)),
-        boxShadow: [BoxShadow(color: palette.ink.withValues(alpha: open ? 0.18 : 0.07), blurRadius: open ? 22 : 10, offset: const Offset(0, 6))],
+        border: Border.all(
+          color: open
+              ? palette.a.withValues(alpha: 0.5)
+              : const Color(0x1A000000),
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: palette.ink.withValues(alpha: open ? 0.18 : 0.07),
+            blurRadius: open ? 22 : 10,
+            offset: const Offset(0, 6),
+          ),
+        ],
       ),
       child: Material(
         color: Colors.transparent,
@@ -303,18 +384,36 @@ class _IdeaTile extends StatelessWidget {
                         SizedBox(
                           width: 54,
                           height: 54,
-                          child: ActivityArt(type: activity.type, animate: false, progress: 0.1 + (activity.id.hashCode.abs() % 80) / 100, circle: true),
+                          child: ActivityArt(
+                            type: activity.type,
+                            animate: false,
+                            progress:
+                                0.1 + (activity.id.hashCode.abs() % 80) / 100,
+                            circle: true,
+                          ),
                         ),
                       if (!open) const SizedBox(width: 12),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(activity.title, style: const TextStyle(fontSize: 15.5, height: 1.2, fontWeight: FontWeight.w800, color: Color(0xFF2E2418))),
+                            Text(
+                              activity.title,
+                              style: const TextStyle(
+                                fontSize: 15.5,
+                                height: 1.2,
+                                fontWeight: FontWeight.w800,
+                                color: Color(0xFF2E2418),
+                              ),
+                            ),
                             const SizedBox(height: 3),
                             Text(
                               '${_kind(activity.type)} · ${activity.durationMinutes} min · ${_effort(activity.effort)}',
-                              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: palette.ink),
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                color: palette.ink,
+                              ),
                             ),
                           ],
                         ),
@@ -324,7 +423,13 @@ class _IdeaTile extends StatelessWidget {
                     ],
                   ),
                 ),
-                if (open) _Details(activity: activity, stats: stats, now: now, palette: palette),
+                if (open)
+                  _Details(
+                    activity: activity,
+                    stats: stats,
+                    now: now,
+                    palette: palette,
+                  ),
               ],
             ),
           ),
@@ -352,14 +457,23 @@ class _Badge extends StatelessWidget {
       ),
       child: Text(
         tried ? 'Tried ${stats.done}×' : 'New',
-        style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: tried ? ink : AppColors.mutedInk),
+        style: TextStyle(
+          fontSize: 11.5,
+          fontWeight: FontWeight.w800,
+          color: tried ? ink : AppColors.mutedInk,
+        ),
       ),
     );
   }
 }
 
 class _Details extends StatelessWidget {
-  const _Details({required this.activity, required this.stats, required this.now, required this.palette});
+  const _Details({
+    required this.activity,
+    required this.stats,
+    required this.now,
+    required this.palette,
+  });
 
   final Activity activity;
   final ActivityStats stats;
@@ -374,25 +488,52 @@ class _Details extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(activity.description, style: const TextStyle(fontSize: 14, height: 1.45, color: Color(0xFF5C4C36), fontWeight: FontWeight.w500)),
+          Text(
+            activity.description,
+            style: const TextStyle(
+              fontSize: 14,
+              height: 1.45,
+              color: Color(0xFF5C4C36),
+              fontWeight: FontWeight.w500,
+            ),
+          ),
           const SizedBox(height: 14),
           if (!stats.tried && stats.offered == 0)
             const Text(
-              'You have not been offered this one yet.',
+              'Not offered yet.',
               key: ValueKey('idea-untried'),
-              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: AppColors.mutedInk),
+              style: TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w700,
+                color: AppColors.mutedInk,
+              ),
             )
           else ...[
             Row(
               children: [
-                _Num(value: '${stats.offered}', label: 'offered', color: palette),
+                _Num(
+                  value: '${stats.offered}',
+                  label: 'offered',
+                  color: palette,
+                ),
                 _Num(value: '${stats.done}', label: 'done', color: palette),
-                _Num(value: '${stats.skipped}', label: 'skipped', color: palette),
+                _Num(
+                  value: '${stats.skipped}',
+                  label: 'skipped',
+                  color: palette,
+                ),
               ],
             ),
             if (stats.lastDone != null) ...[
               const SizedBox(height: 10),
-              Text('Last done ${_ago(stats.lastDone!, now)}', style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: AppColors.mutedInk)),
+              Text(
+                'Last done ${_ago(stats.lastDone!, now)}',
+                style: const TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.mutedInk,
+                ),
+              ),
             ],
             if (stats.averageRating != null) ...[
               const SizedBox(height: 10),
@@ -401,14 +542,22 @@ class _Details extends StatelessWidget {
                 children: [
                   for (var s = 1; s <= 5; s++)
                     Icon(
-                      s <= stats.averageRating!.round() ? Icons.star_rounded : Icons.star_outline_rounded,
+                      s <= stats.averageRating!.round()
+                          ? Icons.star_rounded
+                          : Icons.star_outline_rounded,
                       size: 20,
                       color: const Color(0xFFFFB534),
                     ),
                   const SizedBox(width: 8),
                   Text(
-                    stats.ratedCount == 1 ? 'your rating' : 'your average of ${stats.ratedCount}',
-                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.mutedInk),
+                    stats.ratedCount == 1
+                        ? 'your rating'
+                        : 'average of ${stats.ratedCount} ratings',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.mutedInk,
+                    ),
                   ),
                 ],
               ),
@@ -418,19 +567,50 @@ class _Details extends StatelessWidget {
               Container(
                 key: const ValueKey('idea-felt'),
                 padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(color: palette.skyTop.withValues(alpha: 0.55), borderRadius: BorderRadius.circular(16)),
+                decoration: BoxDecoration(
+                  color: palette.skyTop.withValues(alpha: 0.55),
+                  borderRadius: BorderRadius.circular(16),
+                ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('How you said you felt after', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: palette.ink)),
+                    Text(
+                      'How you felt after',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w800,
+                        color: palette.ink,
+                      ),
+                    ),
                     const SizedBox(height: 8),
                     ClipRRect(
                       borderRadius: BorderRadius.circular(6),
                       child: Row(
                         children: [
-                          if (stats.lighter > 0) Expanded(flex: stats.lighter, child: Container(height: 10, color: const Color(0xFFFFB534))),
-                          if (stats.same > 0) Expanded(flex: stats.same, child: Container(height: 10, color: const Color(0xFFD9CBB0))),
-                          if (stats.heavier > 0) Expanded(flex: stats.heavier, child: Container(height: 10, color: const Color(0xFFB4ADD6))),
+                          if (stats.lighter > 0)
+                            Expanded(
+                              flex: stats.lighter,
+                              child: Container(
+                                height: 10,
+                                color: const Color(0xFFFFB534),
+                              ),
+                            ),
+                          if (stats.same > 0)
+                            Expanded(
+                              flex: stats.same,
+                              child: Container(
+                                height: 10,
+                                color: const Color(0xFFD9CBB0),
+                              ),
+                            ),
+                          if (stats.heavier > 0)
+                            Expanded(
+                              flex: stats.heavier,
+                              child: Container(
+                                height: 10,
+                                color: const Color(0xFFB4ADD6),
+                              ),
+                            ),
                         ],
                       ),
                     ),
@@ -441,7 +621,11 @@ class _Details extends StatelessWidget {
                         if (stats.same > 0) 'About the same ${stats.same}',
                         if (stats.heavier > 0) 'Heavier ${stats.heavier}',
                       ].join(' · '),
-                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFF5C4C36)),
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFF5C4C36),
+                      ),
                     ),
                   ],
                 ),
@@ -457,9 +641,23 @@ class _Details extends StatelessWidget {
                     Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Container(width: 9, height: 9, decoration: BoxDecoration(color: moodColors[e.key], shape: BoxShape.circle)),
+                        Container(
+                          width: 9,
+                          height: 9,
+                          decoration: BoxDecoration(
+                            color: moodColors[e.key],
+                            shape: BoxShape.circle,
+                          ),
+                        ),
                         const SizedBox(width: 5),
-                        Text('${Moods.display(e.key)} ${e.value}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFF5C4C36))),
+                        Text(
+                          '${Moods.display(e.key)} ${e.value}',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: Color(0xFF5C4C36),
+                          ),
+                        ),
                       ],
                     ),
                 ],
@@ -481,11 +679,25 @@ class _Num extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Expanded(
-        child: Column(
-          children: [
-            Text(value, style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: color.ink)),
-            Text(label, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: AppColors.mutedInk)),
-          ],
+    child: Column(
+      children: [
+        Text(
+          value,
+          style: TextStyle(
+            fontSize: 24,
+            fontWeight: FontWeight.w800,
+            color: color.ink,
+          ),
         ),
-      );
+        Text(
+          label,
+          style: const TextStyle(
+            fontSize: 11.5,
+            fontWeight: FontWeight.w700,
+            color: AppColors.mutedInk,
+          ),
+        ),
+      ],
+    ),
+  );
 }

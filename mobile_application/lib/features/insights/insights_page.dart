@@ -257,7 +257,7 @@ class _InsightsPageState extends State<InsightsPage> {
                       const Padding(
                         padding: EdgeInsets.fromLTRB(8, 24, 8, 4),
                         child: Text(
-                          'Patterns are reflections of what you shared, never clinical conclusions.',
+                          'Reflections only, never clinical conclusions.',
                           textAlign: TextAlign.center,
                           style: TextStyle(
                             fontSize: 11,
@@ -312,7 +312,7 @@ class _InsightsPageState extends State<InsightsPage> {
         onTap: () => _showAboutSheet(context),
         child: Semantics(
           button: true,
-          label: 'How these reflections are made',
+          label: 'How this is made',
           child: Container(
             width: 40,
             height: 40,
@@ -358,15 +358,13 @@ class _InsightsPageState extends State<InsightsPage> {
               ),
               const SizedBox(height: 16),
               const Text(
-                'How these reflections are made',
+                'How this is made',
                 style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
               ),
               const SizedBox(height: 8),
               const Text(
-                'They come only from what you chose to share: your check-ins and '
-                'how you said you felt after trying things, plus phone patterns '
-                'if you turned them on. Phone patterns stay on your device. There '
-                'are no comparisons with anyone else.',
+                'Built only from what you chose to share. Phone patterns stay on '
+                'your device. No comparisons with anyone else.',
                 style: TextStyle(
                   fontSize: 13.4,
                   height: 1.65,
@@ -376,9 +374,8 @@ class _InsightsPageState extends State<InsightsPage> {
               ),
               const SizedBox(height: 12),
               const Text(
-                'They are gentle observations, never verdicts. If one does not '
-                'ring true, set it aside. You know your week better than any '
-                'pattern does.',
+                'Gentle observations, never verdicts. If one does not ring true, '
+                'set it aside.',
                 style: TextStyle(
                   fontSize: 13.4,
                   height: 1.65,

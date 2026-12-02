@@ -66,7 +66,11 @@ class BreakPromptCard extends StatelessWidget {
         children: [
           const Row(
             children: [
-              Icon(Icons.auto_awesome_rounded, size: 15, color: Color(0xFFB57A12)),
+              Icon(
+                Icons.auto_awesome_rounded,
+                size: 15,
+                color: Color(0xFFB57A12),
+              ),
               SizedBox(width: 7),
               Text(
                 'A GENTLE NOTICING',
@@ -91,8 +95,7 @@ class BreakPromptCard extends StatelessWidget {
           ),
           const SizedBox(height: 6),
           Text(
-            'Over the last few days, $what looked different from your usual. '
-            'Anything going on?',
+            'Lately, $what looked different from usual. Anything going on?',
             key: const ValueKey('break-prompt-body'),
             style: const TextStyle(
               fontSize: 13,
@@ -154,7 +157,7 @@ class BreakPromptCard extends StatelessWidget {
             ],
           ),
           const Text(
-            'You can turn these questions off in My phone patterns.',
+            'Turn these questions off in My phone patterns.',
             style: TextStyle(
               fontSize: 11,
               fontWeight: FontWeight.w600,

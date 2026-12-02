@@ -10,7 +10,12 @@ import 'guide_glyph.dart';
 ///
 /// Pops `true` when they reach the end and choose to finish, and `false` when they stop early.
 class ExercisePage extends StatefulWidget {
-  const ExercisePage({required this.guide, required this.title, this.onWords, super.key});
+  const ExercisePage({
+    required this.guide,
+    required this.title,
+    this.onWords,
+    super.key,
+  });
 
   final ExerciseGuide guide;
   final String title;
@@ -25,7 +30,8 @@ class ExercisePage extends StatefulWidget {
 
 enum _Stage { intro, run, done }
 
-class _ExercisePageState extends State<ExercisePage> with SingleTickerProviderStateMixin {
+class _ExercisePageState extends State<ExercisePage>
+    with SingleTickerProviderStateMixin {
   _Stage _stage = _Stage.intro;
   late final BreathPattern? _pattern = breathPatternFor(widget.guide);
   late final AnimationController _clock = AnimationController(
@@ -40,7 +46,8 @@ class _ExercisePageState extends State<ExercisePage> with SingleTickerProviderSt
   // Writing.
   late final List<WritingPrompt>? _prompts = writingPromptsFor(widget.guide);
   late final List<TextEditingController> _answers = [
-    for (final _ in _prompts ?? const <WritingPrompt>[]) TextEditingController(),
+    for (final _ in _prompts ?? const <WritingPrompt>[])
+      TextEditingController(),
   ];
   int _prompt = 0;
 
@@ -50,7 +57,9 @@ class _ExercisePageState extends State<ExercisePage> with SingleTickerProviderSt
   void initState() {
     super.initState();
     _clock.addStatusListener((status) {
-      if (status == AnimationStatus.completed && mounted) setState(() => _stage = _Stage.done);
+      if (status == AnimationStatus.completed && mounted) {
+        setState(() => _stage = _Stage.done);
+      }
     });
   }
 
@@ -85,7 +94,10 @@ class _ExercisePageState extends State<ExercisePage> with SingleTickerProviderSt
       setState(() => _prompt++);
       return;
     }
-    final words = _answers.map((c) => c.text.trim()).where((t) => t.isNotEmpty).join('\n');
+    final words = _answers
+        .map((c) => c.text.trim())
+        .where((t) => t.isNotEmpty)
+        .join('\n');
     if (words.isNotEmpty) await widget.onWords?.call(words);
     if (mounted) setState(() => _stage = _Stage.done);
   }
@@ -120,7 +132,10 @@ class _ExercisePageState extends State<ExercisePage> with SingleTickerProviderSt
               Expanded(
                 child: AnimatedSwitcher(
                   duration: const Duration(milliseconds: 350),
-                  child: KeyedSubtree(key: ValueKey(_stage), child: _body(palette)),
+                  child: KeyedSubtree(
+                    key: ValueKey(_stage),
+                    child: _body(palette),
+                  ),
                 ),
               ),
             ],
@@ -154,8 +169,19 @@ class _ExercisePageState extends State<ExercisePage> with SingleTickerProviderSt
     );
   }
 
-  TextStyle _title(ArtPalette p) => TextStyle(fontSize: 26, fontWeight: FontWeight.w800, letterSpacing: -0.6, height: 1.2, color: p.ink);
-  TextStyle _text(ArtPalette p) => TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600, height: 1.5, color: p.ink.withValues(alpha: 0.78));
+  TextStyle _title(ArtPalette p) => TextStyle(
+    fontSize: 26,
+    fontWeight: FontWeight.w800,
+    letterSpacing: -0.6,
+    height: 1.2,
+    color: p.ink,
+  );
+  TextStyle _text(ArtPalette p) => TextStyle(
+    fontSize: 14.5,
+    fontWeight: FontWeight.w600,
+    height: 1.5,
+    color: p.ink.withValues(alpha: 0.78),
+  );
 
   Widget _intro(ArtPalette p) {
     return _frame(
@@ -164,11 +190,19 @@ class _ExercisePageState extends State<ExercisePage> with SingleTickerProviderSt
         const SizedBox(height: 28),
         Text(widget.title, textAlign: TextAlign.center, style: _title(p)),
         const SizedBox(height: 12),
-        Text(exerciseIntro(widget.guide), textAlign: TextAlign.center, style: _text(p)),
+        Text(
+          exerciseIntro(widget.guide),
+          textAlign: TextAlign.center,
+          style: _text(p),
+        ),
         const SizedBox(height: 30),
         SizedBox(
           width: double.infinity,
-          child: FilledButton(key: const ValueKey('exercise-begin'), onPressed: _begin, child: const Text('Begin')),
+          child: FilledButton(
+            key: const ValueKey('exercise-begin'),
+            onPressed: _begin,
+            child: const Text('Begin'),
+          ),
         ),
       ],
     );
@@ -185,12 +219,21 @@ class _ExercisePageState extends State<ExercisePage> with SingleTickerProviderSt
             SizedBox(
               height: 300,
               width: double.infinity,
-              child: CustomPaint(painter: _OrbPainter(size: moment.size, palette: p)),
+              child: CustomPaint(
+                painter: _OrbPainter(size: moment.size, palette: p),
+              ),
             ),
             const SizedBox(height: 16),
-            Text(breathPhaseLabel(moment.phase), key: const ValueKey('breath-phase'), style: _title(p)),
+            Text(
+              breathPhaseLabel(moment.phase),
+              key: const ValueKey('breath-phase'),
+              style: _title(p),
+            ),
             const SizedBox(height: 8),
-            Text('Breath ${moment.cycle + 1} of ${pattern.cycles}', style: _text(p)),
+            Text(
+              'Breath ${moment.cycle + 1} of ${pattern.cycles}',
+              style: _text(p),
+            ),
           ],
         );
       },
@@ -202,7 +245,16 @@ class _ExercisePageState extends State<ExercisePage> with SingleTickerProviderSt
     final ready = _found >= step.count;
     return _frame(
       children: [
-        Text('${step.count}', key: const ValueKey('grounding-count'), style: TextStyle(fontSize: 72, fontWeight: FontWeight.w800, height: 1, color: p.ink)),
+        Text(
+          '${step.count}',
+          key: const ValueKey('grounding-count'),
+          style: TextStyle(
+            fontSize: 72,
+            fontWeight: FontWeight.w800,
+            height: 1,
+            color: p.ink,
+          ),
+        ),
         const SizedBox(height: 8),
         Text(step.prompt, textAlign: TextAlign.center, style: _title(p)),
         const SizedBox(height: 10),
@@ -218,7 +270,8 @@ class _ExercisePageState extends State<ExercisePage> with SingleTickerProviderSt
                 key: ValueKey('dot-$i'),
                 filled: i < _found,
                 color: p.a,
-                onTap: () => setState(() => _found = _found == i + 1 ? i : i + 1),
+                onTap: () =>
+                    setState(() => _found = _found == i + 1 ? i : i + 1),
               ),
           ],
         ),
@@ -228,7 +281,13 @@ class _ExercisePageState extends State<ExercisePage> with SingleTickerProviderSt
           child: FilledButton(
             key: const ValueKey('grounding-next'),
             onPressed: _nextGrounding,
-            child: Text(_step == groundingSteps.length - 1 ? 'Finish' : ready ? 'Next' : 'Skip to next'),
+            child: Text(
+              _step == groundingSteps.length - 1
+                  ? 'Finish'
+                  : ready
+                  ? 'Next'
+                  : 'Skip to next',
+            ),
           ),
         ),
       ],
@@ -255,7 +314,10 @@ class _ExercisePageState extends State<ExercisePage> with SingleTickerProviderSt
             hintText: prompt.hint,
             filled: true,
             fillColor: Colors.white.withValues(alpha: 0.8),
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(22), borderSide: BorderSide.none),
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(22),
+              borderSide: BorderSide.none,
+            ),
           ),
         ),
         const SizedBox(height: 22),
@@ -268,7 +330,11 @@ class _ExercisePageState extends State<ExercisePage> with SingleTickerProviderSt
           ),
         ),
         const SizedBox(height: 10),
-        Text('What you write stays on this screen. Nothing is saved.', textAlign: TextAlign.center, style: _text(p).copyWith(fontSize: 12)),
+        Text(
+          'What you write stays here. Nothing is saved.',
+          textAlign: TextAlign.center,
+          style: _text(p).copyWith(fontSize: 12),
+        ),
       ],
     );
   }
@@ -280,7 +346,11 @@ class _ExercisePageState extends State<ExercisePage> with SingleTickerProviderSt
         const SizedBox(height: 28),
         Text('Nicely done.', style: _title(p)),
         const SizedBox(height: 10),
-        Text('Take a moment before you go back.', textAlign: TextAlign.center, style: _text(p)),
+        Text(
+          'Take a moment before going back.',
+          textAlign: TextAlign.center,
+          style: _text(p),
+        ),
         const SizedBox(height: 30),
         SizedBox(
           width: double.infinity,
@@ -296,7 +366,12 @@ class _ExercisePageState extends State<ExercisePage> with SingleTickerProviderSt
 }
 
 class _Dot extends StatelessWidget {
-  const _Dot({required this.filled, required this.color, required this.onTap, super.key});
+  const _Dot({
+    required this.filled,
+    required this.color,
+    required this.onTap,
+    super.key,
+  });
 
   final bool filled;
   final Color color;
@@ -319,7 +394,9 @@ class _Dot extends StatelessWidget {
             color: filled ? color : Colors.white.withValues(alpha: 0.7),
             border: Border.all(color: color, width: 2),
           ),
-          child: filled ? const Icon(Icons.check_rounded, color: Colors.white, size: 24) : null,
+          child: filled
+              ? const Icon(Icons.check_rounded, color: Colors.white, size: 24)
+              : null,
         ),
       ),
     );
@@ -365,12 +442,16 @@ class _OrbPainter extends CustomPainter {
       core,
       Paint()
         ..shader = RadialGradient(
-          colors: [palette.c.withValues(alpha: 0.95), palette.a.withValues(alpha: 0.9)],
+          colors: [
+            palette.c.withValues(alpha: 0.95),
+            palette.a.withValues(alpha: 0.9),
+          ],
           center: const Alignment(-0.3, -0.35),
         ).createShader(Rect.fromCircle(center: centre, radius: core)),
     );
   }
 
   @override
-  bool shouldRepaint(_OrbPainter old) => old.size != size || old.palette != palette;
+  bool shouldRepaint(_OrbPainter old) =>
+      old.size != size || old.palette != palette;
 }

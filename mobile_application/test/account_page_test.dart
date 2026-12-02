@@ -132,6 +132,8 @@ void main() {
         matching: find.byType(Scrollable),
       ).first,
     );
+    await tester.ensureVisible(find.byKey(const ValueKey('account-delete')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('account-delete')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('account-delete-confirm')));

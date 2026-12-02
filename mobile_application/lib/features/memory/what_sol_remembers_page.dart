@@ -125,7 +125,9 @@ class _WhatSolRemembersPageState extends State<WhatSolRemembersPage> {
                   const SizedBox(height: 10),
                   _faceCard(context),
                   const KitLabel('YOUR MOMENTS'),
-                  if (moments.all.isNotEmpty || (chat?.conversations.any((c) => c.hasSummary) ?? false)) ...[
+                  if (moments.all.isNotEmpty ||
+                      (chat?.conversations.any((c) => c.hasSummary) ??
+                          false)) ...[
                     _searchBar(),
                     const SizedBox(height: 10),
                   ],
@@ -142,8 +144,13 @@ class _WhatSolRemembersPageState extends State<WhatSolRemembersPage> {
                       child: TextButton(
                         key: const ValueKey('forget-all-moments'),
                         onPressed: () => _confirmForgetAll(context),
-                        style: TextButton.styleFrom(foregroundColor: const Color(0xFFB5503C)),
-                        child: const Text('Forget all my moments', style: TextStyle(fontWeight: FontWeight.w800)),
+                        style: TextButton.styleFrom(
+                          foregroundColor: const Color(0xFFB5503C),
+                        ),
+                        child: const Text(
+                          'Forget all my moments',
+                          style: TextStyle(fontWeight: FontWeight.w800),
+                        ),
                       ),
                     ),
                 ],
@@ -161,20 +168,42 @@ class _WhatSolRemembersPageState extends State<WhatSolRemembersPage> {
     final kept = all.where((m) => m.state == MomentState.confirmed).length;
     final waiting = all.where((m) => m.state == MomentState.pending).length;
     final aside = all.where((m) => m.state == MomentState.hidden).length;
-    final notes = chat == null ? 0 : chat!.conversations.where((c) => c.hasSummary).length;
+    final notes = chat == null
+        ? 0
+        : chat!.conversations.where((c) => c.hasSummary).length;
     return IntrinsicHeight(
       key: const ValueKey('memory-glance'),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          StatTile(value: '$kept', label: 'kept', color: const Color(0xFF4F8A52), icon: Icons.bookmark_rounded),
+          StatTile(
+            value: '$kept',
+            label: 'kept',
+            color: const Color(0xFF4F8A52),
+            icon: Icons.bookmark_rounded,
+          ),
           const SizedBox(width: 8),
-          StatTile(value: '$waiting', label: 'waiting', color: const Color(0xFFD98A12), icon: Icons.hourglass_empty_rounded),
+          StatTile(
+            value: '$waiting',
+            label: 'waiting',
+            color: const Color(0xFFD98A12),
+            icon: Icons.hourglass_empty_rounded,
+          ),
           const SizedBox(width: 8),
-          StatTile(value: '$aside', label: 'set aside', color: const Color(0xFF8A7B67), icon: Icons.visibility_off_outlined),
+          StatTile(
+            value: '$aside',
+            label: 'set aside',
+            color: const Color(0xFF8A7B67),
+            icon: Icons.visibility_off_outlined,
+          ),
           if (chat != null) ...[
             const SizedBox(width: 8),
-            StatTile(value: '$notes', label: 'chat notes', color: const Color(0xFF6E73C8), icon: Icons.sticky_note_2_outlined),
+            StatTile(
+              value: '$notes',
+              label: 'chat notes',
+              color: const Color(0xFF6E73C8),
+              icon: Icons.sticky_note_2_outlined,
+            ),
           ],
         ],
       ),
@@ -203,15 +232,36 @@ class _WhatSolRemembersPageState extends State<WhatSolRemembersPage> {
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const IconTile(icon: Icons.sticky_note_2_outlined, color: Color(0xFF6E73C8), size: 36),
+                    const IconTile(
+                      icon: Icons.sticky_note_2_outlined,
+                      color: Color(0xFF6E73C8),
+                      size: 36,
+                    ),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          HighlightedText(noted[i].title, query: _searchQuery, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: _muted)),
+                          HighlightedText(
+                            noted[i].title,
+                            query: _searchQuery,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w800,
+                              color: _muted,
+                            ),
+                          ),
                           const SizedBox(height: 4),
-                          HighlightedText(noted[i].summary!, query: _searchQuery, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, height: 1.45, color: _ink)),
+                          HighlightedText(
+                            noted[i].summary!,
+                            query: _searchQuery,
+                            style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              height: 1.45,
+                              color: _ink,
+                            ),
+                          ),
                         ],
                       ),
                     ),
@@ -219,7 +269,11 @@ class _WhatSolRemembersPageState extends State<WhatSolRemembersPage> {
                       key: ValueKey('forget-note-${noted[i].id}'),
                       tooltip: 'Forget this note',
                       onPressed: () => chat!.clearSummary(noted[i].id),
-                      icon: const Icon(Icons.delete_outline_rounded, size: 20, color: _muted),
+                      icon: const Icon(
+                        Icons.delete_outline_rounded,
+                        size: 20,
+                        color: _muted,
+                      ),
                     ),
                   ],
                 ),
@@ -232,7 +286,12 @@ class _WhatSolRemembersPageState extends State<WhatSolRemembersPage> {
         padding: EdgeInsets.fromLTRB(4, 8, 4, 0),
         child: Text(
           'Forgetting a note never removes the messages themselves.',
-          style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, height: 1.5, color: _muted),
+          style: TextStyle(
+            fontSize: 11.5,
+            fontWeight: FontWeight.w600,
+            height: 1.5,
+            color: _muted,
+          ),
         ),
       ),
     ];
@@ -249,16 +308,23 @@ class _WhatSolRemembersPageState extends State<WhatSolRemembersPage> {
             key: const ValueKey('snippet-switch'),
             icon: Icons.person_outline_rounded,
             color: const Color(0xFF4F8A52),
-            title: 'A short note about how you like things',
-            subtitle: 'Your tone and what has felt heavy or light lately. Never numbers or app names.',
+            title: 'Your style note',
+            subtitle:
+                'Your tone, and what has felt heavy or light. Never numbers or app names.',
             value: on,
-            onChanged: (v) => v ? consent.grant(ConsentKey.profileSnippet) : consent.revoke(ConsentKey.profileSnippet),
+            onChanged: (v) => v
+                ? consent.grant(ConsentKey.profileSnippet)
+                : consent.revoke(ConsentKey.profileSnippet),
           ),
           const SizedBox(height: 12),
           _bubble(
             key: const ValueKey('snippet-preview'),
-            heading: on ? 'Sol is told:' : 'If you turn this on, Sol would be told:',
-            text: snippet.isEmpty ? 'Nothing yet. There is not enough to say.' : snippet.text,
+            heading: on
+                ? 'Sol is told:'
+                : 'If you turn this on, Sol would be told:',
+            text: snippet.isEmpty
+                ? 'Nothing yet. Not enough to say.'
+                : snippet.text,
             dim: !on,
           ),
         ],
@@ -300,7 +366,7 @@ class _WhatSolRemembersPageState extends State<WhatSolRemembersPage> {
                     const SizedBox(height: 2),
                     Text(
                       on
-                          ? 'Only relevant details are injected into each chat to save space.'
+                          ? 'Only relevant details go into each chat.'
                           : 'Kept encrypted on this phone; shared only when your note above is on.',
                       style: const TextStyle(
                         fontSize: 12,
@@ -372,7 +438,11 @@ class _WhatSolRemembersPageState extends State<WhatSolRemembersPage> {
                     tooltip: 'Clear summary',
                     visualDensity: VisualDensity.compact,
                     onPressed: uf.clearIdentitySummary,
-                    icon: const Icon(Icons.close_rounded, size: 17, color: _muted),
+                    icon: const Icon(
+                      Icons.close_rounded,
+                      size: 17,
+                      color: _muted,
+                    ),
                   ),
                 ],
               ),
@@ -382,7 +452,7 @@ class _WhatSolRemembersPageState extends State<WhatSolRemembersPage> {
           if (facts.isEmpty)
             Text(
               uf.facts.isEmpty
-                  ? 'No personal details saved yet. As you chat, Sol can remember facts you explicitly mention—never clinical guesses.'
+                  ? 'Nothing saved yet. Sol remembers facts you mention, never clinical guesses.'
                   : 'No learned details match your search.',
               style: const TextStyle(
                 fontSize: 12.5,
@@ -470,16 +540,22 @@ class _WhatSolRemembersPageState extends State<WhatSolRemembersPage> {
             icon: Icons.graphic_eq_rounded,
             color: const Color(0xFFD9674A),
             title: 'Let Sol notice how I sound',
-            subtitle: 'A weak guess from your voice and words, never a diagnosis. Your voice is never kept.',
+            subtitle:
+                'A weak guess from your voice and words, never a diagnosis. Voice never kept.',
             value: on,
-            onChanged: (v) => v ? consent.grant(ConsentKey.emotionEstimate) : consent.revoke(ConsentKey.emotionEstimate),
+            onChanged: (v) => v
+                ? consent.grant(ConsentKey.emotionEstimate)
+                : consent.revoke(ConsentKey.emotionEstimate),
           ),
           const SizedBox(height: 12),
           _bubble(
             key: const ValueKey('emotion-preview'),
-            heading: on ? 'Sol is told, at most:' : 'If you turn this on, Sol would be told, at most:',
-            text: 'One private line such as "they may sound a bit low, this is a weak guess". '
-                'Never your voice, never a label like "depressed", and nothing when it is unsure.',
+            heading: on
+                ? 'Sol is told, at most:'
+                : 'If you turn this on, Sol would be told, at most:',
+            text:
+                'One private line, e.g. "may sound a bit low, weak guess". '
+                'Never your voice or a label like "depressed"; nothing when unsure.',
             dim: !on,
           ),
         ],
@@ -494,8 +570,9 @@ class _WhatSolRemembersPageState extends State<WhatSolRemembersPage> {
         key: const ValueKey('face-switch'),
         icon: Icons.face_retouching_natural_rounded,
         color: const Color(0xFF6E73C8),
-        title: 'Let Sol read my face on video calls',
-        subtitle: 'Only with the camera on, read live and never saved. Also turns on noticing how you sound.',
+        title: 'Let Sol read my face',
+        subtitle:
+            'Camera on only, read live, never saved. Also turns on "notice how I sound".',
         value: on,
         onChanged: (v) async {
           if (v) {
@@ -523,15 +600,22 @@ class _WhatSolRemembersPageState extends State<WhatSolRemembersPage> {
             icon: Icons.bookmark_border_rounded,
             color: const Color(0xFFB57A12),
             title: 'Let Sol remember my moments',
-            subtitle: 'Your few most recent kept moments, word for word, when they relate to what you are talking about.',
+            subtitle:
+                'Your latest kept moments, word for word, when they relate to the chat.',
             value: on,
-            onChanged: (v) => v ? consent.grant(ConsentKey.memoryMoments) : consent.revoke(ConsentKey.memoryMoments),
+            onChanged: (v) => v
+                ? consent.grant(ConsentKey.memoryMoments)
+                : consent.revoke(ConsentKey.memoryMoments),
           ),
           const SizedBox(height: 12),
           _bubble(
             key: const ValueKey('moments-preview'),
-            heading: on ? 'Sol is told:' : 'If you turn this on, Sol would be told:',
-            text: lines.isEmpty ? 'Nothing yet. Moments you keep will appear here.' : [for (final l in lines) '• $l'].join('\n'),
+            heading: on
+                ? 'Sol is told:'
+                : 'If you turn this on, Sol would be told:',
+            text: lines.isEmpty
+                ? 'Nothing yet. Moments you keep will appear here.'
+                : [for (final l in lines) '• $l'].join('\n'),
             dim: !on,
           ),
         ],
@@ -555,9 +639,18 @@ class _WhatSolRemembersPageState extends State<WhatSolRemembersPage> {
         margin: const EdgeInsets.only(top: 2),
         decoration: BoxDecoration(
           shape: BoxShape.circle,
-          gradient: LinearGradient(colors: [const Color(0xFFFFD27A).withValues(alpha: dim ? 0.5 : 1), const Color(0xFFFFA23A).withValues(alpha: dim ? 0.5 : 1)]),
+          gradient: LinearGradient(
+            colors: [
+              const Color(0xFFFFD27A).withValues(alpha: dim ? 0.5 : 1),
+              const Color(0xFFFFA23A).withValues(alpha: dim ? 0.5 : 1),
+            ],
+          ),
         ),
-        child: const Icon(Icons.wb_sunny_rounded, size: 15, color: Colors.white),
+        child: const Icon(
+          Icons.wb_sunny_rounded,
+          size: 15,
+          color: Colors.white,
+        ),
       ),
       const SizedBox(width: 8),
       Expanded(
@@ -576,11 +669,23 @@ class _WhatSolRemembersPageState extends State<WhatSolRemembersPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(heading, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: _muted)),
+              Text(
+                heading,
+                style: const TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w800,
+                  color: _muted,
+                ),
+              ),
               const SizedBox(height: 4),
               Text(
                 text,
-                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, height: 1.5, color: dim ? _soft.withValues(alpha: 0.75) : _ink),
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  height: 1.5,
+                  color: dim ? _soft.withValues(alpha: 0.75) : _ink,
+                ),
               ),
             ],
           ),
@@ -616,7 +721,11 @@ class _WhatSolRemembersPageState extends State<WhatSolRemembersPage> {
         key: const ValueKey('memory-search-field'),
         controller: _searchController,
         onChanged: (v) => setState(() => _searchQuery = v),
-        style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: _ink),
+        style: const TextStyle(
+          fontSize: 13.5,
+          fontWeight: FontWeight.w600,
+          color: _ink,
+        ),
         decoration: InputDecoration(
           hintText: 'Search moments & notes...',
           hintStyle: const TextStyle(fontSize: 13, color: _muted),
@@ -629,10 +738,17 @@ class _WhatSolRemembersPageState extends State<WhatSolRemembersPage> {
                     _searchController.clear();
                     setState(() => _searchQuery = '');
                   },
-                  icon: const Icon(Icons.close_rounded, size: 18, color: _muted),
+                  icon: const Icon(
+                    Icons.close_rounded,
+                    size: 18,
+                    color: _muted,
+                  ),
                 ),
           border: InputBorder.none,
-          contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 12,
+            vertical: 11,
+          ),
         ),
       ),
     );
@@ -644,38 +760,56 @@ class _WhatSolRemembersPageState extends State<WhatSolRemembersPage> {
       return const KitCard(
         child: Row(
           children: [
-            IconTile(icon: Icons.bookmark_add_outlined, color: Color(0xFFB57A12)),
+            IconTile(
+              icon: Icons.bookmark_add_outlined,
+              color: Color(0xFFB57A12),
+            ),
             SizedBox(width: 14),
             Expanded(
               child: Text(
-                'No moments yet. When you write about something good, Sol may ask '
-                'whether to remember it. Only what you say yes to is kept.',
+                'No moments yet. Sol may ask about good ones. Only what you say yes to is kept.',
                 key: ValueKey('moments-empty'),
-                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, height: 1.5, color: _soft),
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  height: 1.5,
+                  color: _soft,
+                ),
               ),
             ),
           ],
         ),
       );
     }
-    final visible = [
-      for (final m in all)
-        if (_matchesText([m.text, m.moodWord ?? '', m.state.name])) m,
-    ]..sort((a, b) {
-        if (a.pinned != b.pinned) return a.pinned ? -1 : 1;
-        return 0;
-      });
+    final visible =
+        [
+          for (final m in all)
+            if (_matchesText([m.text, m.moodWord ?? '', m.state.name])) m,
+        ]..sort((a, b) {
+          if (a.pinned != b.pinned) return a.pinned ? -1 : 1;
+          return 0;
+        });
     if (visible.isEmpty) {
       return const KitCard(
         child: Text(
           'No kept moments match your search.',
           key: ValueKey('moments-search-empty'),
-          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: _soft),
+          style: TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+            color: _soft,
+          ),
         ),
       );
     }
     return Column(
-      children: [for (final m in visible) Padding(padding: const EdgeInsets.only(bottom: 10), child: _momentRow(context, m))],
+      children: [
+        for (final m in visible)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: _momentRow(context, m),
+          ),
+      ],
     );
   }
 
@@ -689,7 +823,9 @@ class _WhatSolRemembersPageState extends State<WhatSolRemembersPage> {
     return Container(
       key: ValueKey('moment-row-${m.id}'),
       decoration: BoxDecoration(
-        color: m.state == MomentState.hidden ? const Color(0xFFF7F3EA) : Colors.white,
+        color: m.state == MomentState.hidden
+            ? const Color(0xFFF7F3EA)
+            : Colors.white,
         borderRadius: BorderRadius.circular(20),
         border: Border.all(color: _line),
       ),
@@ -701,7 +837,9 @@ class _WhatSolRemembersPageState extends State<WhatSolRemembersPage> {
               width: 6,
               decoration: BoxDecoration(
                 color: color,
-                borderRadius: const BorderRadius.horizontal(left: Radius.circular(20)),
+                borderRadius: const BorderRadius.horizontal(
+                  left: Radius.circular(20),
+                ),
               ),
             ),
             Expanded(
@@ -713,7 +851,12 @@ class _WhatSolRemembersPageState extends State<WhatSolRemembersPage> {
                     HighlightedText(
                       m.text,
                       query: _searchQuery,
-                      style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, height: 1.45, color: _ink),
+                      style: const TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w700,
+                        height: 1.45,
+                        color: _ink,
+                      ),
                     ),
                     const SizedBox(height: 6),
                     Wrap(
@@ -724,7 +867,10 @@ class _WhatSolRemembersPageState extends State<WhatSolRemembersPage> {
                         if (m.pinned)
                           Container(
                             key: ValueKey('moment-pin-badge-${m.id}'),
-                            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 7,
+                              vertical: 2,
+                            ),
                             decoration: BoxDecoration(
                               color: const Color(0xFFFFE5B4),
                               borderRadius: BorderRadius.circular(99),
@@ -732,11 +878,19 @@ class _WhatSolRemembersPageState extends State<WhatSolRemembersPage> {
                             child: const Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                Icon(Icons.push_pin_rounded, size: 11, color: Color(0xFF7D5007)),
+                                Icon(
+                                  Icons.push_pin_rounded,
+                                  size: 11,
+                                  color: Color(0xFF7D5007),
+                                ),
                                 SizedBox(width: 3),
                                 Text(
                                   'Pinned',
-                                  style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: Color(0xFF7D5007)),
+                                  style: TextStyle(
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.w800,
+                                    color: Color(0xFF7D5007),
+                                  ),
                                 ),
                               ],
                             ),
@@ -744,7 +898,11 @@ class _WhatSolRemembersPageState extends State<WhatSolRemembersPage> {
                         Text(
                           '$label${date == null ? '' : '  ·  ${date.day} ${_months[date.month - 1]}'}'
                           '${m.editedByUser ? '  ·  edited' : ''}',
-                          style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: color),
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w700,
+                            color: color,
+                          ),
                         ),
                       ],
                     ),
@@ -757,15 +915,24 @@ class _WhatSolRemembersPageState extends State<WhatSolRemembersPage> {
               icon: const Icon(Icons.more_horiz_rounded, color: _muted),
               onSelected: (action) => _act(context, m, action),
               itemBuilder: (_) => [
-                if (m.state == MomentState.pending) const PopupMenuItem(value: 'keep', child: Text('Keep it')),
+                if (m.state == MomentState.pending)
+                  const PopupMenuItem(value: 'keep', child: Text('Keep it')),
                 if (m.state == MomentState.confirmed)
                   PopupMenuItem(
                     value: 'pin',
                     child: Text(m.pinned ? 'Unpin from Sol' : 'Pin for Sol'),
                   ),
-                const PopupMenuItem(value: 'edit', child: Text('Change the words')),
-                if (m.state == MomentState.confirmed) const PopupMenuItem(value: 'hide', child: Text('Set aside')),
-                if (m.state == MomentState.hidden) const PopupMenuItem(value: 'unhide', child: Text('Bring it back')),
+                const PopupMenuItem(
+                  value: 'edit',
+                  child: Text('Change the words'),
+                ),
+                if (m.state == MomentState.confirmed)
+                  const PopupMenuItem(value: 'hide', child: Text('Set aside')),
+                if (m.state == MomentState.hidden)
+                  const PopupMenuItem(
+                    value: 'unhide',
+                    child: Text('Bring it back'),
+                  ),
                 const PopupMenuItem(value: 'delete', child: Text('Delete')),
               ],
             ),
@@ -819,8 +986,9 @@ class _WhatSolRemembersPageState extends State<WhatSolRemembersPage> {
       key: const ValueKey('asking-switch'),
       icon: Icons.chat_bubble_outline_rounded,
       color: const Color(0xFFD9674A),
-      title: 'Ask me whether to remember things',
-      subtitle: 'Sol may ask about a good moment. Nothing is kept without your yes.',
+      title: 'Ask before remembering',
+      subtitle:
+          'Sol may ask about a good moment. Nothing is kept without your yes.',
       value: !profileController.profile.momentPromptsMuted,
       onChanged: (asking) => profileController.setMomentPromptsMuted(!asking),
     ),
@@ -852,7 +1020,7 @@ class _WhatSolRemembersPageState extends State<WhatSolRemembersPage> {
         lines.add('Often helpful: ${profile.helpfulTags.take(2).join(', ')}.');
       }
     } else {
-      lines.add('Review mood readings and trajectory shifts to teach Sol your personal patterns.');
+      lines.add('Mood readings and trends teach Sol your patterns.');
     }
 
     return [
@@ -909,7 +1077,8 @@ class _WhatSolRemembersPageState extends State<WhatSolRemembersPage> {
                         icon: Icons.favorite_border_rounded,
                         color: const Color(0xFF3F9A7C),
                         title: 'Gentle check-ins',
-                        subtitle: 'Ask every ~36h if everything is alright or on your mind.',
+                        subtitle:
+                            'About every 36 hours: is all alright, or on your mind?',
                         value: pulse.enabled,
                         onChanged: pulse.setEnabled,
                       ),

@@ -40,39 +40,35 @@ class _AccountPageState extends State<AccountPage> {
     String label, {
     IconData? icon,
     Widget? suffix,
-  }) =>
-      InputDecoration(
-        labelText: label,
-        labelStyle: const TextStyle(
-          color: kitSoft,
-          fontWeight: FontWeight.w600,
-        ),
-        prefixIcon: icon == null ? null : Icon(icon, size: 20, color: kitSoft),
-        suffixIcon: suffix,
-        filled: true,
-        fillColor: _fieldFill,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
-          borderSide: const BorderSide(color: _fieldBorder),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
-          borderSide: const BorderSide(color: _fieldBorder),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
-          borderSide: const BorderSide(color: kitAmber, width: 1.7),
-        ),
-        errorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
-          borderSide: const BorderSide(color: kitCoral),
-        ),
-        focusedErrorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
-          borderSide: const BorderSide(color: kitCoral, width: 1.7),
-        ),
-      );
+  }) => InputDecoration(
+    labelText: label,
+    labelStyle: const TextStyle(color: kitSoft, fontWeight: FontWeight.w600),
+    prefixIcon: icon == null ? null : Icon(icon, size: 20, color: kitSoft),
+    suffixIcon: suffix,
+    filled: true,
+    fillColor: _fieldFill,
+    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
+    border: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(16),
+      borderSide: const BorderSide(color: _fieldBorder),
+    ),
+    enabledBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(16),
+      borderSide: const BorderSide(color: _fieldBorder),
+    ),
+    focusedBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(16),
+      borderSide: const BorderSide(color: kitAmber, width: 1.7),
+    ),
+    errorBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(16),
+      borderSide: const BorderSide(color: kitCoral),
+    ),
+    focusedErrorBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(16),
+      borderSide: const BorderSide(color: kitCoral, width: 1.7),
+    ),
+  );
 
   ButtonStyle _primaryButtonStyle() => FilledButton.styleFrom(
     backgroundColor: const Color(0xFF4A3728),
@@ -194,7 +190,7 @@ class _AccountPageState extends State<AccountPage> {
           style: TextStyle(fontWeight: FontWeight.w800, color: kitInk),
         ),
         content: const Text(
-          'This removes your Firebase sign-in. Your journal, forest and settings on this phone stay here unless you erase them in Profile -> Your data.',
+          'Removes your Firebase sign-in. Journal, forest and settings stay on this phone unless you erase them in Profile -> Your data.',
           style: TextStyle(color: kitSoft, height: 1.4),
         ),
         actions: [
@@ -412,22 +408,16 @@ class _AccountPageState extends State<AccountPage> {
                     decoration: BoxDecoration(
                       color: _sage.withValues(alpha: 0.08),
                       borderRadius: BorderRadius.circular(18),
-                      border: Border.all(
-                        color: _sage.withValues(alpha: 0.22),
-                      ),
+                      border: Border.all(color: _sage.withValues(alpha: 0.22)),
                     ),
                     child: const Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Icon(
-                          Icons.shield_outlined,
-                          size: 19,
-                          color: _sage,
-                        ),
+                        Icon(Icons.shield_outlined, size: 19, color: _sage),
                         SizedBox(width: 10),
                         Expanded(
                           child: Text(
-                            'Firebase only handles sign-in. Your journals, forest and settings stay encrypted on this device unless you export them.',
+                            'Firebase handles sign-in only. Journals, forest and settings stay encrypted on this device unless exported.',
                             style: TextStyle(
                               fontSize: 12.5,
                               height: 1.38,
@@ -474,8 +464,8 @@ class _AccountPageState extends State<AccountPage> {
                           const SizedBox(height: 10),
                           Text(
                             _service.initializing
-                                ? 'Checking online sign-in. You can continue on this device at any time.'
-                                : 'Online sign-in is unavailable until this app is configured and connected. You can keep using Solace on this device.',
+                                ? 'Checking online sign-in. You can continue on this device now.'
+                                : 'Online sign-in is unavailable. You can keep using Solace on this device.',
                             style: const TextStyle(
                               fontSize: 13,
                               height: 1.4,
@@ -516,7 +506,7 @@ class _AccountPageState extends State<AccountPage> {
                         ),
                         const SizedBox(height: 4),
                         const Text(
-                          'Your space, your choice — no history is uploaded.',
+                          'Your choice. No history is uploaded.',
                           style: TextStyle(fontSize: 13, color: kitSoft),
                         ),
                         const SizedBox(height: 16),
@@ -548,7 +538,9 @@ class _AccountPageState extends State<AccountPage> {
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           Text(
-                            _create ? 'SIGN UP WITH EMAIL' : 'OR SIGN IN WITH EMAIL',
+                            _create
+                                ? 'SIGN UP WITH EMAIL'
+                                : 'OR SIGN IN WITH EMAIL',
                             textAlign: TextAlign.center,
                             style: const TextStyle(
                               fontSize: 11,
@@ -624,9 +616,7 @@ class _AccountPageState extends State<AccountPage> {
                                 ? null
                                 : _emailAuth,
                             child: Text(
-                              _create
-                                  ? 'Create account'
-                                  : 'Sign in with email',
+                              _create ? 'Create account' : 'Sign in with email',
                             ),
                           ),
                         ],
@@ -756,7 +746,7 @@ class _AccountPageState extends State<AccountPage> {
                             border: Border.all(color: kitLine),
                           ),
                           child: const Text(
-                            'Local history stays on this phone. No cloud backup is enabled.',
+                            'History stays on this phone. No cloud backup.',
                             style: TextStyle(
                               fontSize: 12.5,
                               fontWeight: FontWeight.w600,
@@ -810,7 +800,7 @@ class _AccountPageState extends State<AccountPage> {
                         ),
                         const SizedBox(height: 3),
                         const Text(
-                          'Name and photo stay on this device and can be updated anytime.',
+                          'Name and photo stay on this device. Change anytime.',
                           style: TextStyle(fontSize: 12.5, color: kitSoft),
                         ),
                         const SizedBox(height: 14),
@@ -833,8 +823,9 @@ class _AccountPageState extends State<AccountPage> {
                                     radius: 30,
                                     backgroundColor: const Color(0xFFFFF3DC),
                                     foregroundImage: photo,
-                                    onForegroundImageError:
-                                        photo == null ? null : (_, _) {},
+                                    onForegroundImageError: photo == null
+                                        ? null
+                                        : (_, _) {},
                                     child: const Icon(
                                       Icons.person_outline_rounded,
                                       size: 28,
@@ -896,9 +887,7 @@ class _AccountPageState extends State<AccountPage> {
                                           : () => setState(
                                               () => _googlePhoto = null,
                                             ),
-                                      child: const Text(
-                                        'Skip suggested photo',
-                                      ),
+                                      child: const Text('Skip suggested photo'),
                                     ),
                                   if (_localPhoto != null)
                                     TextButton(
@@ -963,8 +952,7 @@ class _AccountPageState extends State<AccountPage> {
                       icon: Icons.logout_rounded,
                       color: kitAmber,
                       title: 'Sign out, keep local history',
-                      subtitle:
-                          'Only sign out here; your journals stay on this device.',
+                      subtitle: 'Your journals stay on this device.',
                       onTap: disabled
                           ? null
                           : () => _run(() async {
@@ -988,7 +976,7 @@ class _AccountPageState extends State<AccountPage> {
                       color: const Color(0xFFD9534F),
                       title: 'Delete online account',
                       subtitle:
-                          'Removes your Firebase sign-in; on-device data stays until you erase it.',
+                          'Removes Firebase sign-in. On-device data stays until you erase it.',
                       onTap: disabled ? null : _confirmDeleteAccount,
                     ),
                   ),
@@ -1079,7 +1067,8 @@ Future<String?> _saveGooglePhoto(String url) async {
       uri,
     )).close().timeout(const Duration(seconds: 10));
     if (response.statusCode != 200 ||
-        !(response.headers.contentType?.mimeType.startsWith('image/') ?? false)) {
+        !(response.headers.contentType?.mimeType.startsWith('image/') ??
+            false)) {
       return null;
     }
     final bytes = <int>[];
@@ -1121,48 +1110,40 @@ class AccountEntryCard extends StatelessWidget {
         Future<void> openAccount() async {
           final saved = await Navigator.of(context).push<bool>(
             MaterialPageRoute(
-              builder: (_) =>
-                  AccountPage(profile: profile, service: account),
+              builder: (_) => AccountPage(profile: profile, service: account),
             ),
           );
           if (saved == true) onProfileSaved?.call();
         }
 
         Widget actionChip(String label) => Container(
-              key: const ValueKey('open-account'),
-              padding: const EdgeInsets.symmetric(
-                horizontal: 12,
-                vertical: 6,
-              ),
-              decoration: BoxDecoration(
-                color: const Color(0xFFFFF8E8),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: const Color(0xFFE7DBC0)),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Flexible(
-                    child: Text(
-                      label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w800,
-                        color: kitInk,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 4),
-                  const Icon(
-                    Icons.arrow_forward_rounded,
-                    size: 14,
+          key: const ValueKey('open-account'),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          decoration: BoxDecoration(
+            color: const Color(0xFFFFF8E8),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: const Color(0xFFE7DBC0)),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w800,
                     color: kitInk,
                   ),
-                ],
+                ),
               ),
-            );
+              const SizedBox(width: 4),
+              const Icon(Icons.arrow_forward_rounded, size: 14, color: kitInk),
+            ],
+          ),
+        );
 
         return KitCard(
           onTap: openAccount,
@@ -1198,7 +1179,7 @@ class AccountEntryCard extends StatelessWidget {
                           ),
                           const SizedBox(height: 3),
                           const Text(
-                            'Use email or Google for online features while keeping history on this device.',
+                            'Email or Google for online features. History stays on this device.',
                             style: TextStyle(
                               fontSize: 12.5,
                               height: 1.35,

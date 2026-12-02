@@ -121,7 +121,8 @@ class _SuggestionPageState extends State<SuggestionPage> {
   bool _outOfIdeas = false;
 
   /// The record the after-step and the doing screen are about.
-  SuggestionRecord? get _target => _active ?? _ratingTarget ?? widget.suggestionController.currentRecord;
+  SuggestionRecord? get _target =>
+      _active ?? _ratingTarget ?? widget.suggestionController.currentRecord;
 
   @override
   void initState() {
@@ -253,7 +254,10 @@ class _SuggestionPageState extends State<SuggestionPage> {
       } else {
         _outOfIdeas = false;
         _seenIds.add(recommendation.activity.id);
-        _seeded = SuggestionCardChoice(recommendation: recommendation, context: context);
+        _seeded = SuggestionCardChoice(
+          recommendation: recommendation,
+          context: context,
+        );
       }
       _step = _Step.decide;
     });
@@ -267,7 +271,11 @@ class _SuggestionPageState extends State<SuggestionPage> {
     if (widget.onDemand) {
       final seeded = _seeded;
       if (seeded == null) return;
-      record = await controller.commit(seeded.recommendation, context: seeded.context, fresh: true);
+      record = await controller.commit(
+        seeded.recommendation,
+        context: seeded.context,
+        fresh: true,
+      );
     } else if (await _ensureRecord()) {
       record = controller.currentRecord;
     }
@@ -300,7 +308,11 @@ class _SuggestionPageState extends State<SuggestionPage> {
     if (guide == null) return;
     final finished = await Navigator.of(context).push<bool>(
       MaterialPageRoute<bool>(
-        builder: (_) => ExercisePage(guide: guide, title: activity.title, onWords: _screenWords),
+        builder: (_) => ExercisePage(
+          guide: guide,
+          title: activity.title,
+          onWords: _screenWords,
+        ),
       ),
     );
     if (finished == true && mounted) await _finishDoing();
@@ -308,7 +320,10 @@ class _SuggestionPageState extends State<SuggestionPage> {
 
   /// What was written in an exercise gets the same safety check as every other typed note. Nothing is kept.
   Future<void> _screenWords(String words) async {
-    final assessment = await widget.safetyController.assessText(source: 'exercise', text: words);
+    final assessment = await widget.safetyController.assessText(
+      source: 'exercise',
+      text: words,
+    );
     if (assessment.level == SafetyLevel.clear || !mounted) return;
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
@@ -325,7 +340,10 @@ class _SuggestionPageState extends State<SuggestionPage> {
   Future<void> _interruptDoing() async {
     final id = _active?.id;
     if (id == null) return;
-    await widget.suggestionController.dismissRecord(id, reason: SuggestionSkipReason.notNow);
+    await widget.suggestionController.dismissRecord(
+      id,
+      reason: SuggestionSkipReason.notNow,
+    );
     if (!mounted) return;
     setState(() {
       _outcome = _Outcome.notNow;
@@ -363,7 +381,10 @@ class _SuggestionPageState extends State<SuggestionPage> {
 
     // What they wrote is checked for safety first, the same as everywhere else words are typed in.
     if (note.isNotEmpty && !_noteScreened) {
-      final assessment = await widget.safetyController.assessText(source: 'task_note', text: note);
+      final assessment = await widget.safetyController.assessText(
+        source: 'task_note',
+        text: note,
+      );
       if (assessment.level != SafetyLevel.clear) {
         if (!mounted) return;
         await Navigator.of(context).push(
@@ -404,7 +425,9 @@ class _SuggestionPageState extends State<SuggestionPage> {
     if (again != null || note.isNotEmpty) {
       await widget.suggestionController.recordRating(
         recordId: record.id,
-        usefulness: again == null ? null : (again ? SuggestionUsefulness.up : SuggestionUsefulness.down),
+        usefulness: again == null
+            ? null
+            : (again ? SuggestionUsefulness.up : SuggestionUsefulness.down),
         comment: note.isEmpty ? null : note,
       );
     }
@@ -458,13 +481,14 @@ class _SuggestionPageState extends State<SuggestionPage> {
       skipReason: outcome.skipReason,
     );
     // Resting is the person's own choice and counts as showing up; it says nothing about the idea.
-    if (outcome == _Outcome.resting) await widget.profileController.declareRestDay(DateTime.now());
+    if (outcome == _Outcome.resting) {
+      await widget.profileController.declareRestDay(DateTime.now());
+    }
     if (!mounted) return;
     setState(() => _step = _Step.thanks);
   }
 
-  String? get _currentRecordId =>
-      widget.suggestionController.currentRecord?.id;
+  String? get _currentRecordId => widget.suggestionController.currentRecord?.id;
 
   Future<void> _openNotToday() async {
     final choice = await showModalBottomSheet<_Outcome>(
@@ -484,7 +508,9 @@ class _SuggestionPageState extends State<SuggestionPage> {
               key: const ValueKey('not-today-resting'),
               leading: const Icon(Icons.bedtime_outlined),
               title: const Text("I'm resting today"),
-              subtitle: const Text('Marks today as a rest day. Resting counts as showing up.'),
+              subtitle: const Text(
+                'Marks today as a rest day. That counts too.',
+              ),
               onTap: () => Navigator.of(context).pop(_Outcome.resting),
             ),
             ListTile(
@@ -537,14 +563,18 @@ class _SuggestionPageState extends State<SuggestionPage> {
             return const Center(child: CircularProgressIndicator());
           }
           // A peeked suggestion takes precedence: it is what the user tapped.
-          final recommendation = _seeded?.recommendation ??
+          final recommendation =
+              _seeded?.recommendation ??
               (widget.onDemand ? null : widget.suggestionController.current);
           // What is already under way never waits on anything else.
           if (_step == _Step.doing) return _buildDoing();
           if (_step == _Step.rate) return _buildRate();
           if (_step == _Step.thanks) {
             return _FeedbackThanks(
-              type: _ratingActivity?.type ?? recommendation?.activity.type ?? ActivityType.mindfulness,
+              type:
+                  _ratingActivity?.type ??
+                  recommendation?.activity.type ??
+                  ActivityType.mindfulness,
               outcome: _outcome,
               onNext: widget.onDemand ? _startOver : _requestSuggestion,
               onDone: () => Navigator.of(context).maybePop(),
@@ -598,7 +628,9 @@ class _SuggestionPageState extends State<SuggestionPage> {
             child: Column(
               children: [
                 _DetailsCard(activity: activity, palette: palette),
-                if (!widget.onDemand && pending != null && pendingActivity != null) ...[
+                if (!widget.onDemand &&
+                    pending != null &&
+                    pendingActivity != null) ...[
                   const SizedBox(height: 12),
                   _PendingRatingCard(
                     title: pendingActivity.title,
@@ -607,24 +639,40 @@ class _SuggestionPageState extends State<SuggestionPage> {
                       _again = null;
                       _step = _Step.rate;
                     }),
-                    onDismiss: () => setState(() => _ratingPromptDismissed = true),
+                    onDismiss: () =>
+                        setState(() => _ratingPromptDismissed = true),
                   ),
                 ],
                 const SizedBox(height: 12),
-                _WhyThis(explanation: recommendation.explanation, ink: palette.ink),
+                _WhyThis(
+                  explanation: recommendation.explanation,
+                  ink: palette.ink,
+                ),
                 const SizedBox(height: 18),
                 Row(
                   children: [
                     Expanded(
                       flex: 3,
-                      child: _ActionButton(label: "I'll do it", filled: true, onPressed: _startDoing),
+                      child: _ActionButton(
+                        label: "I'll do it",
+                        filled: true,
+                        onPressed: _startDoing,
+                      ),
                     ),
                     const SizedBox(width: 10),
                     Expanded(
                       flex: 2,
                       child: widget.onDemand
-                          ? _ActionButton(label: 'Another idea', filled: false, onPressed: _requestIdea)
-                          : _ActionButton(label: 'Not today', filled: false, onPressed: _openNotToday),
+                          ? _ActionButton(
+                              label: 'Another idea',
+                              filled: false,
+                              onPressed: _requestIdea,
+                            )
+                          : _ActionButton(
+                              label: 'Not today',
+                              filled: false,
+                              onPressed: _openNotToday,
+                            ),
                     ),
                   ],
                 ),
@@ -638,7 +686,11 @@ class _SuggestionPageState extends State<SuggestionPage> {
                 const Text(
                   'Suggestions are optional lifestyle ideas, not treatment or medical advice.',
                   textAlign: TextAlign.center,
-                  style: TextStyle(color: AppColors.mutedInk, fontSize: 11, height: 1.4),
+                  style: TextStyle(
+                    color: AppColors.mutedInk,
+                    fontSize: 11,
+                    height: 1.4,
+                  ),
                 ),
                 const SizedBox(height: 8),
               ],
@@ -663,20 +715,30 @@ class _SuggestionPageState extends State<SuggestionPage> {
               Text(
                 'How are you right now?',
                 style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: -0.6,
-                    ),
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.6,
+                ),
               ),
               const SizedBox(height: 6),
               const Text(
-                'Only if you would like to say. It helps pick something that fits.',
-                style: TextStyle(color: AppColors.mutedInk, height: 1.45, fontSize: 13),
+                'Optional. It helps pick something that fits.',
+                style: TextStyle(
+                  color: AppColors.mutedInk,
+                  height: 1.45,
+                  fontSize: 13,
+                ),
               ),
               const SizedBox(height: 16),
-              _MoodChips(selected: _before, onSelect: (m) => setState(() => _before = _before == m ? null : m)),
+              _MoodChips(
+                selected: _before,
+                onSelect: (m) =>
+                    setState(() => _before = _before == m ? null : m),
+              ),
               const SizedBox(height: 26),
               _ActionButton(
-                label: _before == null ? 'Skip, just show me' : 'Show me an idea',
+                label: _before == null
+                    ? 'Skip, just show me'
+                    : 'Show me an idea',
                 filled: _before != null,
                 onPressed: _requestIdea,
               ),
@@ -706,7 +768,11 @@ class _SuggestionPageState extends State<SuggestionPage> {
               style: TextStyle(color: AppColors.mutedInk, height: 1.45),
             ),
             const SizedBox(height: 20),
-            _ActionButton(label: 'Close', filled: true, onPressed: () => Navigator.of(context).maybePop()),
+            _ActionButton(
+              label: 'Close',
+              filled: true,
+              onPressed: () => Navigator.of(context).maybePop(),
+            ),
           ],
         ),
       ),
@@ -717,8 +783,12 @@ class _SuggestionPageState extends State<SuggestionPage> {
   /// they come back to say they are done.
   Widget _buildDoing() {
     final record = _active;
-    final activity = record == null ? null : widget.suggestionController.activityFor(record.activityId);
-    final palette = ActivityArt.paletteFor(activity?.type ?? ActivityType.mindfulness);
+    final activity = record == null
+        ? null
+        : widget.suggestionController.activityFor(record.activityId);
+    final palette = ActivityArt.paletteFor(
+      activity?.type ?? ActivityType.mindfulness,
+    );
     return ListView(
       padding: EdgeInsets.zero,
       children: [
@@ -730,32 +800,49 @@ class _SuggestionPageState extends State<SuggestionPage> {
             children: [
               Text(
                 "YOU'RE ON THIS",
-                style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1.3, color: palette.ink),
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 1.3,
+                  color: palette.ink,
+                ),
               ),
               const SizedBox(height: 8),
               Text(
                 activity?.title ?? 'Your idea',
                 style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: -0.6,
-                    ),
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.6,
+                ),
               ),
               if (activity != null) ...[
                 const SizedBox(height: 8),
                 Text(
                   activity.description,
-                  style: const TextStyle(color: AppColors.mutedInk, height: 1.5, fontSize: 14),
+                  style: const TextStyle(
+                    color: AppColors.mutedInk,
+                    height: 1.5,
+                    fontSize: 14,
+                  ),
                 ),
                 const SizedBox(height: 6),
                 Text(
                   'About ${activity.durationMinutes} min',
-                  style: const TextStyle(color: AppColors.mutedInk, fontSize: 12.5, fontWeight: FontWeight.w700),
+                  style: const TextStyle(
+                    color: AppColors.mutedInk,
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ],
               const SizedBox(height: 18),
               const Text(
-                'Take your time. You can leave the app; this will be waiting when you come back.',
-                style: TextStyle(color: AppColors.mutedInk, height: 1.5, fontSize: 13),
+                'Take your time. You can leave; this will wait for you.',
+                style: TextStyle(
+                  color: AppColors.mutedInk,
+                  height: 1.5,
+                  fontSize: 13,
+                ),
               ),
               const SizedBox(height: 26),
               // An idea with its own screen is walked through; finishing it there counts as done.
@@ -767,11 +854,23 @@ class _SuggestionPageState extends State<SuggestionPage> {
                   onPressed: () => _openGuide(activity!),
                 ),
                 const SizedBox(height: 10),
-                _ActionButton(label: "I'm done", filled: false, onPressed: _finishDoing),
+                _ActionButton(
+                  label: "I'm done",
+                  filled: false,
+                  onPressed: _finishDoing,
+                ),
               ] else
-                _ActionButton(label: "I'm done", filled: true, onPressed: _finishDoing),
+                _ActionButton(
+                  label: "I'm done",
+                  filled: true,
+                  onPressed: _finishDoing,
+                ),
               const SizedBox(height: 10),
-              _ActionButton(label: 'Something came up', filled: false, onPressed: _interruptDoing),
+              _ActionButton(
+                label: 'Something came up',
+                filled: false,
+                onPressed: _interruptDoing,
+              ),
             ],
           ),
         ),
@@ -785,7 +884,9 @@ class _SuggestionPageState extends State<SuggestionPage> {
   /// in a second full card. Repeating what the user just read was noise.
   Widget _buildRate() {
     final activity = _ratingActivity;
-    final palette = activity == null ? null : ActivityArt.paletteFor(activity.type);
+    final palette = activity == null
+        ? null
+        : ActivityArt.paletteFor(activity.type);
     final hasNote = _commentController.text.trim().isNotEmpty;
     final canSave = _feelNow != null || _again != null || hasNote;
     final reads = widget.sessionController != null && !_late;
@@ -793,7 +894,10 @@ class _SuggestionPageState extends State<SuggestionPage> {
     return ListView(
       padding: EdgeInsets.zero,
       children: [
-        if (activity != null) _Hero(type: activity.type, height: 190) else const SizedBox(height: 90),
+        if (activity != null)
+          _Hero(type: activity.type, height: 190)
+        else
+          const SizedBox(height: 90),
         Padding(
           padding: const EdgeInsets.fromLTRB(22, 20, 22, 28),
           child: Column(
@@ -802,32 +906,49 @@ class _SuggestionPageState extends State<SuggestionPage> {
               Text(
                 _late ? 'How did it go?' : 'How do you feel now?',
                 style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: -0.6,
-                    ),
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.6,
+                ),
               ),
               if (activity != null && palette != null) ...[
                 const SizedBox(height: 6),
                 Text(
                   activity.title,
-                  style: TextStyle(fontSize: 15, height: 1.3, fontWeight: FontWeight.w700, color: palette.ink),
+                  style: TextStyle(
+                    fontSize: 15,
+                    height: 1.3,
+                    fontWeight: FontWeight.w700,
+                    color: palette.ink,
+                  ),
                 ),
               ],
               const SizedBox(height: 4),
               Text(
                 _late
                     ? 'Everything here is optional.'
-                    : 'Pick the word that fits, or write a line. Everything here is optional, and this is how Insights learns what helps you.',
-                style: const TextStyle(color: AppColors.mutedInk, height: 1.45, fontSize: 13),
+                    : 'Pick a word or write a line. Optional, and it teaches Insights what helps you.',
+                style: const TextStyle(
+                  color: AppColors.mutedInk,
+                  height: 1.45,
+                  fontSize: 13,
+                ),
               ),
               if (!_late) ...[
                 const SizedBox(height: 16),
-                _MoodChips(selected: _feelNow, onSelect: (m) => setState(() => _feelNow = _feelNow == m ? null : m)),
+                _MoodChips(
+                  selected: _feelNow,
+                  onSelect: (m) =>
+                      setState(() => _feelNow = _feelNow == m ? null : m),
+                ),
               ],
               const SizedBox(height: 20),
               const Text(
                 'Would you do it again?',
-                style: TextStyle(color: AppColors.mutedInk, fontSize: 13, fontWeight: FontWeight.w700),
+                style: TextStyle(
+                  color: AppColors.mutedInk,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
               const SizedBox(height: 8),
               Wrap(
@@ -838,13 +959,15 @@ class _SuggestionPageState extends State<SuggestionPage> {
                     key: const ValueKey('again-yes'),
                     label: const Text('Yes, again'),
                     selected: _again == true,
-                    onSelected: (_) => setState(() => _again = _again == true ? null : true),
+                    onSelected: (_) =>
+                        setState(() => _again = _again == true ? null : true),
                   ),
                   ChoiceChip(
                     key: const ValueKey('again-no'),
                     label: const Text('Not really'),
                     selected: _again == false,
-                    onSelected: (_) => setState(() => _again = _again == false ? null : false),
+                    onSelected: (_) =>
+                        setState(() => _again = _again == false ? null : false),
                   ),
                 ],
               ),
@@ -862,15 +985,22 @@ class _SuggestionPageState extends State<SuggestionPage> {
                   contentPadding: const EdgeInsets.all(16),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(18),
-                    borderSide: BorderSide(color: AppColors.mutedInk.withValues(alpha: 0.25)),
+                    borderSide: BorderSide(
+                      color: AppColors.mutedInk.withValues(alpha: 0.25),
+                    ),
                   ),
                   enabledBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(18),
-                    borderSide: BorderSide(color: AppColors.mutedInk.withValues(alpha: 0.25)),
+                    borderSide: BorderSide(
+                      color: AppColors.mutedInk.withValues(alpha: 0.25),
+                    ),
                   ),
                   focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(18),
-                    borderSide: const BorderSide(color: AppColors.coral, width: 1.6),
+                    borderSide: const BorderSide(
+                      color: AppColors.coral,
+                      width: 1.6,
+                    ),
                   ),
                 ),
               ),
@@ -878,8 +1008,12 @@ class _SuggestionPageState extends State<SuggestionPage> {
                 const Padding(
                   padding: EdgeInsets.fromLTRB(4, 6, 4, 0),
                   child: Text(
-                    "If you don't pick a word, Solace can read one from what you write, when you've allowed that.",
-                    style: TextStyle(color: AppColors.mutedInk, fontSize: 11.5, height: 1.4),
+                    "No word picked? Solace can read one from your writing, if you allowed it.",
+                    style: TextStyle(
+                      color: AppColors.mutedInk,
+                      fontSize: 11.5,
+                      height: 1.4,
+                    ),
                   ),
                 ),
               const SizedBox(height: 18),
@@ -890,7 +1024,10 @@ class _SuggestionPageState extends State<SuggestionPage> {
               ),
               const SizedBox(height: 6),
               Center(
-                child: TextButton(onPressed: _skipRating, child: const Text('Skip this')),
+                child: TextButton(
+                  onPressed: _skipRating,
+                  child: const Text('Skip this'),
+                ),
               ),
               if (!_late)
                 Center(
@@ -957,14 +1094,14 @@ class _Hero extends StatelessWidget {
 }
 
 String _kindName(ActivityType type) => switch (type) {
-      ActivityType.movement => 'MOVE',
-      ActivityType.social => 'CONNECT',
-      ActivityType.creative => 'CREATE',
-      ActivityType.nature => 'OUTSIDE',
-      ActivityType.mindfulness => 'PAUSE',
-      ActivityType.learning => 'LEARN',
-      ActivityType.productivity => 'SMALL TASK',
-    };
+  ActivityType.movement => 'MOVE',
+  ActivityType.social => 'CONNECT',
+  ActivityType.creative => 'CREATE',
+  ActivityType.nature => 'OUTSIDE',
+  ActivityType.mindfulness => 'PAUSE',
+  ActivityType.learning => 'LEARN',
+  ActivityType.productivity => 'SMALL TASK',
+};
 
 /// Title, what it is, and how big a thing it is (time and effort), in the scene's own colours.
 class _DetailsCard extends StatelessWidget {
@@ -992,30 +1129,59 @@ class _DetailsCard extends StatelessWidget {
         color: Colors.white,
         borderRadius: BorderRadius.circular(28),
         border: Border.all(color: palette.a.withValues(alpha: 0.18)),
-        boxShadow: [BoxShadow(color: palette.ink.withValues(alpha: 0.16), blurRadius: 26, offset: const Offset(0, 12))],
+        boxShadow: [
+          BoxShadow(
+            color: palette.ink.withValues(alpha: 0.16),
+            blurRadius: 26,
+            offset: const Offset(0, 12),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Container(width: 9, height: 9, decoration: BoxDecoration(color: palette.a, shape: BoxShape.circle)),
+              Container(
+                width: 9,
+                height: 9,
+                decoration: BoxDecoration(
+                  color: palette.a,
+                  shape: BoxShape.circle,
+                ),
+              ),
               const SizedBox(width: 8),
               Text(
                 _kindName(activity.type),
-                style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1.6, color: palette.ink),
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 1.6,
+                  color: palette.ink,
+                ),
               ),
             ],
           ),
           const SizedBox(height: 10),
           Text(
             activity.title,
-            style: const TextStyle(fontSize: 25, height: 1.15, fontWeight: FontWeight.w800, letterSpacing: -0.6, color: Color(0xFF2E2418)),
+            style: const TextStyle(
+              fontSize: 25,
+              height: 1.15,
+              fontWeight: FontWeight.w800,
+              letterSpacing: -0.6,
+              color: Color(0xFF2E2418),
+            ),
           ),
           const SizedBox(height: 8),
           Text(
             activity.description,
-            style: const TextStyle(fontSize: 14.5, height: 1.45, fontWeight: FontWeight.w500, color: Color(0xFF5C4C36)),
+            style: const TextStyle(
+              fontSize: 14.5,
+              height: 1.45,
+              fontWeight: FontWeight.w500,
+              color: Color(0xFF5C4C36),
+            ),
           ),
           const SizedBox(height: 14),
           Wrap(
@@ -1025,14 +1191,22 @@ class _DetailsCard extends StatelessWidget {
               _Fact(
                 key: const ValueKey('fact-time'),
                 color: palette,
-                leading: Icon(Icons.schedule_rounded, size: 15, color: palette.ink),
+                leading: Icon(
+                  Icons.schedule_rounded,
+                  size: 15,
+                  color: palette.ink,
+                ),
                 label: '${activity.durationMinutes} min',
               ),
               if (activity.guide != null)
                 _Fact(
                   key: const ValueKey('fact-guided'),
                   color: palette,
-                  leading: Icon(Icons.auto_awesome_rounded, size: 15, color: palette.ink),
+                  leading: Icon(
+                    Icons.auto_awesome_rounded,
+                    size: 15,
+                    color: palette.ink,
+                  ),
                   label: 'Guided',
                 ),
               _Fact(
@@ -1048,7 +1222,9 @@ class _DetailsCard extends StatelessWidget {
                         margin: const EdgeInsets.only(right: 2),
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
-                          color: i < effort ? palette.ink : palette.ink.withValues(alpha: 0.2),
+                          color: i < effort
+                              ? palette.ink
+                              : palette.ink.withValues(alpha: 0.2),
                         ),
                       ),
                   ],
@@ -1064,7 +1240,12 @@ class _DetailsCard extends StatelessWidget {
 }
 
 class _Fact extends StatelessWidget {
-  const _Fact({required this.color, required this.leading, required this.label, super.key});
+  const _Fact({
+    required this.color,
+    required this.leading,
+    required this.label,
+    super.key,
+  });
 
   final ArtPalette color;
   final Widget leading;
@@ -1074,13 +1255,23 @@ class _Fact extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-      decoration: BoxDecoration(color: color.skyTop.withValues(alpha: 0.7), borderRadius: BorderRadius.circular(99)),
+      decoration: BoxDecoration(
+        color: color.skyTop.withValues(alpha: 0.7),
+        borderRadius: BorderRadius.circular(99),
+      ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           leading,
           const SizedBox(width: 6),
-          Text(label, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: color.ink)),
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w800,
+              color: color.ink,
+            ),
+          ),
         ],
       ),
     );
@@ -1108,7 +1299,11 @@ class _WhyThis extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(Icons.auto_awesome_rounded, size: 18, color: ink.withValues(alpha: 0.75)),
+          Icon(
+            Icons.auto_awesome_rounded,
+            size: 18,
+            color: ink.withValues(alpha: 0.75),
+          ),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
@@ -1116,12 +1311,21 @@ class _WhyThis extends StatelessWidget {
               children: [
                 Text(
                   'Why this one',
-                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1.3, color: ink.withValues(alpha: 0.85)),
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 1.3,
+                    color: ink.withValues(alpha: 0.85),
+                  ),
                 ),
                 const SizedBox(height: 4),
                 Text(
                   explanation,
-                  style: const TextStyle(fontSize: 13.5, height: 1.45, color: Color(0xFF5C4C36)),
+                  style: const TextStyle(
+                    fontSize: 13.5,
+                    height: 1.45,
+                    color: Color(0xFF5C4C36),
+                  ),
                 ),
               ],
             ),
@@ -1187,13 +1391,12 @@ enum _Outcome {
   /// "not for me" hides the activity for a month, "too much right now" lowers
   /// the effort ceiling for a fortnight.
   String get impact => switch (this) {
-    _Outcome.completedUnrated =>
-      'Everything here is optional. Nothing else is needed from you.',
+    _Outcome.completedUnrated => 'Optional. Nothing else is needed from you.',
     _Outcome.felt => 'How you feel after things is what Insights learns from.',
-    _Outcome.resting => 'Today is marked as a rest day. Resting counts as showing up.',
+    _Outcome.resting =>
+      'Today is marked as a rest day. Resting counts as showing up.',
     _Outcome.ratedUp => 'That shapes what comes next.',
-    _Outcome.ratedDown =>
-      'We will look for something that fits you better.',
+    _Outcome.ratedDown => 'We will look for something that fits you better.',
     _Outcome.notNow => 'This one can come back around another time.',
     _Outcome.notForMe => 'We will leave this one out for a while.',
     _Outcome.tooHard => 'We will keep things gentler for a bit.',
@@ -1203,7 +1406,9 @@ enum _Outcome {
   /// Whether offering another idea is welcome here. After a refusal it would
   /// read as not having listened.
   bool get offersAnother =>
-      this == _Outcome.completedUnrated || this == _Outcome.felt || this == _Outcome.ratedUp;
+      this == _Outcome.completedUnrated ||
+      this == _Outcome.felt ||
+      this == _Outcome.ratedUp;
 }
 
 /// A quiet offer to rate something done earlier, never pushed.
@@ -1265,7 +1470,7 @@ class _FallbackState extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             const Text(
-              'A few updated preferences may help future ideas fit better. You can skip this and keep using reflection features.',
+              'Updated preferences help ideas fit better. Or skip and keep reflecting.',
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 20),
@@ -1289,7 +1494,7 @@ class _EmptyState extends StatelessWidget {
       child: Padding(
         padding: EdgeInsets.all(28),
         child: Text(
-          'There is no suggestion to show right now. You can keep reflecting without one.',
+          'No suggestion right now. You can keep reflecting without one.',
           textAlign: TextAlign.center,
         ),
       ),
@@ -1330,19 +1535,27 @@ class _FeedbackThanks extends StatelessWidget {
                 outcome.headline,
                 textAlign: TextAlign.center,
                 style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: -0.5,
-                    ),
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.5,
+                ),
               ),
               const SizedBox(height: 8),
               Text(
                 outcome.impact,
                 textAlign: TextAlign.center,
-                style: const TextStyle(color: AppColors.mutedInk, height: 1.5, fontSize: 14),
+                style: const TextStyle(
+                  color: AppColors.mutedInk,
+                  height: 1.5,
+                  fontSize: 14,
+                ),
               ),
               if (onUndoRest != null) ...[
                 const SizedBox(height: 10),
-                TextButton(key: const ValueKey('undo-rest'), onPressed: onUndoRest, child: const Text('Undo')),
+                TextButton(
+                  key: const ValueKey('undo-rest'),
+                  onPressed: onUndoRest,
+                  child: const Text('Undo'),
+                ),
               ],
               const SizedBox(height: 30),
               Row(
@@ -1359,7 +1572,11 @@ class _FeedbackThanks extends StatelessWidget {
                   // The only way out used to be a small close icon in the far corner, nowhere near the thumb.
                   Expanded(
                     flex: 2,
-                    child: _ActionButton(label: 'Not now', filled: false, onPressed: onDone),
+                    child: _ActionButton(
+                      label: 'Not now',
+                      filled: false,
+                      onPressed: onDone,
+                    ),
                   ),
                 ],
               ),
@@ -1383,8 +1600,12 @@ class _Celebrate extends StatefulWidget {
   State<_Celebrate> createState() => _CelebrateState();
 }
 
-class _CelebrateState extends State<_Celebrate> with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 1600))..forward();
+class _CelebrateState extends State<_Celebrate>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1600),
+  )..forward();
 
   @override
   void dispose() {
@@ -1401,11 +1622,21 @@ class _CelebrateState extends State<_Celebrate> with SingleTickerProviderStateMi
       child: AnimatedBuilder(
         animation: _c,
         builder: (context, _) => CustomPaint(
-          painter: _CelebratePainter(t: _c.value, palette: palette, burst: widget.celebrate),
+          painter: _CelebratePainter(
+            t: _c.value,
+            palette: palette,
+            burst: widget.celebrate,
+          ),
           child: Center(
             child: Transform.scale(
-              scale: Curves.easeOutBack.transform((_c.value * 2).clamp(0.0, 1.0)),
-              child: SizedBox(width: 132, height: 132, child: ActivityArt(type: widget.type, circle: true)),
+              scale: Curves.easeOutBack.transform(
+                (_c.value * 2).clamp(0.0, 1.0),
+              ),
+              child: SizedBox(
+                width: 132,
+                height: 132,
+                child: ActivityArt(type: widget.type, circle: true),
+              ),
             ),
           ),
         ),
@@ -1415,7 +1646,11 @@ class _CelebrateState extends State<_Celebrate> with SingleTickerProviderStateMi
 }
 
 class _CelebratePainter extends CustomPainter {
-  _CelebratePainter({required this.t, required this.palette, required this.burst});
+  _CelebratePainter({
+    required this.t,
+    required this.palette,
+    required this.burst,
+  });
 
   final double t;
   final ArtPalette palette;
@@ -1445,13 +1680,20 @@ class _CelebratePainter extends CustomPainter {
       canvas.drawCircle(
         o,
         (i.isEven ? 4.5 : 3) * (1 - k * 0.5),
-        Paint()..color = [palette.a, palette.b, const Color(0xFFFFB534), palette.c][i % 4].withValues(alpha: 1 - k),
+        Paint()
+          ..color = [
+            palette.a,
+            palette.b,
+            const Color(0xFFFFB534),
+            palette.c,
+          ][i % 4].withValues(alpha: 1 - k),
       );
     }
   }
 
   @override
-  bool shouldRepaint(covariant _CelebratePainter old) => old.t != t || old.burst != burst;
+  bool shouldRepaint(covariant _CelebratePainter old) =>
+      old.t != t || old.burst != burst;
 }
 
 /// The five mood words as tappable chips, in the colours used everywhere else in the app.
@@ -1468,20 +1710,29 @@ class _MoodChips extends StatelessWidget {
       runSpacing: 8,
       children: [
         // The same order as everywhere else the five words appear: Upbeat, Calm, Even, Low, Tense.
-        for (final mood in const ['Bright', 'Steady', 'Quiet', 'Tender', 'Wobbly'])
+        for (final mood in const [
+          'Bright',
+          'Steady',
+          'Quiet',
+          'Tender',
+          'Wobbly',
+        ])
           if (Moods.values.contains(mood))
-          ChoiceChip(
-            key: ValueKey('feel-$mood'),
-            avatar: Container(
-              width: 12,
-              height: 12,
-              decoration: BoxDecoration(color: moodColors[mood], shape: BoxShape.circle),
+            ChoiceChip(
+              key: ValueKey('feel-$mood'),
+              avatar: Container(
+                width: 12,
+                height: 12,
+                decoration: BoxDecoration(
+                  color: moodColors[mood],
+                  shape: BoxShape.circle,
+                ),
+              ),
+              label: Text(Moods.display(mood)),
+              selected: selected == mood,
+              showCheckmark: false,
+              onSelected: (_) => onSelect(mood),
             ),
-            label: Text(Moods.display(mood)),
-            selected: selected == mood,
-            showCheckmark: false,
-            onSelected: (_) => onSelect(mood),
-          ),
       ],
     );
   }
