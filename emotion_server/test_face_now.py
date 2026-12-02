@@ -179,5 +179,88 @@ class FaceOnlyFinalizeTests(unittest.TestCase):
         self.assertNotIn("face", out)
 
 
+class FaceReadTests(unittest.TestCase):
+    def setUp(self):
+        self.heads = _FakeHeads(lv=_lv(0.1, 0.2, 0.7), la=_la(0.1, 0.2, 0.7))
+        self.patches = [
+            mock.patch.object(emotion_api, "ENG", _FakeEng(self.heads)),
+            mock.patch.dict(emotion_api.FACES, {}, clear=True),
+            mock.patch.dict(emotion_api.FACE_NOW, {}, clear=True),
+            mock.patch.dict(emotion_api.STATES, {}, clear=True),
+        ]
+        for p in self.patches:
+            p.start()
+
+    def tearDown(self):
+        for p in reversed(self.patches):
+            p.stop()
+
+    def test_face_read_of_returns_mood_and_mutates_no_state(self):
+        out = emotion_api.face_read_of(np.zeros(4, dtype=np.float32))
+        self.assertEqual(set(out), {"lv", "la", "l7", "mood"})
+        self.assertEqual(out["mood"], "excited or upbeat")
+        self.assertEqual(emotion_api.FACES, {})
+        self.assertEqual(emotion_api.FACE_NOW, {})
+        self.assertEqual(emotion_api.STATES, {})
+
+    def test_http_face_read_validates_payload_and_runs_statelessly(self):
+        from fastapi.testclient import TestClient
+
+        client = TestClient(emotion_api.app)
+        valid = np.zeros(1400, dtype="<f4").tobytes()
+        r = client.post("/v1/emotion/face_read", content=valid)
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.json()["face_now"]["mood"], "excited or upbeat")
+        self.assertEqual(set(r.json()["face_now"]), {"lv", "la", "l7", "mood"})
+
+        for bad in (
+            b"",
+            b"\x00" * 5596,
+            np.full(1400, np.nan, dtype="<f4").tobytes(),
+            np.full(1400, np.inf, dtype="<f4").tobytes(),
+        ):
+            self.assertEqual(client.post("/v1/emotion/face_read", content=bad).status_code, 400)
+
+        with mock.patch.object(emotion_api, "ENG", None):
+            none_res = client.post("/v1/emotion/face_read", content=valid)
+            self.assertEqual(none_res.status_code, 200)
+            self.assertEqual(none_res.json(), {"face_now": None})
+
+
+class WindowWordCountTests(unittest.TestCase):
+    def test_estimate_job_attaches_word_counts_matching_speech_weights(self):
+        from cue import EmotionState
+
+        class _FakeText:
+            def features(self, seg):
+                return np.ones(4, dtype=np.float32)
+
+        class _FakeMultiHeads(_FakeHeads):
+            def predict(self, xa=None, xt=None, xv=None):
+                return {
+                    "pattern": "AT",
+                    "lv": _lv(0.1, 0.2, 0.7),
+                    "la": _la(0.1, 0.2, 0.7),
+                    "l7": {"happy": 0.7, "neutral": 0.3},
+                }
+
+        class _Eng:
+            text = _FakeText()
+            norm = _FakeNorm()
+            heads = _FakeMultiHeads()
+
+        v1 = np.zeros(4, dtype=np.float32)
+        v2 = np.zeros(4, dtype=np.float32)
+        with mock.patch.object(emotion_api, "ENG", _Eng()):
+            _, _, _, windows = emotion_api.estimate_job(
+                {"raws": [v1, v2], "speech_ratios": [0.25, 0.75]},
+                "one two three four",
+                EmotionState(),
+            )
+        self.assertEqual(len(windows), 2)
+        self.assertEqual(sum(w["n_words"] for w in windows), 4)
+        self.assertGreater(windows[1]["n_words"], windows[0]["n_words"])
+
+
 if __name__ == "__main__":
     unittest.main()

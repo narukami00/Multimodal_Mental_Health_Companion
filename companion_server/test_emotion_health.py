@@ -81,3 +81,54 @@ def test_the_answer_is_remembered_for_a_few_seconds():
         assert a == b and s.calls == 1
     finally:
         s.close()
+
+
+class _PostService:
+    def __init__(self, body, status=200):
+        outer = self
+        self.calls = 0
+
+        class Handler(BaseHTTPRequestHandler):
+            def do_POST(self):
+                length = int(self.headers.get("Content-Length", "0"))
+                _ = self.rfile.read(length)
+                outer.calls += 1
+                self.send_response(status)
+                self.send_header("Content-Type", "application/json")
+                self.end_headers()
+                self.wfile.write(json.dumps(body).encode())
+
+            def log_message(self, *args):
+                pass
+
+        self.server = HTTPServer(("127.0.0.1", 0), Handler)
+        self.url = f"http://127.0.0.1:{self.server.server_port}"
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+
+    def close(self):
+        self.server.shutdown()
+
+
+def test_face_read_returns_hint_and_failures_do_not_trip_circuit_breaker():
+    hint = {"lv": {"negative": 0.1, "neutral": 0.2, "positive": 0.7}, "mood": "excited or upbeat"}
+    ok = _PostService({"face_now": hint}, status=200)
+    try:
+        c = EmotionClient(base_url=ok.url, enabled=True)
+        assert run(c.face_read(b"\x00" * 5600)) == hint
+        assert ok.calls == 1
+    finally:
+        ok.close()
+
+    fail = _PostService({"detail": "boom"}, status=500)
+    try:
+        async def fail_three_times():
+            c = EmotionClient(base_url=fail.url, enabled=True)
+            outs = [await c.face_read(b"\x00" * 5600) for _ in range(3)]
+            return outs, c.usable
+
+        outs, usable = run(fail_three_times())
+        assert outs == [None, None, None]
+        assert usable is True
+        assert fail.calls == 3
+    finally:
+        fail.close()

@@ -118,6 +118,12 @@ class EmotionClient:
         r = await self._post("/v1/emotion/face_now", "face_now", timeout=0.8, json={"session_id": session_id})
         return (r or {}).get("face_now") if r else None
 
+    async def face_read(self, raw: bytes) -> Optional[Dict[str, Any]]:
+        """The face read of 1,400 numbers a phone pooled itself from its last few frames: {lv, la, l7, mood}, or None.
+        Droppable (a missed live hint costs nothing) and stateless on the service."""
+        r = await self._post("/v1/emotion/face_read", "face_read", timeout=1.5, droppable=True, content=raw)
+        return (r or {}).get("face_now") if r else None
+
     async def text(self, session_id: str, text: str) -> Optional[Dict[str, Any]]:
         return await self._post("/v1/emotion/text", "text", json={"session_id": session_id, "text": text})
 

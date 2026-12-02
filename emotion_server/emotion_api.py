@@ -294,6 +294,14 @@ def face_now_of(session_id, baseline: Optional[UserBaselineTracker] = None):
     }
 
 
+def face_read_of(vec):
+    """The face read of 1,400 numbers a phone pooled itself from its last few camera frames, V head only. Stores nothing."""
+    est = ENG.heads.predict(None, None, _normalise_face_readonly(vec, None))
+    if est is None:
+        return None
+    return {"lv": est["lv"], "la": est["la"], "l7": est["l7"], "mood": face_mood_word(est["lv"], est["la"])}
+
+
 def _now():
     return time.time()
 
@@ -353,6 +361,7 @@ def estimate_job(audio_data, text, state, xv=None, baseline: Optional[UserBaseli
     segments = allocate_words_by_weights(words, speech_ratios) if len(raws) > 1 else [text]
     t = time.time()
     ests = []
+    est_words = []  # how many of the transcript's words went with each window (the app slices the transcript the same way)
     raw_a_seen = []
     raw_t_seen = []
     last_xa = None
@@ -375,12 +384,15 @@ def estimate_job(audio_data, text, state, xv=None, baseline: Optional[UserBaseli
             est = ENG.heads.predict(xa, xt, xv)
             if est is not None:
                 ests.append(est)
+                est_words.append(len(seg.split()))
 
         ms_text = int(1000 * (time.time() - t))
         if not ests:
             return None, None, ms_text, []
 
         est, window_summaries = pool_window_estimates(ests, speech_ratios)
+        for summary, n_words in zip(window_summaries, est_words):
+            summary["n_words"] = n_words
         if est is not None and len(ests) == 1 and last_xa is not None and last_xt is not None:
             est_a = ENG.heads.predict(last_xa, None, None)
             est_t = ENG.heads.predict(None, last_xt, None)
@@ -547,6 +559,23 @@ async def face_vector_in(request: Request, session_id: str):
     state_of(session_id)
     PHONE_FACES[session_id] = vec
     return dict(accepted=True)
+
+
+@app.post("/v1/emotion/face_read")
+async def face_read(request: Request):
+    """The live face read for a phone that reads the face ITSELF: it sends the 1,400 numbers pooled from its last few
+    frames (float32, little endian), never pictures, and gets {face_now} back. Nothing is kept: no session, no cache."""
+    if ENG is None:
+        return dict(face_now=None)
+    body = await request.body()
+    if len(body) != FACE_DIM * 4:
+        raise HTTPException(400, f"expected {FACE_DIM} float32 values")
+    vec = np.frombuffer(body, dtype="<f4").astype(np.float32)
+    if not np.all(np.isfinite(vec)):
+        raise HTTPException(400, "values must be finite")
+    loop = asyncio.get_running_loop()
+    value = await loop.run_in_executor(POOL, face_read_of, vec)
+    return clean(dict(face_now=value))
 
 
 @app.post("/v1/emotion/text")

@@ -3,7 +3,8 @@
   POST /v1/journal/text    JSON {session_id, text}                          -> {transcript, safety, emotion}
   POST /v1/journal/audio   ?session_id=&sample_rate=16000&face=0|1  body: raw int16 mono PCM of the whole recording
                                                                       -> {transcript, confidence, language, duration_s, safety, emotion}
-  POST /v1/journal/frame   ?session_id=       body: ONE upright JPEG taken while recording a video journal -> {usable}
+  POST /v1/journal/frame   ?session_id=       body: ONE upright JPEG taken while recording a video journal -> {usable, face_now}
+  POST /v1/journal/face_read ?session_id=     body: 1,400 float32 a phone pooled from its last frames -> {face_now} (live hint only)
 
 `emotion` is null when the optional emotion service is off or unavailable (the app then saves the entry without an analysis rather
 than inventing one). Otherwise it is {pattern, mood, tier, valence, arousal, estimate: {l7, lv, la}, model_version} for the signals
@@ -52,6 +53,11 @@ def _emotion_view(res: Optional[Dict[str, Any]], face_ok: bool = False) -> Optio
     d = res["decision"]
     view = {"pattern": d.get("pattern"), "mood": d.get("mood"), "tier": d.get("tier"), "valence": d.get("valence"),
             "arousal": d.get("arousal"), "estimate": res.get("estimate"), "model_version": res.get("model_version")}
+    windows = res.get("windows")
+    if isinstance(windows, list) and windows:
+        # how the reading moved across a long recording, piece by piece (about 12 s each): mood, valence, arousal, n_words
+        view["windows"] = [{k: w.get(k) for k in ("index", "mood", "valence", "arousal", "speech_ratio", "n_words")}
+                           for w in windows if isinstance(w, dict)]
     face = res.get("face")
     if face_ok and face:
         view["face"] = {"lv": face.get("lv"), "la": face.get("la"), "l7": face.get("l7")}
@@ -108,6 +114,21 @@ def build_router(stt: Any, emotion: Any, *, authorize=None) -> APIRouter:
             raise HTTPException(400, f"expected {FACE_VECTOR_BYTES} bytes (1,400 float32 values)")
         accepted = bool(consent_emotion and consent_face and emotion.usable and await emotion.face_vector(session_id, raw))
         return {"accepted": accepted}
+
+    @router.post("/face_read")
+    async def journal_face_read(request: Request, session_id: str) -> Dict[str, Any]:
+        """The live face hint for a phone that reads the face ITSELF: 1,400 numbers pooled from its last few frames (never
+        pictures) in, {face_now} out. Nothing is kept for the recording: the entry's own reading still comes from
+        /face_features + /audio."""
+        await authorize(request, session_id)
+        consent_emotion = _consent_flag(request, "X-Solace-Consent-Emotion")
+        consent_face = _consent_flag(request, "X-Solace-Consent-Face")
+        raw = await request.body()
+        if len(raw) != FACE_VECTOR_BYTES:
+            raise HTTPException(400, f"expected {FACE_VECTOR_BYTES} bytes (1,400 float32 values)")
+        if not (consent_emotion and consent_face and emotion.usable):
+            return {"face_now": None}
+        return {"face_now": await emotion.face_read(raw)}
 
     @router.post("/audio")
     async def journal_audio(request: Request, session_id: str, sample_rate: int = 16000, face: int = 0,
