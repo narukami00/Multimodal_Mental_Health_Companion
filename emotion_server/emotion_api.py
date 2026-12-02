@@ -20,10 +20,13 @@ Run (face venv): face/Scripts/python -m uvicorn emotion_api:app --host 127.0.0.1
 """
 import os
 
-for _k, _v in (("OMP_WAIT_POLICY", "PASSIVE"), ("OMP_NUM_THREADS", "2"), ("MKL_NUM_THREADS", "2"), ("OPENBLAS_NUM_THREADS", "2")):
+for _k, _v in (("OMP_WAIT_POLICY", "PASSIVE"), ("OMP_NUM_THREADS", "2"), ("MKL_NUM_THREADS", "2"), ("OPENBLAS_NUM_THREADS", "2"),
+               ("OPENCV_IO_MAX_IMAGE_PIXELS", str(4096 * 4096))):
     os.environ.setdefault(_k, _v)
 
 import asyncio  # noqa: E402
+import logging  # noqa: E402
+import math  # noqa: E402
 from collections import deque  # noqa: E402
 import time  # noqa: E402
 from concurrent.futures import ThreadPoolExecutor  # noqa: E402
@@ -33,7 +36,7 @@ from typing import List, Optional  # noqa: E402
 
 import numpy as np  # noqa: E402
 from fastapi import FastAPI, HTTPException, Request  # noqa: E402
-from pydantic import BaseModel  # noqa: E402
+from pydantic import BaseModel, field_validator  # noqa: E402
 
 from cue import EmotionState, build_cue  # noqa: E402
 from pipeline_utils import (  # noqa: E402
@@ -45,6 +48,7 @@ from pipeline_utils import (  # noqa: E402
 )
 
 EMOTION_MOCK = os.environ.get("EMOTION_MOCK", "0") == "1"
+log = logging.getLogger("solace.emotion")  # sizes, timings and exception types only: never audio, text or face numbers
 
 if EMOTION_MOCK:
     cv2 = None  # type: ignore[assignment]
@@ -98,7 +102,8 @@ ENG = None
 POOL = ThreadPoolExecutor(max_workers=1)  # one engine, one worker: GPU jobs run strictly one after another
 STATES, LAST_USED, JOBS, BASELINES = {}, {}, {}, {}
 FACES, TRACK = {}, {}  # session_id -> deque of (t, record, embedding) / (tracker state): numbers only, never images
-PHONE_FACES = {}  # session_id -> the 1,400-number face vector a phone computed ITSELF (it never sent the pictures): numbers only
+PHONE_FACES = {}  # session_id -> (time received, the 1,400-number face vector a phone computed ITSELF): numbers only
+PHONE_FACE_MAX_AGE_S = 600  # a phone face older than this belongs to an earlier recording and is ignored
 FACE_NOW = {}  # session_id -> (time computed, face_now or None): the last live face read, cached for FACE_NOW_CACHE_S
 FACE_NOW_WINDOW_S, FACE_NOW_MIN_FRAMES, FACE_NOW_CACHE_S = 3.0, 3, 1.0
 FACE_DIM = 1400
@@ -126,6 +131,11 @@ MODEL_VERSION = "emotion-v0-mock" if EMOTION_MOCK else (CARD.get("version", "emo
 USER_BASELINE = os.environ.get("EMOTION_USER_BASELINE", CARD.get("user_baseline", "on")) == "on"
 BASELINE_K = 8.0 if USER_BASELINE else 1e12  # k -> infinity: effective mean == reference mean for every turn
 MIN_AUDIO_S, SESSION_TTL_S, JOB_TTL_S = 0.3, 7200, 60
+MAX_AUDIO_BYTES = 2 * 48000 * 300  # five minutes of 16-bit audio at the highest accepted rate (journals are capped at 3)
+MAX_FRAME_BYTES = 2_000_000
+MAX_TEXT_CHARS = 20000  # longer transcripts are cut, not rejected (the text encoder truncates long input anyway)
+MAX_SESSIONS = 500  # the least recently used session state is dropped beyond this
+MAX_AUDIO_CHUNKS = 120
 
 
 @asynccontextmanager
@@ -156,26 +166,38 @@ class Finalize(BaseModel):
     max_audio_wait_ms: int = 500  # how long to wait for the audio features before answering from the text alone
     face_window: Optional[List[float]] = None  # [t0, t1] on the clock of the /frame calls: pool the frames inside it
 
+    @field_validator("text")
+    @classmethod
+    def _cut_text(cls, v: str) -> str:
+        return v[:MAX_TEXT_CHARS]
+
 
 class TextReq(BaseModel):
     session_id: str
     text: str
+
+    @field_validator("text")
+    @classmethod
+    def _cut_text(cls, v: str) -> str:
+        return v[:MAX_TEXT_CHARS]
 
 
 class ResetReq(BaseModel):
     session_id: str
 
 
+def _drop_session(k):
+    for store in (STATES, BASELINES, FACES, TRACK, PHONE_FACES, FACE_NOW, LAST_USED):
+        store.pop(k, None)
+
+
 def state_of(session_id):
     now = time.time()
     for k in [k for k, t in LAST_USED.items() if now - t > SESSION_TTL_S]:
-        STATES.pop(k, None)
-        BASELINES.pop(k, None)
-        FACES.pop(k, None)
-        TRACK.pop(k, None)
-        PHONE_FACES.pop(k, None)
-        FACE_NOW.pop(k, None)
-        LAST_USED.pop(k, None)
+        _drop_session(k)
+    if session_id not in LAST_USED and len(LAST_USED) >= MAX_SESSIONS:
+        for k, _ in sorted(LAST_USED.items(), key=lambda kv: kv[1])[: len(LAST_USED) - MAX_SESSIONS + 1]:
+            _drop_session(k)
     for k in [k for k, (t, _) in JOBS.items() if now - t > JOB_TTL_S]:
         JOBS.pop(k, None)
     LAST_USED[session_id] = now
@@ -207,7 +229,7 @@ def audio_job(pcm: bytes, sr: int, chunk_s: float = 0.0):
     t = time.time()
     parts = [x]
     if chunk_s > 0 and len(x) > 1.5 * chunk_s * 16000:
-        n = int(len(x) // (chunk_s * 16000))
+        n = min(int(len(x) // (chunk_s * 16000)), MAX_AUDIO_CHUNKS)
         size = len(x) // n
         parts = [x[i * size:(i + 1) * size] if i < n - 1 else x[i * size:] for i in range(n)]
     speech_ratios = compute_speech_activity_ratios(parts, sr=16000)
@@ -218,7 +240,14 @@ def audio_job(pcm: bytes, sr: int, chunk_s: float = 0.0):
 def face_vector(session_id, window, baseline: Optional[UserBaselineTracker] = None):
     """Normalised face vector and structured quality report. Two sources: phone-computed
     1,400-d vector (wins), or quality-weighted pooled camera frames inside [window]."""
-    phone = PHONE_FACES.get(session_id)
+    stored = PHONE_FACES.get(session_id)
+    phone = None
+    if stored is not None:
+        received, vec = stored
+        if time.time() - received <= PHONE_FACE_MAX_AGE_S:
+            phone = vec
+        else:
+            PHONE_FACES.pop(session_id, None)
     if phone is not None:
         if FACE_COMPARE and FACE_ON and window and len(window) == 2 and FACES.get(session_id):
             _log_face_comparison(session_id, phone, window)
@@ -448,11 +477,32 @@ async def healthz():
     )
 
 
+def _reject_large(request: Request, limit: int):
+    """Refuse before reading the body when the declared size is already too large."""
+    declared = request.headers.get("content-length")
+    if declared is not None:
+        try:
+            too_large = int(declared) > limit
+        except ValueError:
+            raise HTTPException(400, "bad Content-Length")
+        if too_large:
+            raise HTTPException(413, "body too large")
+
+
 @app.post("/v1/emotion/audio")
 async def audio(request: Request, session_id: str, turn_id: str, sample_rate: int = 16000, chunk_s: float = 0.0):
-    pcm = await request.body()
     if sample_rate < 8000 or sample_rate > 48000:
         raise HTTPException(400, "sample_rate out of range")
+    if not math.isfinite(chunk_s) or chunk_s < 0:
+        raise HTTPException(400, "chunk_s must be a non-negative number")
+    if chunk_s:
+        chunk_s = min(max(chunk_s, 1.0), 60.0)
+    _reject_large(request, MAX_AUDIO_BYTES)
+    pcm = await request.body()
+    if len(pcm) > MAX_AUDIO_BYTES:
+        raise HTTPException(413, "audio too long")
+    if len(pcm) % 2:
+        raise HTTPException(400, "PCM must be 16-bit samples (an even number of bytes)")
     if len(pcm) < 2 * sample_rate * MIN_AUDIO_S:
         return dict(accepted=False, reason="too short")
     state_of(session_id)
@@ -469,8 +519,11 @@ async def finalize(req: Finalize):
     if job:
         try:
             raw_a, ms_audio = await asyncio.wait_for(asyncio.shield(job[1]), timeout=max(0.05, req.max_audio_wait_ms / 1000.0))
-        except Exception:
-            raw_a = None  # audio not ready in time (or failed): continue with text only; the late result is simply dropped
+        except asyncio.TimeoutError:
+            raw_a = None  # audio not ready in time: continue with text only; the late result is simply dropped
+        except Exception as exc:
+            raw_a = None  # audio features failed: continue with text only
+            log.warning("audio features failed for a turn: %s", type(exc).__name__)
     loop = asyncio.get_running_loop()
     xv, face_quality = await loop.run_in_executor(POOL, face_vector, req.session_id, req.face_window, baseline)
     if raw_a is None and not req.text.strip() and xv is not None:
@@ -517,10 +570,13 @@ class FaceNowReq(BaseModel):
 
 @app.post("/v1/emotion/frame")
 async def frame(request: Request, session_id: str, t: float):
+    if not math.isfinite(t):
+        raise HTTPException(400, "t must be a finite number")
     if not FACE_ON or ENG is None or ENG.face is None:
         return dict(accepted=False, reason="camera analysis is off", face_now=None)
+    _reject_large(request, MAX_FRAME_BYTES)
     jpg = await request.body()
-    if not 100 <= len(jpg) <= 2_000_000:
+    if not 100 <= len(jpg) <= MAX_FRAME_BYTES:
         return dict(accepted=False, reason="bad size", face_now=None)
     if PENDING["frames"] >= MAX_PENDING_FRAMES:
         # frames are droppable; audio and text jobs are not. The cached face read is still returned.
@@ -550,6 +606,7 @@ async def face_now_endpoint(req: FaceNowReq):
 @app.post("/v1/emotion/face_vector")
 async def face_vector_in(request: Request, session_id: str):
     """A phone that read the face ITSELF sends only the resulting 1,400 numbers (float32, little endian), never pictures."""
+    _reject_large(request, FACE_DIM * 4)
     body = await request.body()
     if len(body) != FACE_DIM * 4:
         raise HTTPException(400, f"expected {FACE_DIM} float32 values")
@@ -557,7 +614,7 @@ async def face_vector_in(request: Request, session_id: str):
     if not np.all(np.isfinite(vec)):
         raise HTTPException(400, "values must be finite")
     state_of(session_id)
-    PHONE_FACES[session_id] = vec
+    PHONE_FACES[session_id] = (time.time(), vec)
     return dict(accepted=True)
 
 
@@ -567,6 +624,7 @@ async def face_read(request: Request):
     frames (float32, little endian), never pictures, and gets {face_now} back. Nothing is kept: no session, no cache."""
     if ENG is None:
         return dict(face_now=None)
+    _reject_large(request, FACE_DIM * 4)
     body = await request.body()
     if len(body) != FACE_DIM * 4:
         raise HTTPException(400, f"expected {FACE_DIM} float32 values")
@@ -591,10 +649,5 @@ async def text_only(req: TextReq):
 
 @app.post("/v1/emotion/reset")
 async def reset(req: ResetReq):
-    STATES.pop(req.session_id, None)
-    BASELINES.pop(req.session_id, None)
-    FACES.pop(req.session_id, None)
-    TRACK.pop(req.session_id, None)
-    PHONE_FACES.pop(req.session_id, None)
-    FACE_NOW.pop(req.session_id, None)
+    _drop_session(req.session_id)
     return dict(ok=True)

@@ -143,6 +143,20 @@ def test_face_only_never_gives_a_cue_and_never_moves_the_state():
     assert d['cue'] is None and d['tier'] is None and ('face only' in d['suppressed'])
     assert state.turns == 0 and state.v is None
 
+def test_non_finite_estimate_gives_no_cue_and_leaves_the_state_alone():
+    state = EmotionState()
+    bad = est(neg=float('nan'), neu=0.1, pos=0.1, low=0.7, high=0.1)
+    d = build_cue(bad, state, '')
+    assert d['cue'] is None and d['suppressed'] == 'non-finite estimate'
+    assert state.turns == 0 and state.v is None
+    ok = build_cue(est(neg=0.8, neu=0.1, pos=0.1, low=0.7, high=0.1), state, '')
+    assert ok['cue'] is not None  # the next normal turn is unaffected
+
+def test_hidden_characters_cannot_split_a_crisis_phrase():
+    for text in ('suic​ide', 'su­icidal thoughts', 'ｋｉｌｌ myself',
+                 'I donʼt want to live', 'I don`t want to live', 'I want to end my li‌fe'):
+        assert safety_category(text) == 'self_harm_language', ascii(text)
+
 class CueTests(unittest.TestCase):
 
     pass

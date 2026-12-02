@@ -8,6 +8,9 @@ services:
       EMOTION_MOCK: ${EMOTION_MOCK:-1}
       EMOTION_FACE: ${EMOTION_FACE:-0}
       PORT: "8766"
+    volumes:
+      # the crisis phrase list is shared with the companion; cue.py looks for it next to itself
+      - ./companion_server/safety_phrases.json:/app/safety_phrases.json:ro
     expose:
       - "8766"
     tmpfs:

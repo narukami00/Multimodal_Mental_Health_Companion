@@ -28,6 +28,17 @@ REPO_EMO = Path(__file__).resolve().parents[2] / "emotion_server"  # this reposi
 WAVLM_DIM = 3 * 2 * 1024  # 3 WavLM layers x (mean, std) x 1024; the rest of the audio vector is Whisper
 
 
+def _finite(o):
+    """NaN/inf (e.g. a validation F1 that does not exist for a pattern) become null, so the card is strict JSON."""
+    if isinstance(o, dict):
+        return {k: _finite(v) for k, v in o.items()}
+    if isinstance(o, (list, tuple)):
+        return [_finite(v) for v in o]
+    if isinstance(o, (float, np.floating)):
+        return float(o) if np.isfinite(o) else None
+    return o
+
+
 def sha(p):
     with open(p, "rb") as f:
         return hashlib.file_digest(f, "sha256").hexdigest()
@@ -63,7 +74,7 @@ def main():
     card = dict(version=a.version, built=str(date.today()), recipe=fin["args"], ablation_run=a.ablation,
                 user_baseline=a.user_baseline, val_metrics=abl["mean"], test_metrics=fin["mean"],
                 test_by_calibration=json.loads(cold.read_text()) if cold.exists() else None, artifacts=arts)
-    (out / "model_card.json").write_text(json.dumps(card, indent=1, default=float))
+    (out / "model_card.json").write_text(json.dumps(_finite(card), indent=1, default=float, allow_nan=False))
     manifest = {"format_version": 1, "model_version": a.version,
                 "note": "Only identifiers/checksums; weights and private datasets are not included. Rebuilt "
                         f"{date.today()} with train_v1.py (recipe in model_card.json next to the weights).",
