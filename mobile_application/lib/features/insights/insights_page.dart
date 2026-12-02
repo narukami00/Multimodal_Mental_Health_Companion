@@ -313,17 +313,12 @@ class _InsightsPageState extends State<InsightsPage> {
         child: Semantics(
           button: true,
           label: 'How this is made',
-          child: Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              color: const Color(0xB8FFFFFF),
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: insightLine),
-            ),
-            child: const Icon(
+          child: const SizedBox(
+            width: 44,
+            height: 44,
+            child: Icon(
               Icons.info_outline_rounded,
-              size: 19,
+              size: 22,
               color: insightSoft,
             ),
           ),

@@ -636,23 +636,10 @@ class _DangerRow extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
           child: Row(
             children: [
-              // The emergency glyph sits in its own sunken disc, like a call
-              // button that happens to say "911".
-              Container(
-                width: 42,
-                height: 42,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: emphasised
-                      ? const Color(0xFFFFD9C8)
-                      : const Color(0xFFFFF1EA),
-                  border: Border.all(color: const Color(0x33D2603A)),
-                ),
-                child: const Icon(
-                  Icons.emergency_outlined,
-                  size: 21,
-                  color: Color(0xFFD2603A),
-                ),
+              const Icon(
+                Icons.emergency_outlined,
+                size: 24,
+                color: Color(0xFFD2603A),
               ),
               const SizedBox(width: 13),
               Expanded(

@@ -110,11 +110,7 @@ class _BaselineQuizPageState extends State<BaselineQuizPage> {
                     icon: const Icon(Icons.restart_alt_rounded, size: 21),
                     style: IconButton.styleFrom(
                       foregroundColor: const Color(0xFF8A6B33),
-                      backgroundColor: const Color(0xFFFFF6E0),
-                      minimumSize: const Size(40, 40),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                      ),
+                      minimumSize: const Size(44, 44),
                     ),
                   )
                 : null,

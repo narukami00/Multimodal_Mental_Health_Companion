@@ -178,23 +178,10 @@ class _ChatSidePanelState extends State<ChatSidePanel> {
                     children: [
                       Row(
                         children: [
-                          Container(
-                            width: 30,
-                            height: 30,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              gradient: LinearGradient(
-                                colors: [
-                                  _amber.withValues(alpha: 0.28),
-                                  _coral.withValues(alpha: 0.2),
-                                ],
-                              ),
-                            ),
-                            child: const Icon(
-                              Icons.forum_outlined,
-                              size: 16,
-                              color: _ink,
-                            ),
+                          const Icon(
+                            Icons.forum_outlined,
+                            size: 20,
+                            color: _ink,
                           ),
                           const SizedBox(width: 10),
                           const Expanded(

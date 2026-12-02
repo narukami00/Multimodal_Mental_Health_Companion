@@ -83,6 +83,12 @@ class _BaselineRow extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
         child: Row(
           children: [
+            const Icon(
+              Icons.self_improvement_rounded,
+              size: 21,
+              color: kitSoft,
+            ),
+            const SizedBox(width: 14),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -214,6 +220,7 @@ class ProfilePage extends StatelessWidget {
                   label: 'People',
                   rows: [
                     _row(
+                      icon: Icons.people_outline_rounded,
                       title: 'Emergency contacts',
                       value: emergencyContacts.isEmpty
                           ? 'None yet'
@@ -227,12 +234,14 @@ class ProfilePage extends StatelessWidget {
                       ),
                     ),
                     _row(
+                      icon: Icons.groups_outlined,
                       title: 'Therapist collaboration',
                       value: therapistController?.contact?.name ?? 'None yet',
                       onTap: () =>
                           _showTherapistSheet(context, therapistController),
                     ),
                     _row(
+                      icon: Icons.picture_as_pdf_outlined,
                       title: 'Summary for my therapist',
                       onTap: () => Navigator.of(context).push(
                         MaterialPageRoute<void>(
@@ -264,6 +273,7 @@ class ProfilePage extends StatelessWidget {
                       ),
                     ),
                     _row(
+                      icon: Icons.checklist_rounded,
                       title: 'Habits & hobbies',
                       value:
                           habitController == null ||
@@ -274,6 +284,7 @@ class ProfilePage extends StatelessWidget {
                     ),
                     if (phonePatterns != null)
                       _row(
+                        icon: Icons.phone_android_rounded,
                         title: 'My phone patterns',
                         onTap: () => Navigator.of(context).push(
                           MaterialPageRoute<void>(
@@ -292,6 +303,7 @@ class ProfilePage extends StatelessWidget {
                   rows: [
                     if (moments != null && memory != null)
                       _row(
+                        icon: Icons.bookmark_added_outlined,
                         title: 'What Sol remembers',
                         onTap: () => Navigator.of(context).push(
                           MaterialPageRoute<void>(
@@ -307,6 +319,7 @@ class ProfilePage extends StatelessWidget {
                         ),
                       ),
                     _row(
+                      icon: Icons.inventory_2_outlined,
                       title: 'Everything Solace keeps',
                       onTap: () => Navigator.of(context).push(
                         MaterialPageRoute<void>(
@@ -323,6 +336,7 @@ class ProfilePage extends StatelessWidget {
                       ),
                     ),
                     _row(
+                      icon: Icons.verified_user_outlined,
                       title: 'Permissions & privacy',
                       onTap: () => Navigator.of(context).push(
                         MaterialPageRoute<void>(
@@ -338,6 +352,7 @@ class ProfilePage extends StatelessWidget {
                   label: 'Explore',
                   rows: [
                     _row(
+                      icon: Icons.local_library_outlined,
                       title: 'Activity library',
                       onTap: () => Navigator.of(context).push(
                         MaterialPageRoute<void>(
@@ -349,6 +364,7 @@ class ProfilePage extends StatelessWidget {
                     ),
                     if (memory != null)
                       _row(
+                        icon: Icons.face_retouching_natural_outlined,
                         title: 'Face playground',
                         value: 'Just for fun',
                         onTap: () => Navigator.of(context).push(
@@ -362,6 +378,7 @@ class ProfilePage extends StatelessWidget {
                     // Explains why a suggestion is on screen right now, which
                     // is a question people bring to this page.
                     _row(
+                      icon: Icons.insights_outlined,
                       title: 'How Solace decides',
                       value: '${suggestionController.history.length} shown',
                       onTap: () => Navigator.of(context).push(
@@ -400,6 +417,7 @@ class ProfilePage extends StatelessWidget {
                   label: 'About',
                   rows: [
                     _row(
+                      icon: Icons.info_outline_rounded,
                       title: 'About Solace',
                       value: AboutSolacePage.version,
                       onTap: () => Navigator.of(context).push(
@@ -409,6 +427,7 @@ class ProfilePage extends StatelessWidget {
                       ),
                     ),
                     _row(
+                      icon: Icons.description_outlined,
                       title: 'Terms & privacy',
                       onTap: () => Navigator.of(context).push(
                         MaterialPageRoute<void>(
@@ -417,6 +436,7 @@ class ProfilePage extends StatelessWidget {
                       ),
                     ),
                     _row(
+                      icon: Icons.help_outline_rounded,
                       title: 'Frequently asked',
                       onTap: () => Navigator.of(context).push(
                         MaterialPageRoute<void>(
@@ -506,10 +526,7 @@ class ProfilePage extends StatelessWidget {
 
   /// One section: a quiet label, then one card holding a plain list of rows
   /// with 1 px dividers between them.
-  static Widget _section({
-    required String label,
-    required List<Widget> rows,
-  }) {
+  static Widget _section({required String label, required List<Widget> rows}) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -525,7 +542,8 @@ class ProfilePage extends StatelessWidget {
                     const Divider(
                       height: 1,
                       thickness: 1,
-                      indent: 16,
+                      indent:
+                          51, // lines up with the row titles, past the icons
                       color: kitLine,
                     ),
                   rows[i],
@@ -541,6 +559,7 @@ class ProfilePage extends StatelessWidget {
   /// A single row in a [_section]: a title, an optional trailing value in plain
   /// muted text, and a chevron when it opens something.
   static Widget _row({
+    required IconData icon,
     required String title,
     String? value,
     VoidCallback? onTap,
@@ -551,6 +570,8 @@ class ProfilePage extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
         child: Row(
           children: [
+            Icon(icon, size: 21, color: kitSoft),
+            const SizedBox(width: 14),
             Expanded(
               child: Text(
                 title,
@@ -713,19 +734,15 @@ class ProfilePage extends StatelessWidget {
                   child: InkWell(
                     onTap: () =>
                         _showAppSettingsSheet(context, profileController),
-                    borderRadius: BorderRadius.circular(13),
-                    child: Container(
-                      width: 40,
-                      height: 40,
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.92),
-                        borderRadius: BorderRadius.circular(13),
-                        border: Border.all(color: kitLine),
-                      ),
-                      child: const Icon(
+                    customBorder: const CircleBorder(),
+                    child: const SizedBox(
+                      width: 44,
+                      height: 44,
+                      child: Icon(
                         Icons.tune_rounded,
-                        size: 19,
-                        color: kitSoft,
+                        size: 22,
+                        color: kitInk,
+                        semanticLabel: 'App settings',
                       ),
                     ),
                   ),
@@ -1272,27 +1289,14 @@ class _AppSettingsFormState extends State<_AppSettingsForm> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          children: [
-            const IconTile(icon: Icons.tune_rounded, color: kitAmber, size: 44),
-            const SizedBox(width: 14),
-            const Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'App settings',
-                    style: TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: -0.3,
-                      color: kitInk,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
+        const Text(
+          'App settings',
+          style: TextStyle(
+            fontSize: 20,
+            fontWeight: FontWeight.w800,
+            letterSpacing: -0.3,
+            color: kitInk,
+          ),
         ),
         const KitLabel('FEEL'),
         _SettingsGroup(
@@ -1903,18 +1907,10 @@ class _TherapistSheetContentState extends State<_TherapistSheetContent> {
           // Header
           Row(
             children: [
-              Container(
-                width: 36,
-                height: 36,
-                decoration: BoxDecoration(
-                  color: const Color(0xFFFFF3DC),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: const Icon(
-                  Icons.groups_outlined,
-                  size: 20,
-                  color: Color(0xFFB57A12),
-                ),
+              const Icon(
+                Icons.groups_outlined,
+                size: 24,
+                color: Color(0xFFB57A12),
               ),
               const SizedBox(width: 12),
               const Expanded(
@@ -2330,18 +2326,10 @@ class _HabitsSheetContentState extends State<_HabitsSheetContent> {
                 // Header
                 Row(
                   children: [
-                    Container(
-                      width: 36,
-                      height: 36,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFFFF3DC),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: const Icon(
-                        Icons.checklist_rounded,
-                        size: 20,
-                        color: Color(0xFFB57A12),
-                      ),
+                    const Icon(
+                      Icons.checklist_rounded,
+                      size: 24,
+                      color: Color(0xFFB57A12),
                     ),
                     const SizedBox(width: 12),
                     const Expanded(
@@ -2460,18 +2448,10 @@ class _HabitsSheetContentState extends State<_HabitsSheetContent> {
       ),
       child: Column(
         children: [
-          Container(
-            width: 44,
-            height: 44,
-            decoration: BoxDecoration(
-              color: const Color(0xFFFFF9EE),
-              shape: BoxShape.circle,
-            ),
-            child: const Icon(
-              Icons.schedule_rounded,
-              color: Color(0xFFB57A12),
-              size: 22,
-            ),
+          const Icon(
+            Icons.schedule_rounded,
+            color: Color(0xFFB57A12),
+            size: 28,
           ),
           const SizedBox(height: 12),
           const Text(

@@ -31,7 +31,11 @@ import 'package:solace_mobile/features/sessions/session_controller.dart';
 import 'package:solace_mobile/features/suggestions/suggestion_controller.dart';
 import 'package:solace_mobile/providers/mock/mock_providers.dart';
 import 'package:solace_mobile/providers/safety/keyword_safety_screener.dart';
+import 'package:solace_mobile/features/account/account_page.dart';
+import 'package:solace_mobile/services/account_service.dart';
 import 'package:solace_mobile/services/usage_collector_service.dart';
+
+import '../support/account_fakes.dart';
 
 /// Renders the redesigned screens (You tab, Insights > Phone, Moments, guided exercises) to PNG for review.
 /// Not a test (no _test suffix). Run: flutter test test/screenshots/render_redesign.dart --update-goldens
@@ -170,6 +174,21 @@ void main() {
     await _shoot(tester, 'phone', PhoneTab(phonePatterns: patterns, profileController: profile, clock: () => now),
         height: 1700);
   });
+
+  for (final signedIn in [false, true]) {
+    testWidgets('account ${signedIn ? 'signed in' : 'signed out'}', (tester) async {
+      final backend = FakeAccountBackend();
+      final account = AccountService(backend: backend, ownership: MemoryAccountOwnership());
+      final profile = ProfileController(repository: InMemoryProfileRepository());
+      await tester.runAsync(() async {
+        await profile.load();
+        await account.initialize();
+        if (signedIn) await account.signIn('a@example.org', 'secret1');
+      });
+      await _shoot(tester, 'account_${signedIn ? 'in' : 'out'}', AccountPage(profile: profile, service: account),
+          height: 1150, scroll: false);
+    });
+  }
 
   testWidgets('you tab', (tester) async {
     final profile = ProfileController(repository: InMemoryProfileRepository());

@@ -329,14 +329,11 @@ class _Step extends StatelessWidget {
             width: 40,
             child: Column(
               children: [
-                Container(
-                  width: 38,
-                  height: 38,
-                  decoration: const BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: Color(0xFFFFF0CC),
+                SizedBox(
+                  height: 30,
+                  child: Center(
+                    child: Icon(icon, size: 22, color: const Color(0xFFB57A12)),
                   ),
-                  child: Icon(icon, size: 19, color: const Color(0xFFB57A12)),
                 ),
                 if (!last)
                   Expanded(

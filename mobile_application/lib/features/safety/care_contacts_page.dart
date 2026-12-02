@@ -384,10 +384,6 @@ class _ContactCard extends StatelessWidget {
                 style: IconButton.styleFrom(
                   foregroundColor: const Color(0xFF8E8272),
                   minimumSize: const Size(44, 44),
-                  backgroundColor: const Color(0xFFFFFDF6),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                  ),
                 ),
               ),
               IconButton(
@@ -397,10 +393,6 @@ class _ContactCard extends StatelessWidget {
                 style: IconButton.styleFrom(
                   foregroundColor: const Color(0xFFB4522C),
                   minimumSize: const Size(44, 44),
-                  backgroundColor: const Color(0xFFFFF4EE),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                  ),
                 ),
               ),
             ],

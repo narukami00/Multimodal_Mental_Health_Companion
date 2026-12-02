@@ -130,18 +130,6 @@ class _PhoneTabState extends State<PhoneTab> {
               ],
             ),
           ),
-          const Padding(
-            padding: EdgeInsets.fromLTRB(4, 8, 4, 0),
-            child: Text(
-              'The times you said something was going on. Only you see this.',
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                height: 1.4,
-                color: kitMuted,
-              ),
-            ),
-          ),
         ],
       ],
     );

@@ -33,61 +33,54 @@ class _AccountPageState extends State<AccountPage> {
   bool _clearPhoto = false;
 
   static const _sage = Color(0xFF3F9A7C);
-  static const _fieldFill = Color(0xFFFFFBF0);
-  static const _fieldBorder = Color(0xFFE7DBC0);
+  static const _danger = Color(0xFFC2453F);
 
   InputDecoration _inputDecoration(
     String label, {
     IconData? icon,
     Widget? suffix,
-  }) => InputDecoration(
-    labelText: label,
-    labelStyle: const TextStyle(color: kitSoft, fontWeight: FontWeight.w600),
-    prefixIcon: icon == null ? null : Icon(icon, size: 20, color: kitSoft),
-    suffixIcon: suffix,
-    filled: true,
-    fillColor: _fieldFill,
-    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
-    border: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(16),
-      borderSide: const BorderSide(color: _fieldBorder),
-    ),
-    enabledBorder: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(16),
-      borderSide: const BorderSide(color: _fieldBorder),
-    ),
-    focusedBorder: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(16),
-      borderSide: const BorderSide(color: kitAmber, width: 1.7),
-    ),
-    errorBorder: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(16),
-      borderSide: const BorderSide(color: kitCoral),
-    ),
-    focusedErrorBorder: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(16),
-      borderSide: const BorderSide(color: kitCoral, width: 1.7),
-    ),
-  );
+  }) {
+    final palette = SolaceColors.from(context);
+    final edge = palette.ink.withValues(alpha: 0.14);
+    OutlineInputBorder border(Color color, [double width = 1]) =>
+        OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide(color: color, width: width),
+        );
+    return InputDecoration(
+      labelText: label,
+      labelStyle: TextStyle(
+        color: palette.mutedInk,
+        fontWeight: FontWeight.w600,
+      ),
+      prefixIcon: icon == null
+          ? null
+          : Icon(icon, size: 20, color: palette.mutedInk),
+      suffixIcon: suffix,
+      filled: true,
+      fillColor: palette.surface,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
+      border: border(edge),
+      enabledBorder: border(edge),
+      focusedBorder: border(kitAmber, 1.7),
+      errorBorder: border(kitCoral),
+      focusedErrorBorder: border(kitCoral, 1.7),
+    );
+  }
 
-  ButtonStyle _primaryButtonStyle() => FilledButton.styleFrom(
-    backgroundColor: const Color(0xFF4A3728),
-    foregroundColor: Colors.white,
-    disabledBackgroundColor: const Color(0xFFD9CDBA),
-    disabledForegroundColor: Colors.white70,
-    elevation: 0,
-    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 15),
-    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-    textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
-  );
+  // The app theme's own buttons (amber filled, outlined on the surface), only
+  // stretched to the card width here.
+  ButtonStyle _primaryButtonStyle() =>
+      FilledButton.styleFrom(minimumSize: const Size.fromHeight(50));
 
-  ButtonStyle _secondaryButtonStyle() => OutlinedButton.styleFrom(
-    foregroundColor: kitInk,
-    backgroundColor: _fieldFill,
-    side: const BorderSide(color: _fieldBorder),
-    padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-    textStyle: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700),
+  ButtonStyle _secondaryButtonStyle() =>
+      OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48));
+
+  static const _bodyStyle = TextStyle(
+    fontSize: 13,
+    height: 1.45,
+    fontWeight: FontWeight.w600,
+    color: kitSoft,
   );
 
   @override
@@ -317,7 +310,6 @@ class _AccountPageState extends State<AccountPage> {
             ),
             FilledButton(
               key: const ValueKey('account-reauth-submit'),
-              style: _primaryButtonStyle(),
               onPressed: () async {
                 final pwd = passwordController.text;
                 if (pwd.isEmpty) return;
@@ -396,591 +388,21 @@ class _AccountPageState extends State<AccountPage> {
                 scene: HeroScene.privacy,
                 title: identity == null ? 'Solace account' : 'Your account',
                 subtitle: identity == null
-                    ? 'Optional online sign-in · history stays local'
-                    : 'Signed in on this device · local history only',
+                    ? 'Optional · used for sign-in only'
+                    : 'Signed in on this phone',
                 height: 152,
               ),
-              if (identity == null)
-                padded(
-                  top: 14,
-                  Container(
-                    padding: const EdgeInsets.all(13),
-                    decoration: BoxDecoration(
-                      color: _sage.withValues(alpha: 0.08),
-                      borderRadius: BorderRadius.circular(18),
-                      border: Border.all(color: _sage.withValues(alpha: 0.22)),
-                    ),
-                    child: const Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Icon(Icons.shield_outlined, size: 19, color: _sage),
-                        SizedBox(width: 10),
-                        Expanded(
-                          child: Text(
-                            'Firebase handles sign-in only. Journals, forest and settings stay encrypted on this device unless exported.',
-                            style: TextStyle(
-                              fontSize: 12.5,
-                              height: 1.38,
-                              fontWeight: FontWeight.w600,
-                              color: kitSoft,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
               if (identity == null) ...[
                 if (!_service.ready)
-                  padded(
-                    top: 14,
-                    KitCard(
-                      color: const Color(0xFFFFF8E8),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              const IconTile(
-                                icon: Icons.cloud_off_rounded,
-                                color: kitAmber,
-                                size: 38,
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Text(
-                                  _service.initializing
-                                      ? 'Checking online sign-in...'
-                                      : 'Online sign-in unavailable',
-                                  style: const TextStyle(
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.w800,
-                                    color: kitInk,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 10),
-                          Text(
-                            _service.initializing
-                                ? 'Checking online sign-in. You can continue on this device now.'
-                                : 'Online sign-in is unavailable. You can keep using Solace on this device.',
-                            style: const TextStyle(
-                              fontSize: 13,
-                              height: 1.4,
-                              color: kitSoft,
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          Align(
-                            alignment: Alignment.centerLeft,
-                            child: TextButton.icon(
-                              onPressed: disabled || _service.initializing
-                                  ? null
-                                  : () => _run(_service.retryInitialization),
-                              icon: const Icon(Icons.refresh_rounded, size: 18),
-                              label: const Text('Try online sign-in again'),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                padded(
-                  top: 14,
-                  KitCard(
-                    padding: const EdgeInsets.fromLTRB(20, 20, 20, 8),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Text(
-                          _create
-                              ? 'Create an account'
-                              : 'Sign in with your account',
-                          style: const TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.w800,
-                            color: kitInk,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        const Text(
-                          'Your choice. No history is uploaded.',
-                          style: TextStyle(fontSize: 13, color: kitSoft),
-                        ),
-                        const SizedBox(height: 16),
-                        OutlinedButton.icon(
-                          key: const ValueKey('account-google'),
-                          style: _secondaryButtonStyle(),
-                          onPressed: disabled || !_service.ready
-                              ? null
-                              : () => _run(
-                                  () async => _prefill(await _service.google()),
-                                ),
-                          icon: const Icon(
-                            Icons.login_rounded,
-                            color: kitCoral,
-                          ),
-                          label: const Text('Continue with Google'),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                padded(
-                  top: 12,
-                  KitCard(
-                    padding: const EdgeInsets.fromLTRB(20, 14, 20, 14),
-                    child: Form(
-                      key: _form,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Text(
-                            _create
-                                ? 'SIGN UP WITH EMAIL'
-                                : 'OR SIGN IN WITH EMAIL',
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: 1.1,
-                              color: kitMuted,
-                            ),
-                          ),
-                          const SizedBox(height: 14),
-                          TextFormField(
-                            key: const ValueKey('account-email'),
-                            controller: _email,
-                            keyboardType: TextInputType.emailAddress,
-                            autofillHints: const [AutofillHints.email],
-                            autocorrect: false,
-                            decoration: _inputDecoration(
-                              'Email',
-                              icon: Icons.mail_outline_rounded,
-                            ),
-                            validator: (value) =>
-                                value != null &&
-                                    RegExp(
-                                      r'^[^\s@]+@[^\s@]+\.[^\s@]+$',
-                                    ).hasMatch(value.trim())
-                                ? null
-                                : 'Enter a valid email address.',
-                          ),
-                          const SizedBox(height: 12),
-                          TextFormField(
-                            key: const ValueKey('account-password'),
-                            controller: _password,
-                            obscureText: _obscurePassword,
-                            autocorrect: false,
-                            enableSuggestions: false,
-                            autofillHints: [
-                              _create
-                                  ? AutofillHints.newPassword
-                                  : AutofillHints.password,
-                            ],
-                            decoration: _inputDecoration(
-                              'Password',
-                              icon: Icons.lock_outline_rounded,
-                              suffix: IconButton(
-                                onPressed: () => setState(
-                                  () => _obscurePassword = !_obscurePassword,
-                                ),
-                                icon: Icon(
-                                  _obscurePassword
-                                      ? Icons.visibility_outlined
-                                      : Icons.visibility_off_outlined,
-                                  size: 20,
-                                  color: kitMuted,
-                                ),
-                                tooltip: _obscurePassword
-                                    ? 'Show password'
-                                    : 'Hide password',
-                              ),
-                            ),
-                            validator: (value) => value == null || value.isEmpty
-                                ? 'Enter your password.'
-                                : _create && value.length < 6
-                                ? 'Use at least 6 characters.'
-                                : null,
-                            onFieldSubmitted: (_) {
-                              if (!disabled && _service.ready) _emailAuth();
-                            },
-                          ),
-                          const SizedBox(height: 16),
-                          FilledButton(
-                            key: const ValueKey('account-email-submit'),
-                            style: _primaryButtonStyle(),
-                            onPressed: disabled || !_service.ready
-                                ? null
-                                : _emailAuth,
-                            child: Text(
-                              _create ? 'Create account' : 'Sign in with email',
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-                padded(
-                  top: 8,
-                  Wrap(
-                    alignment: WrapAlignment.spaceBetween,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      TextButton(
-                        onPressed: disabled
-                            ? null
-                            : () => setState(() {
-                                _create = !_create;
-                                _message = null;
-                              }),
-                        child: Text(
-                          _create
-                              ? 'Already have an account? Sign in'
-                              : 'New here? Create an account',
-                          style: const TextStyle(
-                            fontWeight: FontWeight.w700,
-                            color: kitInk,
-                          ),
-                        ),
-                      ),
-                      TextButton(
-                        onPressed: disabled || !_service.ready
-                            ? null
-                            : () => _run(() async {
-                                if (_email.text.trim().isEmpty) {
-                                  throw const AccountProblem(
-                                    'Enter your email address first.',
-                                  );
-                                }
-                                await _service.resetPassword(_email.text);
-                                if (mounted) {
-                                  setState(
-                                    () => _message =
-                                        'If an account uses this address, a password reset email will arrive.',
-                                  );
-                                }
-                              }),
-                        child: const Text(
-                          'Forgot password?',
-                          style: TextStyle(
-                            fontWeight: FontWeight.w600,
-                            color: kitSoft,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
+                  padded(top: 14, _unavailableCard(disabled)),
+                padded(top: 14, _signInCard(disabled)),
               ] else ...[
-                padded(
-                  top: 14,
-                  KitCard(
-                    gradient: const LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [Color(0xFFFFFFFF), Color(0xFFF3FAF6)],
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            const IconTile(
-                              icon: Icons.verified_user_rounded,
-                              color: _sage,
-                            ),
-                            const SizedBox(width: 14),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Row(
-                                    children: [
-                                      const Text(
-                                        'Connected',
-                                        style: TextStyle(
-                                          fontSize: 16,
-                                          fontWeight: FontWeight.w800,
-                                          color: kitInk,
-                                        ),
-                                      ),
-                                      const SizedBox(width: 8),
-                                      StatusPill(
-                                        identity.emailVerified
-                                            ? 'Verified'
-                                            : 'Unverified',
-                                        color: identity.emailVerified
-                                            ? _sage
-                                            : kitAmber,
-                                      ),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 3),
-                                  Text(
-                                    identity.email ?? 'Solace account',
-                                    style: const TextStyle(
-                                      fontSize: 13.5,
-                                      fontWeight: FontWeight.w600,
-                                      color: kitSoft,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 12),
-                        Container(
-                          width: double.infinity,
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 9,
-                          ),
-                          decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.78),
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: kitLine),
-                          ),
-                          child: const Text(
-                            'History stays on this phone. No cloud backup.',
-                            style: TextStyle(
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w600,
-                              color: kitSoft,
-                            ),
-                          ),
-                        ),
-                        if (!identity.emailVerified) ...[
-                          const SizedBox(height: 10),
-                          OutlinedButton.icon(
-                            style: _secondaryButtonStyle(),
-                            onPressed: disabled
-                                ? null
-                                : () => _run(() async {
-                                    await _service.verifyEmail();
-                                    if (mounted) {
-                                      setState(
-                                        () => _message =
-                                            'Verification email requested. Check your inbox.',
-                                      );
-                                    }
-                                  }),
-                            icon: const Icon(
-                              Icons.mark_email_read_outlined,
-                              size: 18,
-                            ),
-                            label: const Text('Send verification email'),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                ),
+                padded(top: 14, _profileCard(identity, photo, disabled)),
                 const Padding(
                   padding: EdgeInsets.symmetric(horizontal: 20),
-                  child: KitLabel('PROFILE APPEARANCE'),
+                  child: KitLabel('ACCOUNT'),
                 ),
-                padded(
-                  KitCard(
-                    padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        const Text(
-                          'How should Solace greet you?',
-                          style: TextStyle(
-                            fontSize: 17,
-                            fontWeight: FontWeight.w800,
-                            color: kitInk,
-                          ),
-                        ),
-                        const SizedBox(height: 3),
-                        const Text(
-                          'Name and photo stay on this device. Change anytime.',
-                          style: TextStyle(fontSize: 12.5, color: kitSoft),
-                        ),
-                        const SizedBox(height: 14),
-                        Row(
-                          children: [
-                            Stack(
-                              alignment: Alignment.bottomRight,
-                              children: [
-                                Container(
-                                  padding: const EdgeInsets.all(3),
-                                  decoration: BoxDecoration(
-                                    shape: BoxShape.circle,
-                                    border: Border.all(
-                                      color: kitAmber.withValues(alpha: 0.7),
-                                      width: 2,
-                                    ),
-                                    color: _fieldFill,
-                                  ),
-                                  child: CircleAvatar(
-                                    radius: 30,
-                                    backgroundColor: const Color(0xFFFFF3DC),
-                                    foregroundImage: photo,
-                                    onForegroundImageError: photo == null
-                                        ? null
-                                        : (_, _) {},
-                                    child: const Icon(
-                                      Icons.person_outline_rounded,
-                                      size: 28,
-                                      color: kitSoft,
-                                    ),
-                                  ),
-                                ),
-                                Material(
-                                  color: const Color(0xFF4A3728),
-                                  shape: const CircleBorder(),
-                                  elevation: 1,
-                                  child: InkWell(
-                                    customBorder: const CircleBorder(),
-                                    onTap: disabled ? null : _pickPhoto,
-                                    child: const Padding(
-                                      padding: EdgeInsets.all(6),
-                                      child: Icon(
-                                        Icons.photo_camera_outlined,
-                                        size: 13,
-                                        color: Colors.white,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(width: 14),
-                            Expanded(
-                              child: Wrap(
-                                spacing: 4,
-                                runSpacing: 2,
-                                children: [
-                                  OutlinedButton.icon(
-                                    style: OutlinedButton.styleFrom(
-                                      foregroundColor: kitInk,
-                                      backgroundColor: _fieldFill,
-                                      side: const BorderSide(
-                                        color: _fieldBorder,
-                                      ),
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 12,
-                                        vertical: 8,
-                                      ),
-                                      shape: RoundedRectangleBorder(
-                                        borderRadius: BorderRadius.circular(12),
-                                      ),
-                                    ),
-                                    onPressed: disabled ? null : _pickPhoto,
-                                    icon: const Icon(
-                                      Icons.add_a_photo_outlined,
-                                      size: 16,
-                                    ),
-                                    label: const Text('Choose a photo'),
-                                  ),
-                                  if (_googlePhoto != null)
-                                    TextButton(
-                                      onPressed: disabled
-                                          ? null
-                                          : () => setState(
-                                              () => _googlePhoto = null,
-                                            ),
-                                      child: const Text('Skip suggested photo'),
-                                    ),
-                                  if (_localPhoto != null)
-                                    TextButton(
-                                      onPressed: disabled
-                                          ? null
-                                          : () => setState(() {
-                                              _localPhoto = null;
-                                              _googlePhoto = null;
-                                              _clearPhoto = true;
-                                            }),
-                                      child: const Text(
-                                        'Remove photo',
-                                        style: TextStyle(color: kitCoral),
-                                      ),
-                                    ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                padded(
-                  top: 12,
-                  TextField(
-                    key: const ValueKey('account-display-name'),
-                    controller: _name,
-                    maxLength: 24,
-                    textCapitalization: TextCapitalization.words,
-                    decoration: _inputDecoration(
-                      'Name or nickname (optional)',
-                      icon: Icons.badge_outlined,
-                    ),
-                  ),
-                ),
-                padded(
-                  top: 10,
-                  FilledButton.icon(
-                    key: const ValueKey('account-save-profile'),
-                    style: _primaryButtonStyle(),
-                    onPressed: disabled ? null : _saveProfile,
-                    icon: const Icon(
-                      Icons.check_circle_outline_rounded,
-                      size: 19,
-                    ),
-                    label: const Text('Save and continue'),
-                  ),
-                ),
-                const Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 20),
-                  child: KitLabel('SESSION & ACCOUNT SAFETY'),
-                ),
-                padded(
-                  KitCard(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 4,
-                    ),
-                    child: SettingRow(
-                      icon: Icons.logout_rounded,
-                      color: kitAmber,
-                      title: 'Sign out, keep local history',
-                      subtitle: 'Your journals stay on this device.',
-                      onTap: disabled
-                          ? null
-                          : () => _run(() async {
-                              await _service.signOut();
-                              _googlePhoto = null;
-                              _password.clear();
-                            }),
-                    ),
-                  ),
-                ),
-                padded(
-                  top: 10,
-                  KitCard(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 4,
-                    ),
-                    child: SettingRow(
-                      key: const ValueKey('account-delete'),
-                      icon: Icons.delete_outline_rounded,
-                      color: const Color(0xFFD9534F),
-                      title: 'Delete online account',
-                      subtitle:
-                          'Removes Firebase sign-in. On-device data stays until you erase it.',
-                      onTap: disabled ? null : _confirmDeleteAccount,
-                    ),
-                  ),
-                ),
+                padded(_accountActions(disabled)),
               ],
               if (disabled)
                 const Padding(
@@ -1001,48 +423,483 @@ class _AccountPageState extends State<AccountPage> {
                         color: kitAmber.withValues(alpha: 0.45),
                       ),
                     ),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                    child: Text(
+                      _message!,
+                      key: const ValueKey('account-message'),
+                      semanticsLabel: _message,
+                      style: const TextStyle(
+                        fontSize: 13.5,
+                        height: 1.35,
+                        fontWeight: FontWeight.w600,
+                        color: kitInk,
+                      ),
+                    ),
+                  ),
+                ),
+              padded(
+                top: 20,
+                const Text(
+                  'Journals, forest and settings stay on this phone. The account is only used to sign in.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 12,
+                    height: 1.5,
+                    fontWeight: FontWeight.w600,
+                    color: kitMuted,
+                  ),
+                ),
+              ),
+              if (identity == null)
+                padded(
+                  top: 6,
+                  Center(
+                    child: TextButton(
+                      key: const ValueKey('account-offline'),
+                      onPressed: disabled
+                          ? null
+                          : () => Navigator.of(context).pop(false),
+                      child: const Text('Continue on this device'),
+                    ),
+                  ),
+                ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _unavailableCard(bool disabled) {
+    return KitCard(
+      padding: const EdgeInsets.fromLTRB(20, 18, 12, 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            _service.initializing
+                ? 'Checking online sign-in...'
+                : 'Online sign-in unavailable',
+            style: const TextStyle(
+              fontSize: 15.5,
+              fontWeight: FontWeight.w800,
+              color: kitInk,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            _service.initializing
+                ? 'Checking online sign-in. You can continue on this device now.'
+                : 'Online sign-in is unavailable. You can keep using Solace on this device.',
+            style: _bodyStyle,
+          ),
+          TextButton(
+            onPressed: disabled || _service.initializing
+                ? null
+                : () => _run(_service.retryInitialization),
+            style: TextButton.styleFrom(padding: EdgeInsets.zero),
+            child: const Text('Try online sign-in again'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _signInCard(bool disabled) {
+    final usable = !disabled && _service.ready;
+    return KitCard(
+      padding: const EdgeInsets.fromLTRB(20, 22, 20, 10),
+      child: Form(
+        key: _form,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              _create ? 'Create an account' : 'Sign in',
+              style: const TextStyle(
+                fontSize: 19,
+                fontWeight: FontWeight.w800,
+                color: kitInk,
+              ),
+            ),
+            const SizedBox(height: 4),
+            const Text(
+              'Your choice. No history is uploaded.',
+              style: _bodyStyle,
+            ),
+            const SizedBox(height: 18),
+            OutlinedButton.icon(
+              key: const ValueKey('account-google'),
+              style: _secondaryButtonStyle(),
+              onPressed: usable
+                  ? () => _run(() async => _prefill(await _service.google()))
+                  : null,
+              icon: const Icon(Icons.login_rounded, size: 20),
+              label: const Text('Continue with Google'),
+            ),
+            const SizedBox(height: 16),
+            const Row(
+              children: [
+                Expanded(child: Divider(color: kitLine, thickness: 1)),
+                Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 12),
+                  child: Text(
+                    'or with email',
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                      color: kitMuted,
+                    ),
+                  ),
+                ),
+                Expanded(child: Divider(color: kitLine, thickness: 1)),
+              ],
+            ),
+            const SizedBox(height: 16),
+            TextFormField(
+              key: const ValueKey('account-email'),
+              controller: _email,
+              keyboardType: TextInputType.emailAddress,
+              autofillHints: const [AutofillHints.email],
+              autocorrect: false,
+              decoration: _inputDecoration(
+                'Email',
+                icon: Icons.mail_outline_rounded,
+              ),
+              validator: (value) =>
+                  value != null &&
+                      RegExp(
+                        r'^[^\s@]+@[^\s@]+\.[^\s@]+$',
+                      ).hasMatch(value.trim())
+                  ? null
+                  : 'Enter a valid email address.',
+            ),
+            const SizedBox(height: 12),
+            TextFormField(
+              key: const ValueKey('account-password'),
+              controller: _password,
+              obscureText: _obscurePassword,
+              autocorrect: false,
+              enableSuggestions: false,
+              autofillHints: [
+                _create ? AutofillHints.newPassword : AutofillHints.password,
+              ],
+              decoration: _inputDecoration(
+                'Password',
+                icon: Icons.lock_outline_rounded,
+                suffix: IconButton(
+                  onPressed: () =>
+                      setState(() => _obscurePassword = !_obscurePassword),
+                  icon: Icon(
+                    _obscurePassword
+                        ? Icons.visibility_outlined
+                        : Icons.visibility_off_outlined,
+                    size: 20,
+                    color: kitMuted,
+                  ),
+                  tooltip: _obscurePassword ? 'Show password' : 'Hide password',
+                ),
+              ),
+              validator: (value) => value == null || value.isEmpty
+                  ? 'Enter your password.'
+                  : _create && value.length < 6
+                  ? 'Use at least 6 characters.'
+                  : null,
+              onFieldSubmitted: (_) {
+                if (usable) _emailAuth();
+              },
+            ),
+            const SizedBox(height: 16),
+            FilledButton(
+              key: const ValueKey('account-email-submit'),
+              style: _primaryButtonStyle(),
+              onPressed: usable ? _emailAuth : null,
+              child: Text(_create ? 'Create account' : 'Sign in with email'),
+            ),
+            const SizedBox(height: 4),
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                TextButton(
+                  onPressed: disabled
+                      ? null
+                      : () => setState(() {
+                          _create = !_create;
+                          _message = null;
+                        }),
+                  style: TextButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                  ),
+                  child: Text(
+                    _create
+                        ? 'Already have an account? Sign in'
+                        : 'New here? Create an account',
+                  ),
+                ),
+                if (!_create)
+                  TextButton(
+                    onPressed: usable
+                        ? () => _run(() async {
+                            if (_email.text.trim().isEmpty) {
+                              throw const AccountProblem(
+                                'Enter your email address first.',
+                              );
+                            }
+                            await _service.resetPassword(_email.text);
+                            if (mounted) {
+                              setState(
+                                () => _message =
+                                    'If an account uses this address, a password reset email will arrive.',
+                              );
+                            }
+                          })
+                        : null,
+                    style: TextButton.styleFrom(
+                      foregroundColor: kitSoft,
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                    ),
+                    child: const Text('Forgot password?'),
+                  ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Who is signed in, then the name and photo Solace greets them with.
+  Widget _profileCard(
+    AccountIdentity identity,
+    ImageProvider? photo,
+    bool disabled,
+  ) {
+    final verified = identity.emailVerified;
+    const unverifiedColor = Color(0xFFB57A12);
+    final smallButton = TextButton.styleFrom(
+      padding: const EdgeInsets.symmetric(horizontal: 2),
+      minimumSize: const Size(0, 34),
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+    );
+    return KitCard(
+      padding: const EdgeInsets.fromLTRB(18, 18, 18, 18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Semantics(
+                button: true,
+                label: 'Choose a photo',
+                child: GestureDetector(
+                  onTap: disabled ? null : _pickPhoto,
+                  child: CircleAvatar(
+                    radius: 30,
+                    backgroundColor: const Color(0xFFFFF3DC),
+                    foregroundImage: photo,
+                    onForegroundImageError: photo == null ? null : (_, _) {},
+                    child: const Icon(
+                      Icons.person_outline_rounded,
+                      size: 28,
+                      color: kitSoft,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      identity.email ?? 'Solace account',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w800,
+                        color: kitInk,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Row(
                       children: [
-                        const Icon(
-                          Icons.info_outline_rounded,
-                          size: 19,
-                          color: Color(0xFF9C6615),
+                        Icon(
+                          verified
+                              ? Icons.check_circle_rounded
+                              : Icons.error_outline_rounded,
+                          size: 15,
+                          color: verified ? _sage : unverifiedColor,
                         ),
-                        const SizedBox(width: 10),
-                        Expanded(
+                        const SizedBox(width: 5),
+                        Flexible(
                           child: Text(
-                            _message!,
-                            key: const ValueKey('account-message'),
-                            semanticsLabel: _message,
-                            style: const TextStyle(
-                              fontSize: 13.5,
-                              height: 1.35,
-                              fontWeight: FontWeight.w600,
-                              color: kitInk,
+                            verified
+                                ? 'Email verified'
+                                : 'Email not verified yet',
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w700,
+                              color: verified ? _sage : unverifiedColor,
                             ),
                           ),
                         ),
                       ],
                     ),
-                  ),
-                ),
-              padded(
-                top: 18,
-                Center(
-                  child: OutlinedButton(
-                    key: const ValueKey('account-offline'),
-                    style: _secondaryButtonStyle(),
-                    onPressed: disabled
-                        ? null
-                        : () => Navigator.of(context).pop(false),
-                    child: const Text('Continue on this device'),
-                  ),
+                    if (!verified)
+                      TextButton(
+                        style: smallButton,
+                        onPressed: disabled
+                            ? null
+                            : () => _run(() async {
+                                await _service.verifyEmail();
+                                if (mounted) {
+                                  setState(
+                                    () => _message =
+                                        'Verification email requested. Check your inbox.',
+                                  );
+                                }
+                              }),
+                        child: const Text('Send verification email'),
+                      ),
+                  ],
                 ),
               ),
             ],
-          );
-        },
+          ),
+          const SizedBox(height: 14),
+          const Divider(height: 1, color: kitLine),
+          const SizedBox(height: 16),
+          TextField(
+            key: const ValueKey('account-display-name'),
+            controller: _name,
+            maxLength: 24,
+            textCapitalization: TextCapitalization.words,
+            decoration: _inputDecoration(
+              'Name or nickname (optional)',
+            ).copyWith(counterText: ''),
+          ),
+          Wrap(
+            spacing: 14,
+            children: [
+              TextButton(
+                style: smallButton,
+                onPressed: disabled ? null : _pickPhoto,
+                child: Text(photo == null ? 'Choose a photo' : 'Change photo'),
+              ),
+              if (_googlePhoto != null)
+                TextButton(
+                  style: smallButton,
+                  onPressed: disabled
+                      ? null
+                      : () => setState(() => _googlePhoto = null),
+                  child: const Text('Skip suggested photo'),
+                ),
+              if (_localPhoto != null)
+                TextButton(
+                  style: smallButton.copyWith(
+                    foregroundColor: const WidgetStatePropertyAll(_danger),
+                  ),
+                  onPressed: disabled
+                      ? null
+                      : () => setState(() {
+                          _localPhoto = null;
+                          _googlePhoto = null;
+                          _clearPhoto = true;
+                        }),
+                  child: const Text('Remove photo'),
+                ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          FilledButton(
+            key: const ValueKey('account-save-profile'),
+            style: _primaryButtonStyle(),
+            onPressed: disabled ? null : _saveProfile,
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _accountActions(bool disabled) {
+    Widget row({
+      Key? key,
+      required IconData icon,
+      required String title,
+      required String subtitle,
+      required Color color,
+      required VoidCallback? onTap,
+    }) => InkWell(
+      key: key,
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 15),
+        child: Row(
+          children: [
+            Icon(icon, size: 21, color: color),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                      color: color,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle,
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      height: 1.35,
+                      fontWeight: FontWeight.w600,
+                      color: kitSoft,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+    return KitCard(
+      padding: EdgeInsets.zero,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(24),
+        child: Column(
+          children: [
+            row(
+              icon: Icons.logout_rounded,
+              title: 'Sign out',
+              subtitle: 'Your journals stay on this device.',
+              color: kitInk,
+              onTap: disabled
+                  ? null
+                  : () => _run(() async {
+                      await _service.signOut();
+                      _googlePhoto = null;
+                      _password.clear();
+                    }),
+            ),
+            const Divider(height: 1, thickness: 1, indent: 55, color: kitLine),
+            row(
+              key: const ValueKey('account-delete'),
+              icon: Icons.delete_outline_rounded,
+              title: 'Delete online account',
+              subtitle:
+                  'Removes the sign-in only. On-device data stays until you erase it.',
+              color: _danger,
+              onTap: disabled ? null : _confirmDeleteAccount,
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -1116,124 +973,59 @@ class AccountEntryCard extends StatelessWidget {
           if (saved == true) onProfileSaved?.call();
         }
 
-        Widget actionChip(String label) => Container(
-          key: const ValueKey('open-account'),
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-          decoration: BoxDecoration(
-            color: const Color(0xFFFFF8E8),
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: const Color(0xFFE7DBC0)),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Flexible(
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w800,
-                    color: kitInk,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 4),
-              const Icon(Icons.arrow_forward_rounded, size: 14, color: kitInk),
-            ],
-          ),
-        );
-
+        final email = identity?.email?.trim();
         return KitCard(
           onTap: openAccount,
           child: Row(
             children: [
-              IconTile(
-                icon: identity == null
+              Icon(
+                identity == null
                     ? Icons.person_add_alt_1_rounded
-                    : Icons.verified_user_rounded,
-                color: identity == null ? kitAmber : sage,
+                    : Icons.verified_user_outlined,
+                size: 24,
+                color: identity == null ? const Color(0xFFB57A12) : sage,
               ),
               const SizedBox(width: 14),
               Expanded(
-                child: identity == null
-                    ? Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Wrap(
-                            spacing: 8,
-                            runSpacing: 4,
-                            crossAxisAlignment: WrapCrossAlignment.center,
-                            children: [
-                              const Text(
-                                'Optional online account',
-                                style: TextStyle(
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.w800,
-                                  color: kitInk,
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 3),
-                          const Text(
-                            'Email or Google for online features. History stays on this device.',
-                            style: TextStyle(
-                              fontSize: 12.5,
-                              height: 1.35,
-                              fontWeight: FontWeight.w600,
-                              color: kitSoft,
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          Align(
-                            alignment: Alignment.centerLeft,
-                            child: actionChip('Sign in or create account'),
-                          ),
-                        ],
-                      )
-                    : Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text(
-                            'Your account',
-                            style: TextStyle(
-                              fontSize: 15.5,
-                              fontWeight: FontWeight.w800,
-                              color: kitInk,
-                            ),
-                          ),
-                          if (identity.email != null &&
-                              identity.email!.trim().isNotEmpty) ...[
-                            const SizedBox(height: 2),
-                            Text(
-                              identity.email!,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w700,
-                                color: kitSoft,
-                              ),
-                            ),
-                          ],
-                          const SizedBox(height: 3),
-                          const Text(
-                            'History stays on this device',
-                            style: TextStyle(
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w600,
-                              color: sage,
-                            ),
-                          ),
-                        ],
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      identity == null
+                          ? 'Sign in or create an account'
+                          : 'Your account',
+                      style: const TextStyle(
+                        fontSize: 15.5,
+                        fontWeight: FontWeight.w800,
+                        color: kitInk,
                       ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      identity == null
+                          ? 'Optional. Your history stays on this device.'
+                          : (email == null || email.isEmpty
+                                ? 'Signed in'
+                                : email),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        height: 1.35,
+                        fontWeight: FontWeight.w600,
+                        color: kitSoft,
+                      ),
+                    ),
+                  ],
+                ),
               ),
-              if (identity != null) ...[
-                const SizedBox(width: 10),
-                actionChip('Manage'),
-              ],
+              const SizedBox(width: 8),
+              const Icon(
+                Icons.arrow_forward_ios_rounded,
+                key: ValueKey('open-account'),
+                size: 12,
+                color: kitMuted,
+              ),
             ],
           ),
         );
