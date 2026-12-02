@@ -505,6 +505,20 @@ class _ChatPageState extends State<ChatPage> {
 
     _wsDoneSub = _wsService.llmDoneStream.listen((data) {
       if (!mounted || _callActive) return;
+      if (data['error'] == true) {
+        // The reply broke off (the language model failed). Nothing half-written is kept as Sol's answer; the server
+        // keeps the person's words, so the next message carries on from them.
+        setState(() {
+          if (_messages.isNotEmpty && !_messages.last.isUser && _messages.last.isStreaming) {
+            _messages.removeLast();
+          }
+        });
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text("Sol couldn't finish that reply. Send another message to carry on.")),
+        );
+        _chatController.notifyConversationIdle();
+        return;
+      }
       final finalText = data['text'] as String? ?? '';
       final uttId = data['utterance_id'] as String?;
       final turnId = data['turn_id'] as String?;

@@ -12,8 +12,7 @@ abstract final class ReminderLapsePolicy {
   /// Whole days since [lastCheckIn], or null when there has never been one.
   static int? daysSince(DateTime? lastCheckIn, {DateTime? now}) {
     if (lastCheckIn == null) return null;
-    final today = dateOnly(now ?? DateTime.now());
-    return today.difference(dateOnly(lastCheckIn)).inDays;
+    return calendarDaysBetween(lastCheckIn, now ?? DateTime.now());
   }
 
   /// The last sign that someone was around: the later of their last check-in and the last time the app was in use.

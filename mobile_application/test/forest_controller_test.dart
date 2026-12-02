@@ -73,7 +73,8 @@ void main() {
     await sessions.saveSession(mode: CaptureMode.text, mood: 'Steady');
     await forest.markWatched();
     now = DateTime.now().add(const Duration(days: 1));
-    await sessions.saveSession(mode: CaptureMode.voice, text: 'hello');
+    // dated on the forest's (moved) clock: with the real time it could fall on the first entry's day
+    await sessions.saveSession(mode: CaptureMode.voice, text: 'hello', at: now);
     expect(forest.gardenAfter(1).currentProgress, 3); // 1 from yesterday + 2 for the first journal today
   });
 

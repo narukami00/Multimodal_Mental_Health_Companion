@@ -141,7 +141,7 @@ WeekRecap _recap(
   ];
   final perDay = List.generate(7, (_) => <SessionRecord>[]);
   for (final e in entries) {
-    final index = dateOnly(e.createdAt).difference(monday).inDays;
+    final index = calendarDaysBetween(monday, e.createdAt);
     if (index >= 0 && index < 7) perDay[index].add(e);
   }
   final moodCounts = <String, int>{};
@@ -246,7 +246,7 @@ abstract final class RecapNudge {
     final lastMonday = mondayOf(now).subtract(const Duration(days: 7));
     for (final recap in recaps) {
       if (recap.weekStart != lastMonday) continue;
-      final since = dateOnly(now).difference(recap.weekEnd).inDays;
+      final since = calendarDaysBetween(recap.weekEnd, now);
       if (since < 1 || since > visibleDays) return null;
       if (weekKey(recap.weekStart) == seenWeek) return null;
       return recap;
@@ -258,5 +258,5 @@ abstract final class RecapNudge {
 
   /// Which of three looks the week's card wears, so it feels a little different each week.
   static int variantFor(DateTime monday) =>
-      (monday.difference(DateTime(2024)).inDays ~/ 7) % 3;
+      (calendarDaysBetween(DateTime(2024), monday) ~/ 7) % 3;
 }

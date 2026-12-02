@@ -66,7 +66,7 @@ void main() {
     test('summarises what it holds, leniently', () {
       final text = buildBackup(
         preferences: {
-          'sessions.records': jsonEncode([{}, {}, {}]),
+          'sessions.records': jsonEncode([for (var i = 0; i < 3; i++) {'id': 'e$i', 'createdAt': '2026-03-01T10:00:00.000', 'mode': 'text'}]),
           'solace_chat_conversations_v2': jsonEncode([{}]),
           'memory.moments': 'not json at all',
         },
@@ -99,7 +99,10 @@ void main() {
 
     setUp(() async {
       SharedPreferences.setMockInitialValues({
-        'sessions.records': jsonEncode([{}, {}]),
+        'sessions.records': jsonEncode([
+          {'id': 'e0', 'createdAt': '2026-03-01T10:00:00.000', 'mode': 'text'},
+          {'id': 'e1', 'createdAt': '2026-03-02T10:00:00.000', 'mode': 'text'},
+        ]),
         'profile.flag': true,
         'forest_v1': '{}',
       });
@@ -171,7 +174,7 @@ void main() {
     late DataOwnership service;
 
     Future<void> mount(WidgetTester tester) async {
-      SharedPreferences.setMockInitialValues({'sessions.records': jsonEncode([{}, {}, {}])});
+      SharedPreferences.setMockInitialValues({'sessions.records': jsonEncode([for (var i = 0; i < 3; i++) {'id': 'e$i', 'createdAt': '2026-03-01T10:00:00.000', 'mode': 'text'}])});
       files = _FakeFiles();
       service = DataOwnership(
         files: files,
@@ -212,7 +215,15 @@ void main() {
     testWidgets('bringing a copy back asks first, naming what it holds', (tester) async {
       await mount(tester);
       files.toPick = _bytes(
-        buildBackup(preferences: {'sessions.records': jsonEncode([{}, {}])}, createdAt: DateTime.utc(2026, 3, 2, 12)),
+        buildBackup(
+          preferences: {
+            'sessions.records': jsonEncode([
+              {'id': 'e0', 'createdAt': '2026-03-01T10:00:00.000', 'mode': 'text'},
+              {'id': 'e1', 'createdAt': '2026-03-02T10:00:00.000', 'mode': 'text'},
+            ]),
+          },
+          createdAt: DateTime.utc(2026, 3, 2, 12),
+        ),
       );
       await tester.runAsync(() async {
         await tester.tap(find.byKey(const ValueKey('data-import')));

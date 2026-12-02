@@ -102,6 +102,12 @@ class KeywordSafetyScreener implements SafetyScreener {
   // ASCII-only and would delete Bangla entirely), plus space and apostrophe.
   static final _drop = RegExp(r"[^\p{L}\p{M}\p{N}\s']", unicode: true);
   static final _spaces = RegExp(r'\s+');
+  // Invisible format characters are deleted (not spaced) so "suic​ide"
+  // still matches "suicide". Fullwidth ASCII folds to ASCII; the apostrophe
+  // look-alikes fold to one apostrophe. Same rule as the server.
+  static final _invisible = RegExp('[​‌‍­⁠﻿]');
+  static final _fullwidth = RegExp('[！-～]');
+  static final _apostrophes = RegExp('[’‘ʼ′`´]');
 
   /// Same rule as companion_server/safety_gate.normalize. Dart has no NFC, so
   /// the three Bengali letters that NFC always decomposes (ড় ঢ় য়) are
@@ -110,9 +116,10 @@ class KeywordSafetyScreener implements SafetyScreener {
       .replaceAll('ড়', 'ড়')
       .replaceAll('ঢ়', 'ঢ়')
       .replaceAll('য়', 'য়')
+      .replaceAll(_invisible, '')
+      .replaceAllMapped(_fullwidth, (m) => String.fromCharCode(m[0]!.codeUnitAt(0) - 0xFEE0))
       .toLowerCase()
-      .replaceAll('’', "'")
-      .replaceAll('‘', "'")
+      .replaceAll(_apostrophes, "'")
       .replaceAll(_drop, ' ')
       .replaceAll(_spaces, ' ')
       .trim();

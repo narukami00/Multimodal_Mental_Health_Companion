@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:home_widget/home_widget.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -10,6 +11,8 @@ import '../domain/data/data_registry.dart';
 import '../domain/export/backup.dart';
 import 'account_service.dart';
 import 'check_in_reminder_service.dart';
+import 'check_in_widget_service.dart';
+import 'forest_widget_service.dart';
 import 'secure_storage.dart';
 
 /// Where a backup file goes to and comes from. Android's own document picker, so the person chooses the place
@@ -194,6 +197,10 @@ class DataOwnership {
 
   /// Replaces everything on this phone with the backup, then restarts so every screen reads the restored data.
   Future<void> restore(Backup backup) async {
+    // Checked before anything is removed: a copy whose saved entries cannot be read at all is refused whole.
+    if (!sessionRecordsAreValid(backup.entries)) {
+      throw const FormatException('backup has damaged session records; nothing was changed');
+    }
     final prefs = await _preferences();
     // Replace what a copy holds; keep what belongs to this phone (the server address stays working).
     for (final key in prefs.getKeys().toList()) {
@@ -228,13 +235,62 @@ class DataOwnership {
     await _deleteSecureStores();
     await _deleteAvatars();
     await _deleteRecordings();
-    await _stopReminders();
-    try {
-      await _signOut();
-    } catch (error) {
-      debugPrint('[Backup] could not sign out during erase: ${error.runtimeType}');
-    }
+    await _step('delete voice clips', _deleteVoiceClips);
+    await _step('delete forest widget image', _deleteForestWidgetImage);
+    await _step('clear home widgets', _clearWidgets);
+    await _step('stop reminders', _stopReminders);
+    await _step('sign out', _signOut);
     await files.restart();
+  }
+
+  /// Runs one erase step. A failure is logged and the remaining steps still run.
+  Future<void> _step(String label, Future<void> Function() run) async {
+    try {
+      await run();
+    } catch (error) {
+      debugPrint('[Backup] could not $label during erase: ${error.runtimeType}');
+    }
+  }
+
+  /// Chat voice clips are written as temporary WAV files (`voice_<time>.wav`).
+  Future<void> _deleteVoiceClips() async {
+    final tmp = await getTemporaryDirectory();
+    if (!await tmp.exists()) return;
+    await for (final entity in tmp.list()) {
+      final name = entity.uri.pathSegments.last;
+      if (entity is! File || !name.startsWith('voice_') || !name.endsWith('.wav')) continue;
+      try {
+        await entity.delete();
+      } catch (error) {
+        debugPrint('[Backup] could not delete a voice clip: ${error.runtimeType}');
+      }
+    }
+  }
+
+  Future<void> _deleteForestWidgetImage() async {
+    final dir = await getApplicationSupportDirectory();
+    for (final name in const ['forest_widget_tree.png', 'forest_widget_tree.png.tmp']) {
+      final file = File('${dir.path}${Platform.pathSeparator}$name');
+      try {
+        if (await file.exists()) await file.delete();
+      } catch (error) {
+        debugPrint('[Backup] could not delete the forest widget image: ${error.runtimeType}');
+      }
+    }
+  }
+
+  /// Clears what the home-screen widgets were given and redraws them empty.
+  Future<void> _clearWidgets() async {
+    await _step('clear the check-in widget line', () async {
+      await HomeWidget.saveWidgetData<String>(CheckInWidgetService.promptKey, null);
+    });
+    await _step('clear the forest widget data', () async {
+      await HomeWidget.saveWidgetData<String>(ForestWidgetService.treeKey, null);
+      await HomeWidget.saveWidgetData<bool>(ForestWidgetService.waterKey, null);
+    });
+    await _step('update the widget', () async {
+      await HomeWidget.updateWidget(androidName: CheckInWidgetService.androidWidgetName);
+    });
   }
 
   Future<void> _deleteSecureStores() async {

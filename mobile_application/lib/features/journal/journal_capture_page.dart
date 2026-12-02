@@ -412,9 +412,8 @@ class _JournalCapturePageState extends State<JournalCapturePage> {
       }
       setState(() {
         _phase = _Phase.failed;
-        _message =
-            "Companion server unreachable, so nothing was written down. "
-            'The recording is held here, not saved. Try again.';
+        _message = 'Could not keep this on the phone, so nothing was saved. '
+            'Free up some space and try again.';
       });
       return;
     }
@@ -442,6 +441,8 @@ class _JournalCapturePageState extends State<JournalCapturePage> {
       _saved = session;
       _transcript = analysis.transcript;
     });
+    if (phoneWords != null && phoneWords.trim().isNotEmpty) await _screenWords(phoneWords);
+    if (!mounted) return;
     final level = switch (analysis.safety) {
       'urgent_support' => SafetyLevel.urgentSupport,
       'support_suggested' => SafetyLevel.supportSuggested,

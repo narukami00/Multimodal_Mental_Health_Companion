@@ -13,6 +13,20 @@ import 'account_service.dart';
 import 'companion_auth.dart';
 import 'companion_http.dart';
 
+/// The server refused a recording for good (a 4xx other than auth, timeout or rate limit). Retrying cannot help.
+class JournalAnalysisRejected implements Exception {
+  const JournalAnalysisRejected(this.status);
+
+  final int status;
+
+  @override
+  String toString() => 'JournalAnalysisRejected($status)';
+}
+
+/// True for the HTTP statuses that will fail the same way again.
+bool isPermanentRejection(int status) =>
+    status >= 400 && status < 500 && status != 401 && status != 403 && status != 408 && status != 429;
+
 /// The answer to one video-journal frame: whether a usable face was seen, and the live face reading if the server made one.
 class FrameReading {
   const FrameReading({this.usable, this.face});
@@ -274,6 +288,7 @@ class JournalAnalysisClient {
     bool faceRead = false,
     int sampleRate = 16000,
     String? words,
+    bool rejectPermanently = false,
   }) {
     // [words] are what the phone's own speech model already wrote down: the server then uses them as they are
     // instead of transcribing again, and only reads the recording for emotion.
@@ -291,6 +306,7 @@ class JournalAnalysisClient {
       contentType: 'application/octet-stream',
       timeout: const Duration(seconds: 120),
       faceConsent: face || faceRead,
+      rejectPermanently: rejectPermanently,
     );
   }
 
@@ -425,6 +441,7 @@ class JournalAnalysisClient {
     required String contentType,
     required Duration timeout,
     bool? faceConsent,
+    bool rejectPermanently = false,
   }) async {
     final base = await _baseUri();
     if (base == null) return null;
@@ -453,10 +470,17 @@ class JournalAnalysisClient {
         body: payload,
         timeout: timeout,
       );
-      if (reply.status != 200) return null;
+      if (reply.status != 200) {
+        if (rejectPermanently && isPermanentRejection(reply.status)) {
+          throw JournalAnalysisRejected(reply.status);
+        }
+        return null;
+      }
       return JournalAnalysis.fromJson(
         jsonDecode(reply.body) as Map<String, dynamic>,
       );
+    } on JournalAnalysisRejected {
+      rethrow;
     } catch (e) {
       debugPrint('[Journal] analysis unavailable: ${e.runtimeType}');
       return null;

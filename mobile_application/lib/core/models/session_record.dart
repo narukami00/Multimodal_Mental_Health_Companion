@@ -266,10 +266,15 @@ class SessionRecord {
     final rawResults = map['emotionResults'] as List<dynamic>? ?? const [];
     final rawReview = map['moodReview'];
     final awaiting = map['awaiting'];
+    // A record without a usable date is damaged; it is rejected rather than moved to today.
+    final createdAt = DateTime.tryParse(map['createdAt'] as String? ?? '');
+    if (createdAt == null) {
+      throw const FormatException('session record has no valid createdAt');
+    }
 
     return SessionRecord(
       id: map['id'] as String? ?? '',
-      createdAt: DateTime.tryParse(map['createdAt'] as String? ?? '') ?? DateTime.now(),
+      createdAt: createdAt,
       mode: mode,
       text: map['text'] as String?,
       mood: map['mood'] as String?,

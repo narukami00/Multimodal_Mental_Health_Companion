@@ -14,6 +14,7 @@ import '../../core/models/consent.dart';
 import '../../core/models/emotion_result.dart';
 import '../../core/models/face_now.dart';
 import '../../core/models/safety_assessment.dart';
+import '../../services/app_permission_service.dart';
 import '../../services/audio_processor.dart';
 import '../../services/companion_websocket_service.dart';
 import '../../services/journal_analysis_client.dart';
@@ -146,6 +147,12 @@ class _CallPageState extends State<CallPage> with WidgetsBindingObserver {
   /// may flow. Cleared while disconnected: a frame sent then is lost, and the
   /// server starts a fresh listener after a reconnect.
   bool _listening = false;
+
+  /// The phone refused the microphone, so Sol cannot hear the person. Shown until a call starts with it.
+  bool _micBlocked = false;
+
+  /// The server could not be reached, so the canned lines are playing. Said on screen.
+  bool _offlineDemo = false;
   CompanionConnectionStatus _wsStatus = CompanionConnectionStatus.disconnected;
 
   /// True on headphones: the microphone can stay open while Sol talks. Through a
@@ -225,7 +232,10 @@ class _CallPageState extends State<CallPage> with WidgetsBindingObserver {
   /// scripted loop.
   void _onWsStatus(CompanionConnectionStatus status) {
     if (!mounted || _ended) return;
-    setState(() => _wsStatus = status);
+    setState(() {
+      _wsStatus = status;
+      if (status == CompanionConnectionStatus.connected) _offlineDemo = false;
+    });
     if (status == CompanionConnectionStatus.connected) {
       if (_isLiveCall) {
         _resumeListening();
@@ -237,6 +247,7 @@ class _CallPageState extends State<CallPage> with WidgetsBindingObserver {
     _listening = false;
     if (status == CompanionConnectionStatus.error && !_isLiveCall) {
       debugPrint('[CallPage] WebSocket connect failed, running scripted demo');
+      setState(() => _offlineDemo = true);
       _runConversation(++_generation);
     }
   }
@@ -275,14 +286,20 @@ class _CallPageState extends State<CallPage> with WidgetsBindingObserver {
       sampleRate: 16000,
       frameMs: 20,
     );
-    if (!started && mounted) {
+    if (!mounted || _ended) return;
+    if (!started) {
+      // Nothing is heard without the microphone, so do not say Sol is listening.
+      _listening = false;
+      setState(() => _micBlocked = true);
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Microphone permission required for call mode.'),
+          content: Text('Microphone permission needed to record.'),
           behavior: SnackBarBehavior.floating,
         ),
       );
+      return;
     }
+    setState(() => _micBlocked = false);
     _bargeInAllowed = await _audioRecorder!.isHeadsetConnected();
     if (!mounted || _ended) return;
     _announceListening();
@@ -1068,6 +1085,7 @@ class _CallPageState extends State<CallPage> with WidgetsBindingObserver {
                     child: Column(
                       children: [
                         _buildHeader(),
+                        if (_micBlocked || _offlineDemo) _buildStatusBanner(),
                         Expanded(child: _buildStage()),
                         _buildCaptions(),
                         _buildModeChip(),
@@ -1098,6 +1116,37 @@ class _CallPageState extends State<CallPage> with WidgetsBindingObserver {
               ],
             ),
           ),
+        ),
+      ),
+    );
+  }
+
+  /// Persistent notice: the microphone is blocked, or the canned demo is playing instead of Sol.
+  Widget _buildStatusBanner() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(14, 6, 6, 6),
+        decoration: BoxDecoration(
+          color: const Color(0xFFFFF1CC),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                _micBlocked
+                    ? "Microphone is blocked, so Sol can't hear you."
+                    : "Offline demo: Sol isn't connected.",
+                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: _ink),
+              ),
+            ),
+            if (_micBlocked)
+              TextButton(
+                onPressed: () => AppPermissionService.instance.openSystemSettings(),
+                child: const Text('Open settings'),
+              ),
+          ],
         ),
       ),
     );

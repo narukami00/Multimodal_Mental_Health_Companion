@@ -2403,6 +2403,7 @@ class _TherapistSheetContentState extends State<_TherapistSheetContent> {
                 ),
               ),
               IconButton(
+                tooltip: 'Edit',
                 icon: const Icon(Icons.edit_outlined, size: 18),
                 color: const Color(0xFFB57A12),
                 onPressed: () => setState(() => _editing = true),

@@ -478,7 +478,7 @@ Future<void> main() async {
         if (faceOk) {
           await journalClient.sendFaceFeatures(id, faceVector);
         }
-        return journalClient.analyzeAudio(id, pcm, words: words, faceRead: faceOk);
+        return journalClient.analyzeAudio(id, pcm, words: words, faceRead: faceOk, rejectPermanently: true);
       },
       onSafety: (session, level) async {
         final signal = switch (level) {

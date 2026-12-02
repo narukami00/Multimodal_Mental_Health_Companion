@@ -48,7 +48,14 @@ class SessionController extends ChangeNotifier {
   }
 
   Future<void> load() async {
-    _sessions = await _repository.listSessions();
+    try {
+      _sessions = await _repository.listSessions();
+    } catch (e) {
+      // The store could not be read or decrypted. Start empty rather than stop the app from opening; saves still
+      // go through the repository, which reads the store first, so the unreadable data is not overwritten.
+      debugPrint('[Sessions] Could not read saved entries: ${e.runtimeType}');
+      _sessions = const [];
+    }
     notifyListeners();
   }
 
@@ -179,7 +186,8 @@ class SessionController extends ChangeNotifier {
         final pcm = await store.read(entry.id);
         if (pcm == null) {
           // The recording is gone (cleared by the phone). Nothing can be written down; stop waiting for it.
-          await _replace(SessionRecord(id: entry.id, createdAt: entry.createdAt, mode: entry.mode));
+          // The phone-written words, if any, are kept.
+          await _replace(entry.copyWith(awaitingRecording: false, awaitingFace: false));
           continue;
         }
         Float32List? face;
@@ -190,7 +198,17 @@ class SessionController extends ChangeNotifier {
             face = await store.readFace(entry.id);
           }
         }
-        final analysis = await analyze(entry.id, pcm, entry.text, face);
+        JournalAnalysis? analysis;
+        try {
+          analysis = await analyze(entry.id, pcm, entry.text, face);
+        } on JournalAnalysisRejected catch (e) {
+          // The server will never take this recording. Keep the entry (and any phone-written words), mark it as
+          // not analysed, drop the audio, and carry on with the rest of the queue.
+          debugPrint('[Sessions] Recording ${entry.id} rejected by server (${e.status}); not analysed');
+          await _replace(entry.copyWith(awaitingRecording: false, awaitingFace: false));
+          await store.delete(entry.id);
+          continue;
+        }
         if (analysis == null) break;
         // When the phone wrote the words down, those are the words (the server only reads the recording for
         // emotion). The server's own transcript is used only for an entry the phone could not write down.

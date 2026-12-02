@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import '../../core/models/session_record.dart';
+
 /// A whole copy of what Solace keeps on this phone, as one readable file the person can store anywhere and
 /// load back later (on this phone or a new one).
 ///
@@ -128,6 +130,42 @@ String buildBackup({required Map<String, Object> preferences, required DateTime 
   });
 }
 
+/// True when the saved sessions in [entries] are a list and, if there are any, at least one parses as a
+/// [SessionRecord]. Checked before a restore removes anything. A single damaged entry is carried over as it is (the
+/// journal hides it, exactly as on the phone the copy came from); a list where nothing reads is the wrong or a broken
+/// file and is refused whole.
+bool sessionRecordsAreValid(Map<String, BackupValue> entries) {
+  final saved = entries['sessions.records'];
+  if (saved == null) return true;
+  final List<Object?> items;
+  switch (saved) {
+    case BackupList(:final value):
+      items = value;
+    case BackupString(:final value):
+      try {
+        final decoded = jsonDecode(value);
+        if (decoded is! List) return false;
+        items = decoded;
+      } catch (_) {
+        return false;
+      }
+    default:
+      return false;
+  }
+  if (items.isEmpty) return true;
+  for (final item in items) {
+    try {
+      final record = item is String ? jsonDecode(item) : item;
+      if (record is! Map<String, dynamic>) continue;
+      SessionRecord.fromMap(record);
+      return true;
+    } catch (_) {
+      continue;
+    }
+  }
+  return false;
+}
+
 /// Reads a backup. Never throws: anything unexpected is a [BackupProblem].
 BackupParseResult parseBackup(String text) {
   final Object? root;
@@ -169,6 +207,8 @@ BackupParseResult parseBackup(String text) {
         return const BackupParseResult.failed(BackupProblem.damaged);
     }
   }
+
+  if (!sessionRecordsAreValid(entries)) return const BackupParseResult.failed(BackupProblem.damaged);
 
   DateTime? created;
   final raw = root['createdAt'];

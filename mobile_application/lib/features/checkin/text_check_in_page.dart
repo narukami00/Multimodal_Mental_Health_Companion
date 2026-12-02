@@ -37,7 +37,9 @@ class _TextCheckInPageState extends State<TextCheckInPage> {
 
   final _textController = TextEditingController();
   bool _isSaving = false;
-  bool _safetyAcknowledged = false;
+  // The exact text the person already read the support screen for. Only an
+  // unchanged text skips that screen; every save is still screened.
+  String? _acknowledgedSafetyText;
 
   @override
   void dispose() {
@@ -77,12 +79,12 @@ class _TextCheckInPageState extends State<TextCheckInPage> {
     final text = _textController.text.trim().isEmpty
         ? null
         : _textController.text.trim();
-    if (text != null && !_safetyAcknowledged) {
+    if (text != null) {
       final assessment = await widget.safetyController.assessText(
         source: 'text_check_in',
         text: text,
       );
-      if (assessment.level != SafetyLevel.clear) {
+      if (assessment.level != SafetyLevel.clear && text != _acknowledgedSafetyText) {
         if (mounted) {
           await Navigator.of(context).push(
             MaterialPageRoute<void>(
@@ -96,7 +98,7 @@ class _TextCheckInPageState extends State<TextCheckInPage> {
           if (mounted) {
             setState(() {
               _isSaving = false;
-              _safetyAcknowledged = true;
+              _acknowledgedSafetyText = text;
             });
           }
         }
@@ -148,7 +150,6 @@ class _TextCheckInPageState extends State<TextCheckInPage> {
     final text = '$spaced$starter ';
     setState(() {
       _textController.value = TextEditingValue(text: text, selection: TextSelection.collapsed(offset: text.length));
-      _safetyAcknowledged = false;
     });
   }
 
@@ -217,13 +218,10 @@ class _TextCheckInPageState extends State<TextCheckInPage> {
                   const SizedBox(height: 12),
                   TextField(
                     controller: _textController,
-                    onChanged: (_) {
-                      setState(() {
-                        _safetyAcknowledged = false;
-                      });
-                    },
+                    onChanged: (_) => setState(() {}),
                     minLines: 5,
                     maxLines: 8,
+                    maxLength: 5000,
                     textCapitalization: TextCapitalization.sentences,
                     style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: _ink),
                     decoration: InputDecoration(
