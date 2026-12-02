@@ -108,24 +108,10 @@ def main() -> int:
             )
         )
 
-    companion_tests = [
-        "test_memory_prompt.py",
-        "test_turn_detector.py",
-        "test_session_logic.py",
-        "test_conversation_memory.py",
-        "test_tts_chunker.py",
-        "test_journal_api.py",
-        "test_auth_service.py",
-        "test_auth_http.py",
-        "test_llm_service.py",
-        "test_emotion_health.py",
-        "test_moment_extraction.py",
-        "test_user_facts_and_scaling.py",
-    ]
     results.append(
         _run(
-            "Companion server unit, prompt & auth suites",
-            [py_bin, "-m", "pytest", *companion_tests],
+            "Companion server suites (model-free; see conftest.py)",
+            [py_bin, "-m", "pytest", "-q"],
             cwd=ROOT / "companion_server",
         )
     )

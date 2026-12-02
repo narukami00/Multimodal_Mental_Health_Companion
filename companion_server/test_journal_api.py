@@ -340,3 +340,37 @@ def test_audio_forwards_window_summaries_with_word_counts():
         {"index": 0, "mood": "calm", "valence": 0.4, "arousal": -0.2, "speech_ratio": 0.8, "n_words": 12},
         {"index": 1, "mood": "tense", "valence": -0.3, "arousal": 0.5, "speech_ratio": 0.9, "n_words": 18},
     ]
+
+
+def test_an_oversized_recording_is_refused_from_its_content_length_before_it_is_read(monkeypatch):
+    emo = FakeEmotion()
+    c = client(emotion=emo)
+    # The declared length is over the limit; the (small) body must never be read or sent to the emotion service.
+    resp = c.post("/v1/journal/audio?session_id=a", content=PCM_2S, headers={"Content-Length": str(journal_api.MAX_AUDIO_BYTES + 1)})
+    assert resp.status_code == 413
+    assert emo.audio == []
+
+
+def test_an_oversized_frame_or_face_vector_is_refused_from_its_content_length(monkeypatch):
+    monkeypatch.setattr(journal_api, "FACE_SERVER_ENABLED", True)
+    emo = FakeEmotion()
+    c = client(emotion=emo)
+    too_big = {"Content-Length": str(journal_api.MAX_FRAME_BYTES + 1)}
+    assert c.post("/v1/journal/frame?session_id=a", content=b"x" * 500, headers=too_big).status_code == 413
+    assert emo.frames == []
+    too_big_vector = {"Content-Length": str(journal_api.FACE_VECTOR_BYTES + 1)}
+    assert c.post("/v1/journal/face_features?session_id=a", content=bytes(journal_api.FACE_VECTOR_BYTES),
+                  headers=too_big_vector).status_code == 400
+
+
+def test_a_recording_start_that_is_never_closed_is_forgotten(monkeypatch):
+    monkeypatch.setattr(journal_api, "FACE_SERVER_ENABLED", True)
+    clock = {"now": 1000.0}
+    monkeypatch.setattr(journal_api.time, "monotonic", lambda: clock["now"])
+    emo = FakeEmotion()
+    c = client(emotion=emo)
+    c.post("/v1/journal/frame?session_id=stale", content=b"x" * 500)  # a start that is never followed by /audio
+    clock["now"] += journal_api.FIRST_FRAME_TTL_S + 1
+    c.post("/v1/journal/frame?session_id=fresh", content=b"x" * 500)  # a later frame prunes the old start
+    c.post("/v1/journal/audio?session_id=stale&face=1", content=PCM_2S)
+    assert emo.finalized[-1]["face_window"] is None

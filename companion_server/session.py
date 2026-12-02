@@ -94,6 +94,9 @@ CLIENT_PLAYBACK_LAG_MS = 250   # arrival at the phone -> sound from the speaker
 VOICE_MAX_TOKENS = 80
 CHAT_MAX_TOKENS = 120
 LISTEN_SAMPLE_RATE = 16000
+ALLOWED_SAMPLE_RATES = (8000, 16000, 22050, 24000, 32000, 44100, 48000)
+MAX_EXPLICIT_TURN_S = 180      # a push-to-talk turn longer than this is ended with an error (bounds the buffered audio)
+TTS_SYNTH_TIMEOUT_S = 20.0     # one clause that takes longer to synthesise is skipped, the reply carries on
 
 _TERMINAL_PUNCTUATION = ".?!\"')”’"
 _TRAILING_CONTINUATION = (",", ";", ":", "-", "—", "…", "...")
@@ -280,6 +283,7 @@ class Session:
         self.phase = CallPhase.IDLE
         self._stream_ids = iter(range(2001, 1 << 31))
         self._closed = False
+        self._registered_id: Optional[str] = None  # the LIVE_SESSIONS key this connection was registered under
 
         self.listener: Optional[Listener] = None
         # Bumped whenever a call starts or ends: work begun for an earlier call
@@ -294,6 +298,7 @@ class Session:
         self._carry_task: Optional[asyncio.Task] = None
         # The user's words when their reply never reached their ears.
         self._unanswered: Optional[Tuple[str, float]] = None
+        self._last_clean_user_text = ""  # the previous user turn the safety gate found clean (for split-phrase checks)
 
         # Explicit (client-delimited) turns: push-to-talk voice and the tests.
         self._audio_turns: Dict[str, Dict[str, Any]] = {}
@@ -329,6 +334,7 @@ class Session:
         """Serve the connection until the client leaves."""
         await self.ws.accept()
         LIVE_SESSIONS[self.session_id] = self  # a reconnect with the same id replaces the old connection
+        self._registered_id = self.session_id
         logger.info(f"WebSocket client connected. Session ID: {self.session_id}")
         try:
             while True:
@@ -348,8 +354,10 @@ class Session:
 
     async def _shutdown(self) -> None:
         self._closed = True
-        if LIVE_SESSIONS.get(self.session_id) is self:
-            del LIVE_SESSIONS[self.session_id]
+        # Pop the key this connection registered under: a hello may have changed self.session_id since.
+        key = self._registered_id
+        if key is not None and LIVE_SESSIONS.get(key) is self:
+            del LIVE_SESSIONS[key]
         reply = self.reply
         if reply is not None:
             self._stop_generation(reply, tts=True, llm=True, reason="disconnect")
@@ -535,8 +543,14 @@ class Session:
                 "message": "Payload must be valid JSON", "retryable": False,
             })
             return
+        if not isinstance(data, dict):
+            await self._send({
+                "type": "error", "code": "invalid_payload",
+                "message": "Payload must be a JSON object", "retryable": False,
+            })
+            return
         msg_type = data.get("type")
-        handler = self._handlers.get(msg_type)
+        handler = self._handlers.get(msg_type) if isinstance(msg_type, str) else None
         if handler is None:
             logger.warning(f"Unknown message type: {msg_type}")
             await self._send({
@@ -544,7 +558,15 @@ class Session:
                 "message": f"Unsupported message type: {msg_type}", "retryable": False,
             })
             return
-        await handler(data)
+        try:
+            await handler(data)
+        except (ValueError, TypeError, KeyError, AttributeError) as e:
+            # A bad field from the client must not end the connection. Only the exception type is logged: the message may hold user text.
+            logger.warning(f"Malformed payload for {msg_type}: {type(e).__name__}")
+            await self._send({
+                "type": "error", "code": "invalid_payload",
+                "message": f"Malformed fields in {msg_type}", "retryable": False,
+            })
 
     # ------------------------------------------------------------ simple messages
 
@@ -629,8 +651,11 @@ class Session:
             "vad": self.vad_config,
         }
         emotion_opts = data.get("emotion")
+        # Authoritative on every configure, like memory consent: a configure without the block revokes both.
+        # The opt-in is the app's call; it takes effect only if the service is switched on server-side.
+        self.config["emotion"] = False
+        self.config["emotion_face"] = False
         if isinstance(emotion_opts, dict):
-            # Opt-in per session (consent is the app's call); effective only if the service is switched on server-side.
             self.config["emotion"] = bool(emotion_opts.get("enabled")) and self.emotion.enabled
             # The camera is a SEPARATE consent: the app says so explicitly, and the server must have it switched on too.
             self.config["emotion_face"] = bool(emotion_opts.get("face_features")) and FACE_SERVER_ENABLED
@@ -728,11 +753,16 @@ class Session:
     async def _h_turn_interrupted(self, data: Dict[str, Any]) -> None:
         """The client interrupted: it reports exactly how much the person heard."""
         played_ms = int(data.get("played_ms", 0))
+        reply = self.reply
+        interrupted = data.get("interrupted_turn_id")
+        if interrupted is not None and (reply is None or interrupted != reply.turn_id):
+            # Aimed at an earlier reply (a late report after a new one started): it must not cut the current one.
+            logger.info(f"turn.interrupted for {interrupted} ignored: not the current reply")
+            return
         logger.info(
             f"turn.interrupted [{data.get('turn_id')}] played_ms={played_ms} "
-            f"assistant={data.get('interrupted_turn_id') or (self.reply.turn_id if self.reply else None)}"
+            f"assistant={interrupted or (reply.turn_id if reply else None)}"
         )
-        reply = self.reply
         if reply is not None:
             reply.truncate_to_ms = played_ms
             self._stop_generation(reply, tts=True, llm=True, reason="user_speech")
@@ -785,6 +815,8 @@ class Session:
     async def _h_text_message(self, data: Dict[str, Any]) -> None:
         turn_id = data.get("turn_id", f"turn_{uuid4().hex[:6]}")
         user_text = data.get("text", "")
+        if not isinstance(user_text, str):
+            raise TypeError("text must be a string")  # answered by _on_text with an invalid_payload error frame
         logger.info(f"Received text message [{turn_id}]: {_logged(user_text)}")
         await self._send({"type": "echo", "turn_id": turn_id, "text": f"Echo: {user_text}"})
         if user_text.strip():
@@ -1144,6 +1176,12 @@ class Session:
         is_duplex = data.get("type") == "input.start"
         turn_id = data.get("turn_id") or data.get("input_id") or f"turn_{uuid4().hex[:6]}"
         sample_rate = int(data.get("sample_rate", 16000))
+        if sample_rate not in ALLOWED_SAMPLE_RATES:
+            await self._send({
+                "type": "error", "code": "unsupported_sample_rate",
+                "message": "Unsupported audio sample rate", "retryable": False,
+            })
+            return
         channels = int(data.get("channels", 1))
         frame_ms = int(data.get("frame_ms", 20 if is_duplex else 100))
         encoding = data.get("encoding") or data.get("codec") or "pcm16"
@@ -1208,6 +1246,13 @@ class Session:
             turn["expected_seq"] = seq + 1
             turn["stream_id"] = stream_id
 
+        limit = MAX_EXPLICIT_TURN_S * turn["sample_rate"] * turn["channels"] * 2  # 16-bit PCM bytes per second, times seconds
+        if turn["total_bytes"] + len(payload) > limit:
+            logger.warning(f"Turn {turn['turn_id']} exceeded {MAX_EXPLICIT_TURN_S}s; ended")
+            self._close_audio_turn(turn["turn_id"])
+            await self._send({"type": "error", "code": "turn_too_long", "turn_id": turn["turn_id"],
+                              "message": f"A turn may not exceed {MAX_EXPLICIT_TURN_S} seconds", "retryable": False})
+            return
         turn["chunks"].append(payload)
         turn["total_bytes"] += len(payload)
         turn["frame_count"] += 1
@@ -1276,9 +1321,13 @@ class Session:
             self._emotion_audio[turn_id] = self._spawn(self.emotion.start_audio(self.session_id, turn_id, raw_pcm, sr))  # runs beside the STT
         async with self._stt_lock:
             t0 = time.monotonic()
-            text, confidence, language, _eot, vad_speech_ms = await asyncio.to_thread(
-                self.stt.analyze, raw_pcm, sr, probabilities
-            )
+            try:
+                text, confidence, language, _eot, vad_speech_ms = await asyncio.to_thread(
+                    self.stt.analyze, raw_pcm, sr, probabilities
+                )
+            except Exception as e:
+                logger.error(f"Transcription failed for {turn_id}: {e}", exc_info=True)
+                text, confidence, language, vad_speech_ms = "", 0.0, "en", 0
             stt_ms = int((time.monotonic() - t0) * 1000)
 
         if not text:
@@ -1360,6 +1409,13 @@ class Session:
         # Safety gate: the one place every answered text passes (typed, spoken, merged or held). It does not depend on the
         # emotion service, and it never reads an emotion estimate.
         level = safety_gate.assess(text)
+        if level is None and self._last_clean_user_text:
+            # A phrase split across two turns ("I wanna" then "die") is caught on the joined words, but only when the current
+            # turn is clean alone; a clean turn becomes the context for the next one.
+            if safety_gate.assess(f"{self._last_clean_user_text} {text}") == safety_gate.URGENT:
+                level = safety_gate.URGENT
+        if level is None:
+            self._last_clean_user_text = text
         fixed_text = ""
         if level == safety_gate.URGENT:
             self._safety_cooldown = safety_gate.COOLDOWN_TURNS
@@ -1454,6 +1510,7 @@ class Session:
 
         chunker = TextChunker(is_call_mode=call_mode or reply.spoken)
         parts: List[str] = []
+        stream_failed = False
         max_tokens = VOICE_MAX_TOKENS if reply.spoken else CHAT_MAX_TOKENS
         try:
             async for chunk in self._reply_stream(reply, messages, max_tokens):
@@ -1474,13 +1531,19 @@ class Session:
             raise
         except Exception as e:
             logger.error(f"Error during LLM streaming for {reply.turn_id}: {e}", exc_info=True)
+            stream_failed = True
 
         reply.generated = "".join(parts).strip()
-        # Recorded as soon as the text is complete: the person has read or is
-        # hearing it, and a follow-up must see it even while the audio is still
-        # playing. An interruption amends it to what was actually heard.
-        self._commit_history(reply, reply.generated)
-        if synthesize and not reply.tts_cancel.is_set():
+        if stream_failed:
+            # The reply did not complete: it is not recorded as said, and the person's words wait for their next message.
+            reply.history_done = True
+            self._unanswered = (reply.user_text, time.monotonic())
+        else:
+            # Recorded as soon as the text is complete: the person has read or is
+            # hearing it, and a follow-up must see it even while the audio is still
+            # playing. An interruption amends it to what was actually heard.
+            self._commit_history(reply, reply.generated)
+        if synthesize and not reply.tts_cancel.is_set() and not stream_failed:
             remainder = chunker.flush()
             if remainder:
                 queue.put_nowait(remainder)
@@ -1490,7 +1553,7 @@ class Session:
         ttft_ms = int((reply.t_first_token - reply.t_start) * 1000) if reply.t_first_token else 0
         # The transcript is final now: it must not wait for the audio, and the
         # suggestion chips must not wait for a second model call.
-        await self._send({
+        done_event = {
             "type": "llm_done", "turn_id": reply.turn_id, "utterance_id": reply.utterance_id,
             "reply_to": reply.user_turn_id, "text": reply.generated, "tokens": len(parts),
             "suggestions": []
@@ -1498,7 +1561,10 @@ class Session:
             else self.llm.fallback_suggestions(reply.generated, reply.user_text),
             "ttft_ms": ttft_ms, "duration_ms": total_ms,
             "latency_ms": {"ttft": ttft_ms, "total": total_ms},
-        })
+        }
+        if stream_failed:  # an incomplete reply is flagged, not presented as a finished one
+            done_event.update({"error": True, "text": ""})
+        await self._send(done_event)
         logger.info(f"Completed LLM response for {reply.turn_id} ({len(parts)} chunks, {total_ms}ms, ttft={ttft_ms}ms)")
 
         if reply.tts_task is not None and not reply.tts_task.done():
@@ -1566,7 +1632,11 @@ class Session:
                     continue
 
                 text, future = inflight.popleft()
-                result = await future
+                try:
+                    result = await asyncio.wait_for(future, TTS_SYNTH_TIMEOUT_S)
+                except asyncio.TimeoutError:
+                    logger.warning(f"TTS timed out for {reply.utterance_id}; clause skipped")  # no text: sizes only
+                    continue
                 if reply.tts_cancel.is_set():
                     break
                 pcm = result.pcm_bytes
@@ -1635,6 +1705,13 @@ class Session:
             raise
         except Exception as e:
             logger.error(f"Error in TTS worker {reply.utterance_id}: {e}", exc_info=True)
+            if not reply.tts_end_sent:  # the client must still learn the audio stream is over
+                reply.tts_end_sent = True
+                reply.cancel_notified = True
+                await self._send({
+                    "type": "tts.end", "turn_id": reply.turn_id, "utterance_id": reply.utterance_id,
+                    "audio_stream_id": stream_id, "cancelled": True, "reason": "tts_error",
+                })
         finally:
             # No tts.end here: the cancellation notice is sent by the canceller,
             # outside this task, where an await cannot be swallowed.

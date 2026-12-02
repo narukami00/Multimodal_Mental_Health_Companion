@@ -139,5 +139,21 @@ class AuthServiceTests(unittest.TestCase):
                     self.assertNotIn("secret", exc.detail)
 
 
+
+class LeaseCapPerAccountTests(unittest.TestCase):
+    def test_one_account_keeps_only_its_newest_leases_and_others_are_untouched(self):
+        import auth_service
+        now = 1000
+        registry = SessionRegistry(clock=lambda: now, ttl_s=600, capacity=1000, secret="")
+        alice, bob = Identity("alice", 5000), Identity("bob", 5000)
+        bob_lease = registry.create(bob)
+        leases = [registry.create(alice) for _ in range(auth_service.MAX_LEASES_PER_UID + 1)]
+        self.assertEqual(len([l for l in registry._leases.values() if l.owner_uid == "alice"]), auth_service.MAX_LEASES_PER_UID)
+        with self.assertRaises(AuthError):
+            registry.require(alice, leases[0].session_id, "chat")  # the oldest was evicted
+        self.assertEqual(registry.require(alice, leases[-1].session_id, "chat").owner_uid, "alice")
+        self.assertEqual(registry.require(bob, bob_lease.session_id, "chat").owner_uid, "bob")
+
+
 if __name__ == "__main__":
     unittest.main()

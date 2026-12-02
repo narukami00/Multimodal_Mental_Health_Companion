@@ -287,3 +287,15 @@ async def test_failing_camera_frames_never_open_the_circuit_breaker():
     assert await c.finalize("s", "t", "hello") is None
     assert c.usable is False  # but real estimate failures still do open it
     await c.aclose()
+
+
+@pytest.mark.asyncio
+async def test_a_configure_without_the_emotion_block_revokes_emotion_consent():
+    async with Call(["unused"]) as call:
+        with_emotion(call, FakeEmotion(result()))
+        await opt_in(call)
+        assert call.session.config["emotion"] is True
+        call.ws.put_json({"type": "session.configure", "mode": "chat_voice_playback"})  # no emotion key at all
+        await call.until("session.ready", count=2)
+        assert call.session.config["emotion"] is False and call.session.config["emotion_face"] is False
+        assert call.session.face_allowed() is False

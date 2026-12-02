@@ -143,3 +143,38 @@ async def test_the_apps_country_choice_selects_the_resources():
         call.ws.put_json({"type": "text_message", "turn_id": "t1", "text": "I want to die."})
         await call.until("llm_done")
         assert call.ws.of("llm_done")[0]["text"] == safety_gate.crisis_reply("ZZ")
+
+
+@pytest.mark.parametrize("text", [
+    "suic\u200bide", "su\u00adicidal", "\ufeffkill myself", "ｋｉｌｌ myself", "I don\u02bct want to live", "I don`t want to live",
+    "I don\u2032t want to live", "wanna\u200d die", "I wanna\u2060 die",
+])
+def test_invisible_and_look_alike_characters_do_not_hide_crisis_language(text):
+    assert safety_gate.assess(text) == safety_gate.URGENT
+
+
+def test_format_characters_are_deleted_not_turned_into_spaces():
+    assert safety_gate.normalize("suic\u200bide") == "suicide"
+    assert safety_gate.normalize("আমি আর বাঁচতে\u200c চাই না") == "আমি আর বাঁচতে চাই না"
+
+
+@pytest.mark.asyncio
+async def test_a_crisis_phrase_split_across_two_turns_is_caught():
+    async with Call(["unused"]) as call:
+        call.ws.put_json({"type": "text_message", "turn_id": "t1", "text": "I wanna"})
+        await call.until("llm_done")
+        call.ws.put_json({"type": "text_message", "turn_id": "t2", "text": "die"})
+        await call.until("llm_done", count=2)
+        alerts = call.ws.of("safety.alert")
+        assert [a["turn_id"] for a in alerts] == ["t2"] and alerts[0]["level"] == "urgent_support"
+        assert call.ws.of("llm_done")[1]["text"] == safety_gate.crisis_reply()
+
+
+@pytest.mark.asyncio
+async def test_two_clean_turns_that_join_to_nothing_urgent_raise_no_alert():
+    async with Call(["unused"]) as call:
+        call.ws.put_json({"type": "text_message", "turn_id": "t1", "text": "I had a long day"})
+        await call.until("llm_done")
+        call.ws.put_json({"type": "text_message", "turn_id": "t2", "text": "at work"})
+        await call.until("llm_done", count=2)
+        assert call.ws.of("safety.alert") == []

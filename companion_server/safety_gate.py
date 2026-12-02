@@ -30,12 +30,25 @@ def crisis_reply(country: Optional[str] = None, spoken: bool = False) -> str:
 ENABLED = os.environ.get("SOLACE_SAFETY_GATE", "on").lower() != "off"
 
 
+_APOSTROPHES = frozenset("’‘ʼ′`´")
+
+
 def normalize(text: str) -> str:
-    """NFC, lowercase, curly apostrophes straightened; keep letters, COMBINING MARKS and digits of any script plus space and
-    apostrophe (Python's \\w drops Bangla vowel signs such as া and ে, which split every Bangla word); collapse spaces."""
-    text = unicodedata.normalize("NFC", text).lower().replace("’", "'").replace("‘", "'")
-    text = "".join(ch if ch == "'" or ch.isspace() or unicodedata.category(ch)[0] in "LMN" else " " for ch in text)
-    return re.sub(r"\s+", " ", text).strip()
+    """NFKC (fullwidth and compatibility forms fold to plain letters), lowercase, apostrophe look-alikes straightened, and
+    FORMAT characters (zero-width space/joiners, soft hyphen, word joiner, BOM: category Cf) DELETED so they cannot split a
+    phrase. Keep letters, COMBINING MARKS and digits of any script plus space and apostrophe (Python's \\w drops Bangla vowel
+    signs such as া and ে, which split every Bangla word); every other character becomes a space; collapse spaces."""
+    out = []
+    for ch in unicodedata.normalize("NFKC", text).lower():
+        if ch in _APOSTROPHES:
+            out.append("'")
+        elif unicodedata.category(ch) == "Cf":
+            continue
+        elif ch == "'" or ch.isspace() or unicodedata.category(ch)[0] in "LMN":
+            out.append(ch)
+        else:
+            out.append(" ")
+    return re.sub(r"\s+", " ", "".join(out)).strip()
 
 
 # phrases go through the same normalisation, so a phrase and a message can never differ only in form

@@ -5,6 +5,7 @@
                                                                       -> {transcript, confidence, language, duration_s, safety, emotion}
   POST /v1/journal/frame   ?session_id=       body: ONE upright JPEG taken while recording a video journal -> {usable, face_now}
   POST /v1/journal/face_read ?session_id=     body: 1,400 float32 a phone pooled from its last frames -> {face_now} (live hint only)
+  POST /v1/journal/face_features ?session_id=  body: 1,400 float32 a phone computed from its own camera -> {accepted}
 
 `emotion` is null when the optional emotion service is off or unavailable (the app then saves the entry without an analysis rather
 than inventing one). Otherwise it is {pattern, mood, tier, valence, arousal, estimate: {l7, lv, la}, model_version} for the signals
@@ -31,6 +32,22 @@ MAX_TEXT_CHARS = 20000
 WINDOW_S = 12.0  # long recordings are read in windows of about this length (the models were trained on short clips)
 FACE_SERVER_ENABLED = os.environ.get("SOLACE_EMOTION_FACE") == "1"
 FACE_VECTOR_BYTES = 1400 * 4  # the face numbers a phone can send instead of camera frames: 1,400 float32 values
+MAX_FRAME_BYTES = 2_000_000
+MAX_AUDIO_BYTES = MAX_AUDIO_S * 48000 * 2  # the largest recording the sample-rate range allows (16-bit mono)
+FIRST_FRAME_TTL_S = 600.0  # a recording whose start was never closed is forgotten after this long
+
+
+def _refuse_by_content_length(request: Request, limit: int, status: int = 413) -> None:
+    """Refuse an oversized body from its declared Content-Length, before any of it is read."""
+    declared = request.headers.get("content-length")
+    if declared is None:
+        return
+    try:
+        size = int(declared)
+    except ValueError:
+        raise HTTPException(400, "bad Content-Length")
+    if size > limit:
+        raise HTTPException(status, "payload too large")
 
 
 class TextEntry(BaseModel):
@@ -91,10 +108,14 @@ def build_router(stt: Any, emotion: Any, *, authorize=None) -> APIRouter:
         consent_face = _consent_flag(request, "X-Solace-Consent-Face")
         if not (consent_emotion and consent_face and FACE_SERVER_ENABLED and emotion.usable):
             return {"usable": None, "accepted": False}
+        _refuse_by_content_length(request, MAX_FRAME_BYTES)
         jpeg = await request.body()
-        if not 100 <= len(jpeg) <= 2_000_000:
+        if not 100 <= len(jpeg) <= MAX_FRAME_BYTES:
             return {"usable": None, "accepted": False}
         now = time.monotonic()
+        for stale_id, started in list(first_frame_at.items()):  # a recording that never closed must not be kept for ever
+            if now - started > FIRST_FRAME_TTL_S:
+                del first_frame_at[stale_id]
         first_frame_at.setdefault(session_id, now)
         res = await emotion.frame(session_id, now, jpeg)
         out = {"usable": None if not res or not res.get("accepted") else res.get("usable"), "accepted": bool(res and res.get("accepted"))}
@@ -109,6 +130,7 @@ def build_router(stt: Any, emotion: Any, *, authorize=None) -> APIRouter:
         await authorize(request, session_id)
         consent_emotion = _consent_flag(request, "X-Solace-Consent-Emotion")
         consent_face = _consent_flag(request, "X-Solace-Consent-Face")
+        _refuse_by_content_length(request, FACE_VECTOR_BYTES, status=400)
         raw = await request.body()
         if len(raw) != FACE_VECTOR_BYTES:
             raise HTTPException(400, f"expected {FACE_VECTOR_BYTES} bytes (1,400 float32 values)")
@@ -123,6 +145,7 @@ def build_router(stt: Any, emotion: Any, *, authorize=None) -> APIRouter:
         await authorize(request, session_id)
         consent_emotion = _consent_flag(request, "X-Solace-Consent-Emotion")
         consent_face = _consent_flag(request, "X-Solace-Consent-Face")
+        _refuse_by_content_length(request, FACE_VECTOR_BYTES, status=400)
         raw = await request.body()
         if len(raw) != FACE_VECTOR_BYTES:
             raise HTTPException(400, f"expected {FACE_VECTOR_BYTES} bytes (1,400 float32 values)")
@@ -141,6 +164,7 @@ def build_router(stt: Any, emotion: Any, *, authorize=None) -> APIRouter:
         supplied = (words or "").strip()
         if len(supplied) > MAX_TEXT_CHARS:
             raise HTTPException(400, "words too long")
+        _refuse_by_content_length(request, MAX_AUDIO_BYTES)
         pcm = await request.body()
         seconds = len(pcm) / 2 / sample_rate
         if seconds < MIN_AUDIO_S:

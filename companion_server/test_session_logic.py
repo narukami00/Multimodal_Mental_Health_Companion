@@ -514,3 +514,130 @@ async def test_stopping_the_voice_keeps_the_text_coming():
 ])
 def test_looks_incomplete(text, expected):
     assert looks_incomplete(text) is expected
+
+
+# ------------------------------------------------ robustness: bad input, stream failures, timeouts, bounded memory
+
+
+@pytest.mark.asyncio
+async def test_malformed_json_shapes_get_an_error_frame_and_the_session_stays_usable():
+    async with Call(["unused"]) as call:
+        call.ws.inbox.put_nowait({"type": "websocket.receive", "text": "[1, 2, 3]"})  # valid JSON, not an object
+        call.ws.put_json({"type": ["not", "a", "string"]})
+        call.ws.put_json({"type": "ping", "ts": 1})
+        await call.until("pong")
+        codes = [e["code"] for e in call.ws.of("error")]
+        assert codes == ["invalid_payload", "unknown_type"]
+
+
+@pytest.mark.asyncio
+async def test_a_non_string_text_is_refused_and_the_session_stays_usable():
+    async with Call(["unused"]) as call:
+        call.ws.put_json({"type": "text_message", "turn_id": "t1", "text": 12345})
+        await call.until("error")
+        assert call.ws.of("error")[0]["code"] == "invalid_payload"
+        call.ws.put_json({"type": "ping", "ts": 2})
+        await call.until("pong")
+        assert call.llm.prompts == []  # the bad message never reached the language model
+
+
+@pytest.mark.asyncio
+async def test_a_bad_sample_rate_or_number_is_an_error_frame_not_a_dead_socket():
+    async with Call(["unused"]) as call:
+        call.ws.put_json({"type": "input.start", "turn_id": "t1", "sample_rate": 12345})
+        await call.until("error")
+        assert call.ws.of("error")[0]["code"] == "unsupported_sample_rate"
+        call.ws.put_json({"type": "turn.interrupted", "played_ms": "abc"})
+        await call.until("error", count=2)
+        assert call.ws.of("error")[1]["code"] == "invalid_payload"
+        call.ws.put_json({"type": "ping", "ts": 3})
+        await call.until("pong")
+
+
+@pytest.mark.asyncio
+async def test_an_interruption_aimed_at_an_earlier_reply_does_not_cut_the_current_one():
+    async with Call(["unused"], replies=["one two three four five six seven eight nine ten"], token_delay=0.05) as call:
+        call.ws.put_json({"type": "text_message", "turn_id": "t1", "text": "hello there"})
+        await call.until("llm_chunk")
+        reply = call.session.reply
+        call.ws.put_json({"type": "turn.interrupted", "interrupted_turn_id": "an_older_reply", "played_ms": 0})
+        await call.settle(0.1)
+        assert reply.cancel_reason is None
+        await call.until("llm_done")
+        assert "one two" in call.ws.of("llm_done")[0]["text"]
+
+
+class FailingLlm(FakeLlm):
+    """Starts a reply, then the stream dies before it is complete."""
+
+    async def generate_stream_async(self, messages, max_new_tokens=128, temperature=0.7, top_p=0.9, cancel=None):
+        yield "A partial "
+        raise RuntimeError("stream broke")
+
+
+@pytest.mark.asyncio
+async def test_a_failed_stream_is_flagged_not_committed_as_a_finished_turn():
+    async with Call(["unused"]) as call:
+        call.session.llm = call.llm = FailingLlm()
+        call.ws.put_json({"type": "text_message", "turn_id": "t1", "text": "tell me something"})
+        await call.until("llm_done")
+        done = call.ws.of("llm_done")[0]
+        assert done["error"] is True and done["text"] == ""
+        assert call.session.history == []  # nothing recorded as said
+        assert call.session._unanswered[0] == "tell me something"  # the words wait for the next reply
+
+
+@pytest.mark.asyncio
+async def test_a_slow_clause_is_skipped_on_timeout_and_the_audio_still_ends(monkeypatch):
+    import time as _time
+
+    class SlowTts(FakeTts):
+        def synthesize(self, text, voice_id=None, speed=0.96):
+            _time.sleep(0.5)
+            return super().synthesize(text, voice_id, speed)
+
+    monkeypatch.setattr(session_module, "TTS_SYNTH_TIMEOUT_S", 0.05)
+    async with Call(["unused"], replies=["First clause here. Second clause here."]) as call:
+        call.session.tts = SlowTts()
+        call.ws.put_json({"type": "text_message", "turn_id": "t1", "text": "hi"})
+        end = await call.until("tts.end")
+        assert end["cancelled"] is False
+        assert call.ws.of("tts.segment") == []  # every clause timed out and was skipped
+
+
+@pytest.mark.asyncio
+async def test_a_failing_voice_still_sends_the_audio_end():
+    class BrokenTts(FakeTts):
+        def synthesize(self, text, voice_id=None, speed=0.96):
+            raise RuntimeError("engine down")
+
+    async with Call(["unused"]) as call:
+        call.session.tts = BrokenTts()
+        call.ws.put_json({"type": "text_message", "turn_id": "t1", "text": "hi"})
+        end = await call.until("tts.end")
+        assert end["cancelled"] is True and end["reason"] == "tts_error"
+        await call.until("llm_done")
+
+
+@pytest.mark.asyncio
+async def test_a_renamed_session_is_removed_from_the_live_registry_on_disconnect():
+    async with Call(["unused"]) as call:
+        call.ws.put_json({"type": "hello", "session_id": "renamed_session"})
+        await call.until("session_ready")
+        assert session_module.LIVE_SESSIONS.get("sess_test") is call.session
+    assert "sess_test" not in session_module.LIVE_SESSIONS
+    assert "renamed_session" not in session_module.LIVE_SESSIONS
+
+
+@pytest.mark.asyncio
+async def test_an_explicit_turn_longer_than_the_cap_is_ended_with_an_error(monkeypatch):
+    monkeypatch.setattr(session_module, "MAX_EXPLICIT_TURN_S", 0.01)  # 0.01 s of 16 kHz 16-bit mono = 320 bytes
+    async with Call(["unused"]) as call:
+        call.session.listener = None  # push-to-talk turns, not the live call stream
+        call.ws.put_json({"type": "input.start", "turn_id": "big", "sample_rate": 16000, "channels": 1})
+        await call.until("audio_ack")
+        call.ws.inbox.put_nowait({"type": "websocket.receive", "bytes": bytes(200)})
+        call.ws.inbox.put_nowait({"type": "websocket.receive", "bytes": bytes(200)})  # 400 bytes in total: over the cap
+        await call.until("error")
+        assert call.ws.of("error")[0]["code"] == "turn_too_long"
+        assert "big" not in call.session._audio_turns

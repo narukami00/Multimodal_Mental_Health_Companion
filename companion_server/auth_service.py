@@ -126,6 +126,9 @@ class Lease:
     expires_at: int
 
 
+MAX_LEASES_PER_UID = 20  # live (in-memory) sessions one account may hold at a time
+
+
 class SessionRegistry:
     def __init__(self, clock=time.time, ttl_s=3600, capacity=10000, secret: Optional[str] = None):
         self.clock, self.ttl_s, self.capacity = clock, ttl_s, capacity
@@ -192,6 +195,10 @@ class SessionRegistry:
         if self._secret:
             tmp = Lease("", identity.uid, purpose, expires_at)
             return Lease(self._sign_lease(tmp), identity.uid, purpose, expires_at)
+        # One account may hold only so many live leases: its oldest is evicted to make room (dict order = creation order).
+        owned = [sid for sid, lease in self._leases.items() if lease.owner_uid == identity.uid]
+        for sid in owned[: max(0, len(owned) - (MAX_LEASES_PER_UID - 1))]:
+            del self._leases[sid]
         if len(self._leases) >= self.capacity:
             raise AuthError(503, "Session capacity reached; try again later")
         sid = "sess_" + secrets.token_urlsafe(24)

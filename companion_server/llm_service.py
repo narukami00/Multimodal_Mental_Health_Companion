@@ -343,6 +343,8 @@ _STOP_TOKENS = ("<|im_end|>", "<|endoftext|>")
 # The llama.cpp backend talks to a local `llama-server` (started by start_solace.bat) over its OpenAI-style API.
 LLAMACPP_URL_ENV = "SOLACE_LLAMACPP_URL"
 DEFAULT_LLAMACPP_URL = "http://127.0.0.1:8081"
+# After a llama.cpp failure before the first token, the built-in model answers for this long, then llama.cpp is tried again.
+LLAMACPP_RETRY_COOLDOWN_S = 15.0
 
 
 class _PriorityLlmGate:
@@ -455,6 +457,7 @@ class LlmService:
         self._model: Any = None
         self._ct2_generator: Any = None
         self._llama_url: Optional[str] = None
+        self._llama_retry_at = 0.0  # monotonic time before which a failed llama.cpp server is not tried again
         self._llama_http: Any = None
         self._llama_http_lock = threading.Lock()
         self.model_label: Optional[str] = None  # what to call the model in reports; `model_id` stays the built-in model's id
@@ -502,24 +505,28 @@ class LlmService:
                     self._llama_url = None
                     log = logger.warning if self._backend_pref == "llamacpp" else logger.info
                     log(f"llama.cpp server not available ({e}); trying the next backend.")
-            if not _HAS_TORCH_HF:
-                logger.warning("PyTorch/Transformers not installed and no llama.cpp server reachable.")
-                return False
-            if self._backend_pref in ("auto", "ct2", "llamacpp"):
-                try:
-                    self._initialize_ct2()
-                    logger.info(
-                        f"LLM ready in {time.time() - t0:.2f}s "
-                        f"({self.model_id}, ctranslate2 int8 on {self.device})"
-                    )
-                    return True
-                except Exception as e:
-                    logger.warning(
-                        f"CTranslate2 backend unavailable ({e}); falling back to Transformers.",
-                        exc_info=True,
-                    )
-                    self._ct2_generator = None
-            return self._initialize_hf(t0)
+            return self._initialize_builtin(t0)
+
+    def _initialize_builtin(self, t0: float) -> bool:
+        """The built-in model: CTranslate2, then Transformers. Caller holds `_load_lock`."""
+        if not _HAS_TORCH_HF:
+            logger.warning("PyTorch/Transformers not installed and no llama.cpp server reachable.")
+            return False
+        if self._backend_pref in ("auto", "ct2", "llamacpp"):
+            try:
+                self._initialize_ct2()
+                logger.info(
+                    f"LLM ready in {time.time() - t0:.2f}s "
+                    f"({self.model_id}, ctranslate2 int8 on {self.device})"
+                )
+                return True
+            except Exception as e:
+                logger.warning(
+                    f"CTranslate2 backend unavailable ({e}); falling back to Transformers.",
+                    exc_info=True,
+                )
+                self._ct2_generator = None
+        return self._initialize_hf(t0)
 
     def _get_llama_http(self):
         with self._llama_http_lock:
@@ -874,7 +881,7 @@ class LlmService:
         if self.backend == "mock":
             yield "I hear you, and I'm right here with you."
             return
-        if self._llama_url is not None:
+        if self._llama_url is not None and time.monotonic() >= self._llama_retry_at:
             started = False
             try:
                 for piece in self._generate_llamacpp(messages, max_new_tokens, temperature, top_p, cancel):
@@ -885,11 +892,13 @@ class LlmService:
                 if started:
                     logger.warning(f"llama.cpp stream ended early: {e}")
                     return
-                logger.warning(f"llama.cpp server unreachable ({e}); switching to the built-in model.")
-                self._llama_url = None
+                # Keep the URL; the built-in model answers during the cooldown, then llama.cpp is tried again.
+                logger.warning(f"llama.cpp server unreachable ({e}); built-in model for {LLAMACPP_RETRY_COOLDOWN_S:.0f}s.")
+                self._llama_retry_at = time.monotonic() + LLAMACPP_RETRY_COOLDOWN_S
                 self._is_ready = False
-                self._backend_pref = "ct2"
-                if not self.initialize():
+                with self._load_lock:
+                    builtin_ready = self._initialize_builtin(time.time())
+                if not builtin_ready:
                     yield "I am currently preparing my thoughts. Please try again in a moment."
                     return
         if self._ct2_generator is not None:
