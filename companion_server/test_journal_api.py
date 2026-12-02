@@ -238,3 +238,56 @@ def test_server_enforces_explicit_emotion_and_face_consent(monkeypatch):
     )
     assert r_vec.json() == {"accepted": False}
     assert getattr(emo, "vectors", []) == []
+
+
+FACE = {"lv": {"negative": 0.1, "neutral": 0.2, "positive": 0.7}, "la": {"low": 0.1, "mid": 0.2, "high": 0.7},
+        "l7": {"happy": 0.6}, "mood": "excited or upbeat", "usable_frames": 3}
+
+
+class FaceEmotion(FakeEmotion):
+    """A service whose readings include the face on its own, and whose live face read is set by the test."""
+
+    def __init__(self, face_now=None, silent_pattern="AV") -> None:
+        super().__init__()
+        self.face_now_value, self.silent_pattern = face_now, silent_pattern
+
+    async def finalize(self, session_id, turn_id, text, use_audio=True, max_audio_wait_ms=500, face_window=None, timeout_s=None):
+        self.finalized.append({"text": text, "use_audio": use_audio, "face_window": face_window})
+        res = estimate(pattern="ATV" if face_window else "AT")
+        res["face"] = {"pattern": "V", "lv": FACE["lv"], "la": FACE["la"], "l7": FACE["l7"]}
+        return res
+
+    async def frame(self, session_id, t, jpeg):
+        self.frames.append(len(jpeg))
+        return {"accepted": True, "usable": 1, "face_now": self.face_now_value}
+
+
+def test_frame_passes_the_live_face_read_on_only_with_face_consent(monkeypatch):
+    monkeypatch.setattr(journal_api, "FACE_SERVER_ENABLED", True)
+    emo = FaceEmotion(face_now=FACE)
+    c = client(emotion=emo)
+    allowed = c.post("/v1/journal/frame?session_id=f1", content=b"x" * 500).json()
+    assert allowed == {"usable": 1, "accepted": True, "face_now": FACE}
+    denied = c.post("/v1/journal/frame?session_id=f1", headers={"X-Solace-Consent-Face": "0"}, content=b"x" * 500).json()
+    assert denied == {"usable": None, "accepted": False}  # consent denied: nothing passed on, the key is absent
+
+
+def test_a_reading_includes_how_the_face_read_only_when_face_consent_allows():
+    emo = FaceEmotion()
+    c = client(emotion=emo)
+    with_face = c.post("/v1/journal/audio?session_id=f2", content=PCM_2S).json()
+    assert with_face["emotion"]["face"] == {"lv": FACE["lv"], "la": FACE["la"], "l7": FACE["l7"]}
+    assert "pattern" not in with_face["emotion"]["face"]
+    without = c.post("/v1/journal/audio?session_id=f3", headers={"X-Solace-Consent-Face": "0"}, content=PCM_2S).json()
+    assert "face" not in without["emotion"] and without["emotion"]["pattern"] == "AT"
+
+
+def test_a_silent_video_journal_still_gets_a_reading_that_includes_the_face(monkeypatch):
+    monkeypatch.setattr(journal_api, "FACE_SERVER_ENABLED", True)
+    emo = FaceEmotion(face_now=FACE)
+    c = client(FakeStt(""), emo)
+    c.post("/v1/journal/frame?session_id=f4", content=b"x" * 500)
+    body = c.post("/v1/journal/audio?session_id=f4&face=1", content=PCM_2S).json()
+    assert body["transcript"] == ""
+    assert body["emotion"] is not None and body["emotion"]["face"]["l7"] == {"happy": 0.6}
+    assert emo.finalized[0]["face_window"] is not None  # the camera frames of the recording were used

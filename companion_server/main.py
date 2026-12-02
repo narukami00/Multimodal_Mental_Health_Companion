@@ -13,6 +13,7 @@ from stt_service import SttService
 from tts_engine import get_tts_engine
 from video_socket import serve_video
 from journal_api import build_router as build_journal_router
+from playground_api import build_router as build_playground_router
 from emotion_client import default_client
 from model_files import build_router as build_model_files_router
 from auth_http import server_auth, protect_api
@@ -152,6 +153,7 @@ async def get_voices():
     }
 
 app.include_router(build_journal_router(stt, default_client(), authorize=server_auth.require_http_session))
+app.include_router(build_playground_router(default_client(), identify=server_auth.http_identity))
 app.include_router(build_model_files_router())  # the on-phone speech model, downloaded once by the app with the person's OK
 
 

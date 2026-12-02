@@ -112,6 +112,12 @@ class EmotionClient:
         r = await self._post("/v1/emotion/face_vector", "face_vector", timeout=3.0, params={"session_id": session_id}, content=raw)
         return bool(r and r.get("accepted"))
 
+    async def face_now(self, session_id: str) -> Optional[Dict[str, Any]]:
+        """The face read of the last 3 s of this session's camera frames: {lv, la, l7, mood, usable_frames}, or None when there
+        are too few usable frames or the service is unavailable. Changes no state on the service."""
+        r = await self._post("/v1/emotion/face_now", "face_now", timeout=0.8, json={"session_id": session_id})
+        return (r or {}).get("face_now") if r else None
+
     async def text(self, session_id: str, text: str) -> Optional[Dict[str, Any]]:
         return await self._post("/v1/emotion/text", "text", json={"session_id": session_id, "text": text})
 

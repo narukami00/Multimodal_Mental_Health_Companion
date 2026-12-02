@@ -8,6 +8,9 @@
   POST /v1/emotion/text       {session_id, text}      text-only estimate (chat / journaling).
   POST /v1/emotion/frame?session_id=&t=   body: ONE upright JPEG (EMOTION_FACE=1 only). The face is tracked per session and the
         numbers (never the image) are kept in memory for about 80 s; finalize may pool the frames of a turn's window ([face_window]).
+        Returns {accepted, ..., face_now}: face_now is the face read of the last 3.0 s of frames (see face_now_of), recomputed at
+        most once per 1.0 s per session and cached in between.
+  POST /v1/emotion/face_now   {session_id}   the same face read, computed on demand; changes no state. Returns {face_now}.
   POST /v1/emotion/reset      {session_id}
   GET  /healthz
 Design rules: the engine is single-threaded behind one worker (GPU jobs never interleave); every call is bounded in time by the
@@ -96,6 +99,8 @@ POOL = ThreadPoolExecutor(max_workers=1)  # one engine, one worker: GPU jobs run
 STATES, LAST_USED, JOBS, BASELINES = {}, {}, {}, {}
 FACES, TRACK = {}, {}  # session_id -> deque of (t, record, embedding) / (tracker state): numbers only, never images
 PHONE_FACES = {}  # session_id -> the 1,400-number face vector a phone computed ITSELF (it never sent the pictures): numbers only
+FACE_NOW = {}  # session_id -> (time computed, face_now or None): the last live face read, cached for FACE_NOW_CACHE_S
+FACE_NOW_WINDOW_S, FACE_NOW_MIN_FRAMES, FACE_NOW_CACHE_S = 3.0, 3, 1.0
 FACE_DIM = 1400
 FACE_COMPARE = os.environ.get("EMOTION_FACE_COMPARE", "0") == "1"  # testing: when a session has both, log how close they are
 FACE_ON = False if EMOTION_MOCK else (os.environ.get("EMOTION_FACE", "0") == "1")
@@ -169,6 +174,7 @@ def state_of(session_id):
         FACES.pop(k, None)
         TRACK.pop(k, None)
         PHONE_FACES.pop(k, None)
+        FACE_NOW.pop(k, None)
         LAST_USED.pop(k, None)
     for k in [k for k, (t, _) in JOBS.items() if now - t > JOB_TTL_S]:
         JOBS.pop(k, None)
@@ -241,6 +247,75 @@ def face_vector(session_id, window, baseline: Optional[UserBaselineTracker] = No
         baseline.update("V", raw)
         ENG.norm.set_user_mean("V", None)
     return xv, quality
+
+
+def face_mood_word(lv, la):
+    """A plain word for the face read. Neutral wins when it is the largest valence class; otherwise the sign of
+    positive vs negative and high vs low arousal pick one of four words."""
+    if lv["neutral"] >= max(lv["negative"], lv["positive"]):
+        return "neutral"
+    high = la["high"] > la["low"]
+    if lv["positive"] > lv["negative"]:
+        return "excited or upbeat" if high else "calm or content"
+    return "tense or upset" if high else "tired or low"
+
+
+def _normalise_face_readonly(raw, baseline: Optional[UserBaselineTracker]):
+    """Normalise a pooled face vector with the session's user baseline applied, WITHOUT updating the baseline."""
+    if baseline is not None:
+        ENG.norm.set_user_mean("V", baseline.effective_mean("V", ENG.norm.mu["V"]))
+    try:
+        return ENG.norm("V", raw)
+    finally:
+        if baseline is not None:
+            ENG.norm.set_user_mean("V", None)
+
+
+def face_now_of(session_id, baseline: Optional[UserBaselineTracker] = None):
+    """The face read of the LAST FACE_NOW_WINDOW_S seconds of the session's /frame calls (frame clock t), V head only.
+    None unless at least FACE_NOW_MIN_FRAMES usable frames are in that window. Runs on the engine worker; changes no state."""
+    rows = list(FACES.get(session_id) or [])
+    if not rows:
+        return None
+    t_end = max(t for t, _, _ in rows)
+    frames = [(r, e) for t, r, e in rows if t_end - FACE_NOW_WINDOW_S <= t <= t_end]
+    raw, quality = pool_face_with_quality(frames, min_usable=FACE_NOW_MIN_FRAMES)
+    if raw is None:
+        return None
+    est = ENG.heads.predict(None, None, _normalise_face_readonly(raw, baseline))
+    if est is None:
+        return None
+    return {
+        "lv": est["lv"],
+        "la": est["la"],
+        "l7": est["l7"],
+        "mood": face_mood_word(est["lv"], est["la"]),
+        "usable_frames": int(quality["usable_frames"]),
+    }
+
+
+def _now():
+    return time.time()
+
+
+async def face_now_cached(session_id):
+    """face_now for the /frame response: recomputed at most once per FACE_NOW_CACHE_S per session, cached in between."""
+    now = _now()
+    hit = FACE_NOW.get(session_id)
+    if hit is not None and 0 <= now - hit[0] < FACE_NOW_CACHE_S:
+        return hit[1]
+    loop = asyncio.get_running_loop()
+    value = await loop.run_in_executor(POOL, face_now_of, session_id, BASELINES.get(session_id))
+    FACE_NOW[session_id] = (now, value)
+    return value
+
+
+def face_only_job(xv, state):
+    """A turn with no usable speech and no words: the V-only estimate. build_cue never smooths it or cues from it."""
+    est = ENG.heads.predict(None, None, xv)
+    if est is None:
+        return None, None, 0, []
+    return est, build_cue(est, state, ""), 0, []
 
 
 def _log_face_comparison(session_id, phone, window):
@@ -386,9 +461,13 @@ async def finalize(req: Finalize):
             raw_a = None  # audio not ready in time (or failed): continue with text only; the late result is simply dropped
     loop = asyncio.get_running_loop()
     xv, face_quality = await loop.run_in_executor(POOL, face_vector, req.session_id, req.face_window, baseline)
-    est, decision, ms_text, windows = await loop.run_in_executor(
-        POOL, estimate_job, raw_a, req.text, state, xv, baseline
-    )
+    if raw_a is None and not req.text.strip() and xv is not None:
+        # face-only turn: no usable speech and no words, but a face window with enough usable frames
+        est, decision, ms_text, windows = await loop.run_in_executor(POOL, face_only_job, xv, state)
+    else:
+        est, decision, ms_text, windows = await loop.run_in_executor(
+            POOL, estimate_job, raw_a, req.text, state, xv, baseline
+        )
     out = pack(
         est,
         decision,
@@ -420,22 +499,40 @@ def frame_job(session_id, jpg, t):
                 face_h=None if rec["box"] is None else round(rec["box"][3], 3))
 
 
+class FaceNowReq(BaseModel):
+    session_id: str
+
+
 @app.post("/v1/emotion/frame")
 async def frame(request: Request, session_id: str, t: float):
     if not FACE_ON or ENG is None or ENG.face is None:
-        return dict(accepted=False, reason="camera analysis is off")
+        return dict(accepted=False, reason="camera analysis is off", face_now=None)
     jpg = await request.body()
     if not 100 <= len(jpg) <= 2_000_000:
-        return dict(accepted=False, reason="bad size")
+        return dict(accepted=False, reason="bad size", face_now=None)
     if PENDING["frames"] >= MAX_PENDING_FRAMES:
-        return dict(accepted=False, reason="busy")  # frames are droppable; audio and text jobs are not
+        # frames are droppable; audio and text jobs are not. The cached face read is still returned.
+        hit = FACE_NOW.get(session_id)
+        return dict(accepted=False, reason="busy", face_now=hit[1] if hit else None)
     state_of(session_id)
     PENDING["frames"] += 1
     try:
         loop = asyncio.get_running_loop()
-        return await loop.run_in_executor(POOL, frame_job, session_id, jpg, t)
+        out = await loop.run_in_executor(POOL, frame_job, session_id, jpg, t)
     finally:
         PENDING["frames"] -= 1
+    out["face_now"] = await face_now_cached(session_id)
+    return clean(out)
+
+
+@app.post("/v1/emotion/face_now")
+async def face_now_endpoint(req: FaceNowReq):
+    """The live face read without recording a frame. Changes no state (no session created, no cache written)."""
+    if not FACE_ON or ENG is None:
+        return dict(face_now=None)
+    loop = asyncio.get_running_loop()
+    value = await loop.run_in_executor(POOL, face_now_of, req.session_id, BASELINES.get(req.session_id))
+    return clean(dict(face_now=value))
 
 
 @app.post("/v1/emotion/face_vector")
@@ -470,4 +567,5 @@ async def reset(req: ResetReq):
     FACES.pop(req.session_id, None)
     TRACK.pop(req.session_id, None)
     PHONE_FACES.pop(req.session_id, None)
+    FACE_NOW.pop(req.session_id, None)
     return dict(ok=True)

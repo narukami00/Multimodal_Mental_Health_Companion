@@ -75,6 +75,7 @@ _LEGACY_VAD_KEYS = {"min_silence_ms": "endpoint_ms"}
 
 FRAME_HEADER = struct.Struct("<II")  # uint32 stream_id, uint32 sequence
 FACE_SERVER_ENABLED = os.environ.get("SOLACE_EMOTION_FACE") == "1"  # camera frames are refused unless this server switch is on
+FACE_PUSH_EVERY_S = 2.5  # at most one live `emotion.face` message to the app per this many seconds while the camera is on
 LIVE_SESSIONS: Dict[str, "Session"] = {}  # session id -> its newest connection (the video socket finds its session here)
 LOG_TEXT = os.environ.get("SOLACE_LOG_TEXT") == "1"  # development only: the user's words are not written to the log otherwise
 
@@ -259,6 +260,8 @@ class Session:
         self._pending_cue = ""  # the cue computed for the turn that is about to be answered (also covers continuation holds)
         self._safety_cooldown = 0  # turns left after an urgent one in which no emotion cue is sent
         self._emotion_audio: Dict[str, "asyncio.Task[bool]"] = {}  # turn_id -> the upload of that turn's audio to the service
+        self._last_face_push = float("-inf")  # monotonic time of the last live face read sent to the app (rate limit)
+        self._face_push_task: Optional["asyncio.Task[None]"] = None
 
         self.history: List[Dict[str, str]] = []
         self.vad_config: Dict[str, Any] = dict(DEFAULT_VAD_CONFIG)
@@ -375,7 +378,29 @@ class Session:
         if not self.emotion.usable:
             return {"usable": None}
         res = await self.emotion.frame(self.session_id, time.monotonic(), jpeg)
+        self._maybe_push_face()
         return {"usable": None if not res or not res.get("accepted") else res.get("usable")}
+
+    def _maybe_push_face(self) -> None:
+        """While the camera is on, tell the app the live face read at most every FACE_PUSH_EVERY_S. Never waited for: the
+        read runs as a background task, and any failure simply means no message this time."""
+        now = time.monotonic()
+        if now - self._last_face_push < FACE_PUSH_EVERY_S:
+            return
+        if self._face_push_task is not None and not self._face_push_task.done():
+            return
+        self._last_face_push = now
+        self._face_push_task = self._spawn(self._push_face())
+
+    async def _push_face(self) -> None:
+        try:
+            face = await self.emotion.face_now(self.session_id)
+            if not face:
+                return
+            await self._send({"type": "emotion.face", "face": {"lv": face.get("lv"), "la": face.get("la"), "l7": face.get("l7"),
+                                                              "mood": face.get("mood")}})
+        except Exception as e:  # a live face read is optional: never let it disturb the call
+            logger.debug(f"live face read not sent: {e}")
 
     async def _emotion_cue(self, turn_id: str, text: str, use_audio: bool, face_window: Optional[Tuple[float, float]] = None) -> str:
         """Ask the emotion service about this turn and return the hedged cue ('' = none).
@@ -404,10 +429,15 @@ class Session:
             return ""
         if not res or not res.get("decision"):
             return ""
-        d, cue = res["decision"], res.get("cue") or ""
+        cue = res.get("cue") or ""
+        await self._send(self._emotion_update(turn_id, res, "voice" if use_audio else "text", cue))
+        return cue  # crisis language is handled by safety_gate in _start_reply, not here
+
+    def _emotion_update(self, turn_id: str, res: Dict[str, Any], source: str, cue: str) -> Dict[str, Any]:
+        d = res["decision"]
         est = res.get("estimate") or {}
         update = {
-            "type": "emotion.update", "turn_id": turn_id, "source": "voice" if use_audio else "text",
+            "type": "emotion.update", "turn_id": turn_id, "source": source,
             "model_version": res.get("model_version"), "pattern": d.get("pattern"), "mood": d.get("mood"), "tier": d.get("tier"),
             "valence": d.get("valence"), "arousal": d.get("arousal"), "cue_used": bool(cue), "suppressed": d.get("suppressed"),
             "estimate": {"lv": est.get("lv"), "la": est.get("la"), "l7": est.get("l7")},
@@ -416,8 +446,24 @@ class Session:
         if face and self.face_allowed():
             # The face on its own, only for the person's optional "how you looked" view. It never shapes the reply.
             update["face"] = {"lv": face.get("lv"), "la": face.get("la"), "l7": face.get("l7")}
-        await self._send(update)
-        return cue  # crisis language is handled by safety_gate in _start_reply, not here
+        return update
+
+    def _face_only_turn(self, turn_id: str, face_window: Optional[Tuple[float, float]]) -> None:
+        """A turn that produced no usable words while the camera was on: read the face on its own (pattern V) and tell the app.
+        Fire and forget. No cue is built, the chat model is never called, and the turn's own events are not changed."""
+        if not face_window or not (self._emotion_on() and self.face_allowed()):
+            return
+        self._spawn(self._send_face_only_turn(turn_id, face_window))
+
+    async def _send_face_only_turn(self, turn_id: str, face_window: Tuple[float, float]) -> None:
+        try:
+            res = await self.emotion.finalize(self.session_id, turn_id, "", use_audio=False, face_window=list(face_window))
+        except Exception as e:
+            logger.warning(f"face-only reading failed: {e}")
+            return
+        if not res or not res.get("decision"):
+            return
+        await self._send(self._emotion_update(turn_id, res, "face", ""))
 
     def _spawn(self, coro: Awaitable[None]) -> "asyncio.Task[None]":
         task = asyncio.ensure_future(coro)
@@ -1020,6 +1066,7 @@ class Session:
             await self._send({"type": "turn.discarded", "turn_id": turn_id,
                               "reason": "unintelligible", "speech_ms": speech_ms,
                               "confidence": round(confidence, 2)})
+            self._face_only_turn(turn_id, face_window)  # the camera may still say something; no words, no cue, no reply
             await self._after_empty_turn("unintelligible")
             return
 
@@ -1244,6 +1291,8 @@ class Session:
                 await self._send({"type": "turn.discarded", "turn_id": turn_id, "reason": reason,
                                   "speech_ms": vad_speech_ms, "confidence": round(confidence, 2)})
                 await self._set_phase(CallPhase.IDLE, reason)
+            now = time.monotonic()
+            self._face_only_turn(turn_id, (now - duration_sec - 1.0, now + 0.5))  # the camera frames over this recording
             return
 
         logger.info(f"Transcribed turn {turn_id}: {_logged(text)} (conf={confidence:.2f}, lang={language})")

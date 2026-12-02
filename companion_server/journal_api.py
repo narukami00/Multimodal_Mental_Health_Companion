@@ -44,13 +44,18 @@ def _consent_flag(request: Request, header_name: str, *, default: bool = False) 
     return raw.strip().lower() in {"1", "true", "yes", "on"}
 
 
-def _emotion_view(res: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
-    """What the app needs from the emotion service's answer (the chat cue is dropped: there is no chat here)."""
+def _emotion_view(res: Optional[Dict[str, Any]], face_ok: bool = False) -> Optional[Dict[str, Any]]:
+    """What the app needs from the emotion service's answer (the chat cue is dropped: there is no chat here).
+    [face_ok]: the person's face consent allows the face's own reading, which is then included as `face` ({lv, la, l7})."""
     if not res or not res.get("decision"):
         return None
     d = res["decision"]
-    return {"pattern": d.get("pattern"), "mood": d.get("mood"), "tier": d.get("tier"), "valence": d.get("valence"),
+    view = {"pattern": d.get("pattern"), "mood": d.get("mood"), "tier": d.get("tier"), "valence": d.get("valence"),
             "arousal": d.get("arousal"), "estimate": res.get("estimate"), "model_version": res.get("model_version")}
+    face = res.get("face")
+    if face_ok and face:
+        view["face"] = {"lv": face.get("lv"), "la": face.get("la"), "l7": face.get("l7")}
+    return view
 
 
 def build_router(stt: Any, emotion: Any, *, authorize=None) -> APIRouter:
@@ -86,7 +91,10 @@ def build_router(stt: Any, emotion: Any, *, authorize=None) -> APIRouter:
         now = time.monotonic()
         first_frame_at.setdefault(session_id, now)
         res = await emotion.frame(session_id, now, jpeg)
-        return {"usable": None if not res or not res.get("accepted") else res.get("usable"), "accepted": bool(res and res.get("accepted"))}
+        out = {"usable": None if not res or not res.get("accepted") else res.get("usable"), "accepted": bool(res and res.get("accepted"))}
+        if res and "face_now" in res:
+            out["face_now"] = res["face_now"]  # the live face read (null when there is not enough to read yet)
+        return out
 
     @router.post("/face_features")
     async def journal_face_features(request: Request, session_id: str) -> Dict[str, Any]:
@@ -145,6 +153,6 @@ def build_router(stt: Any, emotion: Any, *, authorize=None) -> APIRouter:
             if upload is not None:
                 upload.cancel()
         return {"transcript": text, "confidence": round(float(confidence), 2), "language": language, "duration_s": round(seconds, 1),
-                "safety": safety_gate.assess(text), "emotion": _emotion_view(res)}
+                "safety": safety_gate.assess(text), "emotion": _emotion_view(res, face_ok=consent_face)}
 
     return router
