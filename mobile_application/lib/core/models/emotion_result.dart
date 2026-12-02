@@ -48,6 +48,9 @@ class EmotionResult {
     this.pattern,
     this.inContext = false,
     this.faceClasses,
+    this.faceValenceProbs,
+    this.faceArousalProbs,
+    this.faceMood,
   });
 
   final String sessionId;
@@ -84,6 +87,11 @@ class EmotionResult {
   /// Never used to decide anything: the face is the weakest signal.
   final Map<String, double>? faceClasses;
 
+  /// The face's own heavy/even/light and low/mid/high numbers, and its plain mood word, when the camera was read.
+  final Map<String, double>? faceValenceProbs;
+  final Map<String, double>? faceArousalProbs;
+  final String? faceMood;
+
   EmotionResult copyWith({EmotionOrigin? origin, bool? inContext}) => EmotionResult(
         sessionId: sessionId,
         modality: modality,
@@ -102,6 +110,9 @@ class EmotionResult {
         pattern: pattern,
         inContext: inContext ?? this.inContext,
         faceClasses: faceClasses,
+        faceValenceProbs: faceValenceProbs,
+        faceArousalProbs: faceArousalProbs,
+        faceMood: faceMood,
       );
 
   Map<String, Object?> toMap() {
@@ -123,6 +134,9 @@ class EmotionResult {
       if (pattern != null) 'pattern': pattern,
       if (inContext) 'inContext': true,
       if (faceClasses != null) 'faceClasses': faceClasses,
+      if (faceValenceProbs != null) 'faceValenceProbs': faceValenceProbs,
+      if (faceArousalProbs != null) 'faceArousalProbs': faceArousalProbs,
+      if (faceMood != null) 'faceMood': faceMood,
     };
   }
 
@@ -160,6 +174,9 @@ class EmotionResult {
       pattern: map['pattern'] as String?,
       inContext: map['inContext'] as bool? ?? false,
       faceClasses: _probs(map['faceClasses']),
+      faceValenceProbs: _probs(map['faceValenceProbs']),
+      faceArousalProbs: _probs(map['faceArousalProbs']),
+      faceMood: map['faceMood'] as String?,
     );
   }
 

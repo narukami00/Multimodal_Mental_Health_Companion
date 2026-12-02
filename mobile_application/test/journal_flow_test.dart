@@ -441,6 +441,39 @@ void main() {
       expect(find.byKey(const ValueKey('journal-saved')), findsOneWidget);
     });
 
+    testWidgets('a video journal the server reads shows its live face hint from each frame reply, and nothing when the phone reads', (tester) async {
+      await consent.grant(ConsentKey.emotionEstimate);
+      await consent.grant(ConsentKey.faceFeatures);
+      server.body = {
+        ..._answer,
+        'face_now': {
+          'lv': {'negative': 0.7, 'neutral': 0.2, 'positive': 0.1},
+          'la': {'low': 0.6, 'mid': 0.3, 'high': 0.1},
+          'l7': {'sad': 0.5, 'neutral': 0.5},
+          'mood': 'tired or low',
+          'usable_frames': 1,
+        },
+      };
+      final camera = _Camera();
+      await pump(tester, mode: CaptureMode.video, frames: camera);
+      await tester.tap(find.byKey(const ValueKey('journal-start')));
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 80)));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.byKey(const ValueKey('face-hint')), findsNothing, reason: 'no reply yet');
+
+      camera.shoot();
+      for (var i = 0; i < 10 && find.text('Face: a bit tired?').evaluate().isEmpty; i++) {
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      expect(find.text('Face: a bit tired?'), findsOneWidget);
+      expect(server.requests.where((r) => r.path == '/v1/journal/frame'), isNotEmpty);
+
+      await tester.tap(find.byKey(const ValueKey('journal-stop')));
+      await tester.pump(const Duration(milliseconds: 200));
+      server.body = _answer;
+    });
+
     testWidgets('when the camera models cannot be opened the server reads the face from frames, exactly as before', (tester) async {
       await consent.grant(ConsentKey.emotionEstimate);
       await consent.grant(ConsentKey.faceFeatures);

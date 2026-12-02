@@ -688,7 +688,7 @@ void main() {
       expect(find.byKey(const ValueKey('breakdown-looks')), findsNothing);
     });
 
-    testWidgets('how you looked is tucked away until you ask, and hedged', (
+    testWidgets('how you looked shows a face row, numbers only on request, and hedged', (
       tester,
     ) async {
       final c = await controllerWith([
@@ -723,12 +723,13 @@ void main() {
         scrollable: find.byType(Scrollable).last,
       );
 
-      expect(find.byKey(const ValueKey('looks-withheld')), findsOneWidget);
+      // The face row is visible straight away, with the caveat; only the rough numbers wait behind the toggle.
+      expect(find.byKey(const ValueKey('face-row')), findsNWidgets(2));
+      expect(find.byKey(const ValueKey('looks-warning')), findsOneWidget);
       expect(find.textContaining('roughly'), findsNothing);
 
       await tester.tap(find.byKey(const ValueKey('looks-toggle')));
       await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('looks-warning')), findsOneWidget);
       expect(find.textContaining('roughly happy (60%)'), findsOneWidget);
       expect(find.textContaining('roughly sad (55%)'), findsOneWidget);
       expect(

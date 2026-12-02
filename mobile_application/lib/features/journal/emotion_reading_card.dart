@@ -4,7 +4,9 @@ import '../../domain/personalization/personal_calibration.dart';
 
 import '../../core/constants/moods.dart';
 import '../../core/models/emotion_result.dart';
+import '../../core/models/face_now.dart';
 import '../../core/models/session_record.dart';
+import '../camera/face_hint.dart';
 
 /// The emotional breakdown of one journal entry, drawn from what the model
 /// actually returned: how heavy or light it read, how much energy, which
@@ -160,6 +162,30 @@ class EmotionReadingCard extends StatelessWidget {
                 ('Medium', la['mid'] ?? 0, _even),
                 ('High', la['high'] ?? 0, _heavy),
               ],
+            ),
+          ],
+          if (r.faceClasses != null ||
+              r.faceValenceProbs != null ||
+              r.faceMood != null) ...[
+            const SizedBox(height: 14),
+            FaceMoodRow(
+              face: FaceNow.fromParts(
+                valence: r.faceValenceProbs,
+                arousal: r.faceArousalProbs,
+                classes: r.faceClasses,
+                mood: r.faceMood,
+              ),
+            ),
+            const SizedBox(height: 4),
+            const Text(
+              'Faces are hard to read and often wrong. Take this lightly.',
+              key: ValueKey('reading-face-caveat'),
+              style: TextStyle(
+                fontSize: 11.5,
+                height: 1.35,
+                fontWeight: FontWeight.w600,
+                color: _soft,
+              ),
             ),
           ],
           if (classes.isNotEmpty) ...[

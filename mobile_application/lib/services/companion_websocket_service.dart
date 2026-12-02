@@ -301,6 +301,13 @@ class CompanionWebSocketService {
   Stream<Map<String, dynamic>> get emotionUpdateStream =>
       _emotionUpdateController.stream;
 
+  /// The live face reading while the camera is on (`emotion.face`, at most every 2.5 s), sent only when the person
+  /// agreed to face reading. Its `face` value is {lv, la, l7, mood}.
+  final _emotionFaceController =
+      StreamController<Map<String, dynamic>>.broadcast();
+  Stream<Map<String, dynamic>> get emotionFaceStream =>
+      _emotionFaceController.stream;
+
   /// Where the camera-frame socket lives: the same host and port this call actually connected to, same session.
   /// Null until connected.
   Uri? get videoUri {
@@ -1213,6 +1220,12 @@ class CompanionWebSocketService {
           }
           break;
 
+        case 'emotion.face':
+          if (!_emotionFaceController.isClosed) {
+            _emotionFaceController.add(data);
+          }
+          break;
+
         case 'transcript_failed':
           if (!_transcriptFailedController.isClosed) {
             _transcriptFailedController.add(data);
@@ -1385,6 +1398,7 @@ class CompanionWebSocketService {
     _transcriptFinalController.close();
     _safetyAlertController.close();
     _emotionUpdateController.close();
+    _emotionFaceController.close();
     _transcriptFailedController.close();
     _binaryAudioController.close();
     _ttsStartController.close();

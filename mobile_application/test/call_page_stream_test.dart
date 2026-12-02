@@ -33,6 +33,7 @@ class _CallWs extends CompanionWebSocketService {
   final _transcript = StreamController<Map<String, dynamic>>.broadcast();
   final _safetyAlert = StreamController<Map<String, dynamic>>.broadcast();
   final _emotion = StreamController<Map<String, dynamic>>.broadcast();
+  final _emotionFace = StreamController<Map<String, dynamic>>.broadcast();
 
   @override
   CompanionConnectionStatus get status => _fakeStatus;
@@ -56,6 +57,21 @@ class _CallWs extends CompanionWebSocketService {
   Stream<Map<String, dynamic>> get safetyAlertStream => _safetyAlert.stream;
   @override
   Stream<Map<String, dynamic>> get emotionUpdateStream => _emotion.stream;
+  @override
+  Stream<Map<String, dynamic>> get emotionFaceStream => _emotionFace.stream;
+
+  /// A live face reading (`emotion.face`).
+  void serverFace(Map<String, dynamic> face) => _emotionFace.add({'face': face});
+
+  /// A silent turn read from the face alone (`emotion.update`, pattern V).
+  void serverFaceOnly(Map<String, dynamic> face) => _emotion.add({
+        'pattern': 'V',
+        'source': 'face',
+        'mood': null,
+        'tier': null,
+        'estimate': face,
+        'face': face,
+      });
 
   void setStatus(CompanionConnectionStatus next) {
     _fakeStatus = next;
@@ -137,6 +153,7 @@ class _CallWs extends CompanionWebSocketService {
     _transcript.close();
     _safetyAlert.close();
     _emotion.close();
+    _emotionFace.close();
     super.dispose();
   }
 }
@@ -590,6 +607,49 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
       expect(video.stops, greaterThan(0));
       expect(find.text('VOICE ONLY · CAMERA OFF'), findsOneWidget);
+    });
+
+    testWidgets('a live face reading shows a soft hint only while the camera is on', (tester) async {
+      await pumpWith(tester, _FakeVideo());
+      await consent.grant(ConsentKey.emotionEstimate);
+      await consent.grant(ConsentKey.faceFeatures);
+      const face = {
+        'lv': {'negative': 0.7, 'neutral': 0.2, 'positive': 0.1},
+        'la': {'low': 0.6, 'mid': 0.3, 'high': 0.1},
+        'l7': {'sad': 0.5, 'neutral': 0.5},
+        'mood': 'tired or low',
+      };
+
+      ws.serverFace(face);
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(find.byKey(const ValueKey('face-hint')), findsNothing,
+          reason: 'camera off: nothing about the face is shown');
+
+      await tester.tap(find.byIcon(Icons.videocam_outlined).last);
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pump(const Duration(milliseconds: 800));
+      ws.serverFace(face);
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(find.byKey(const ValueKey('face-hint')), findsOneWidget);
+      expect(find.text('Face: a bit tired?'), findsOneWidget);
+    });
+
+    testWidgets('a silent face-only turn shows the hint and no voice mood line', (tester) async {
+      await pumpWith(tester, _FakeVideo());
+      await consent.grant(ConsentKey.emotionEstimate);
+      await consent.grant(ConsentKey.faceFeatures);
+      await tester.tap(find.byIcon(Icons.videocam_outlined).last);
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pump(const Duration(milliseconds: 800));
+
+      ws.serverFaceOnly(const {
+        'lv': {'negative': 0.7, 'neutral': 0.2, 'positive': 0.1},
+        'la': {'low': 0.6, 'mid': 0.3, 'high': 0.1},
+        'l7': {'sad': 0.5, 'neutral': 0.5},
+      });
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(find.text('Face: a bit tired?'), findsOneWidget);
+      expect(find.byKey(const ValueKey('mood-note')), findsNothing);
     });
 
     testWidgets('a camera that will not open says so and stays off', (tester) async {

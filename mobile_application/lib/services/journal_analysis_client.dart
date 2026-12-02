@@ -7,9 +7,29 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/constants/companion_server_config.dart';
 import '../core/models/emotion_result.dart';
+import '../core/models/face_now.dart';
 import 'account_service.dart';
 import 'companion_auth.dart';
 import 'companion_http.dart';
+
+/// The answer to one video-journal frame: whether a usable face was seen, and the live face reading if the server made one.
+class FrameReading {
+  const FrameReading({this.usable, this.face});
+
+  /// True/false when the server said; null when it did not say.
+  final bool? usable;
+
+  /// The live face reading (`face_now`), or null when the server has none for this frame.
+  final FaceNow? face;
+}
+
+/// The answer to one face-playground frame.
+class PlaygroundFrame {
+  const PlaygroundFrame({this.face, this.accepted = false});
+
+  final FaceNow? face;
+  final bool accepted;
+}
 
 /// What the companion server made of one journal entry: the words (typed, or
 /// transcribed from a recording) and, when its emotion model is available, a
@@ -53,7 +73,8 @@ class JournalAnalysis {
     if (classes == null) return const [];
     final valenceProbs = _probs(estimate['lv']);
     final pattern = em['pattern'] as String? ?? '';
-    final face = em['face'];
+    // The face is read from the same `emotion` map: {lv, la, l7} when the camera was used for this entry.
+    final face = FaceNow.fromJson(em['face']);
     final top = classes.entries.toList()
       ..sort((a, b) => b.value.compareTo(a.value));
     return [
@@ -81,7 +102,10 @@ class JournalAnalysis {
         mood: em['mood'] as String?,
         tier: em['tier'] as String?,
         pattern: pattern.isEmpty ? null : pattern,
-        faceClasses: face is Map ? _probs(face['l7']) : null,
+        faceClasses: face?.classes,
+        faceValenceProbs: face?.valence,
+        faceArousalProbs: face?.arousal,
+        faceMood: face?.mood,
       ),
     ];
   }
@@ -259,6 +283,12 @@ class JournalAnalysisClient {
   /// One upright JPEG taken while recording a video journal. True/false: a usable face was
   /// (not) found; null: unknown or not accepted.
   Future<bool?> sendFrame(String sessionId, Uint8List jpeg) async {
+    return (await readFrame(sessionId, jpeg))?.usable;
+  }
+
+  /// Like [sendFrame], and also the live face reading the server made from this frame (`face_now`), when it has one.
+  /// Null when the frame was not accepted at all.
+  Future<FrameReading?> readFrame(String sessionId, Uint8List jpeg) async {
     if (_faceConsentGranted != null && !_faceConsentGranted()) return null;
     final base = await _baseUri();
     if (base == null) return null;
@@ -275,10 +305,57 @@ class JournalAnalysisClient {
         timeout: const Duration(seconds: 4),
       );
       if (reply.status != 200) return null;
-      final usable = (jsonDecode(reply.body) as Map<String, dynamic>)['usable'];
-      return usable is num ? usable != 0 : null;
+      final body = jsonDecode(reply.body) as Map<String, dynamic>;
+      final usable = body['usable'];
+      return FrameReading(
+        usable: usable is num ? usable != 0 : null,
+        face: FaceNow.fromJson(body['face_now']),
+      );
     } catch (_) {
       return null;
+    }
+  }
+
+  /// One JPEG for the face playground (`/v1/playground/frame`): nothing is stored on the server. Null when the
+  /// playground cannot be used right now (no server, no sign-in, the camera reading is off there, or a failure).
+  Future<PlaygroundFrame?> playgroundFrame(Uint8List jpeg) async {
+    if (_faceConsentGranted != null && !_faceConsentGranted()) return null;
+    final base = await _baseUri();
+    if (base == null) return null;
+    try {
+      final reply = await _http.request(
+        method: 'POST',
+        uri: base.replace(path: '/v1/playground/frame'),
+        headers: _consentHeaders(contentType: 'image/jpeg', face: true),
+        body: jpeg,
+        timeout: const Duration(seconds: 4),
+      );
+      if (reply.status != 200) return null;
+      final body = jsonDecode(reply.body) as Map<String, dynamic>;
+      return PlaygroundFrame(
+        face: FaceNow.fromJson(body['face_now']),
+        accepted: body['accepted'] == true,
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Clears the playground's short memory on the server when the person leaves it. Best effort.
+  Future<bool> resetPlayground() async {
+    final base = await _baseUri();
+    if (base == null) return false;
+    try {
+      final reply = await _http.request(
+        method: 'POST',
+        uri: base.replace(path: '/v1/playground/reset'),
+        headers: _consentHeaders(),
+        body: const [],
+        timeout: const Duration(seconds: 3),
+      );
+      return reply.status == 200;
+    } catch (_) {
+      return false;
     }
   }
 

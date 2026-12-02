@@ -24,6 +24,7 @@ import '../../domain/rhythm/reminder_schedule.dart';
 import '../../services/ambient_audio_service.dart';
 import '../../services/check_in_reminder_service.dart';
 import '../../services/dialer_service.dart';
+import '../camera/face_playground_page.dart';
 import '../library/activity_library_page.dart';
 import '../safety/care_contacts_page.dart';
 import '../safety/safety_controller.dart';
@@ -518,6 +519,19 @@ class ProfilePage extends StatelessWidget {
                         ),
                       ),
                     ),
+                    if (memory != null)
+                      _row(
+                        icon: Icons.face_retouching_natural_outlined,
+                        title: 'Face playground',
+                        value: 'Just for fun',
+                        onTap: () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => FacePlaygroundPage(
+                              consentController: memory!.consent,
+                            ),
+                          ),
+                        ),
+                      ),
                   ],
                 ),
                 const SizedBox(height: 24),

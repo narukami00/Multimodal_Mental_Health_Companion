@@ -12,6 +12,7 @@ import '../../core/constants/companion_server_config.dart';
 import '../../core/models/chat_message_record.dart';
 import '../../core/models/consent.dart';
 import '../../core/models/emotion_result.dart';
+import '../../core/models/face_now.dart';
 import '../../core/models/safety_assessment.dart';
 import '../../services/audio_processor.dart';
 import '../../services/companion_websocket_service.dart';
@@ -20,6 +21,7 @@ import '../../services/pcm_audio_recorder_service.dart';
 import '../../services/platform_frame_source.dart';
 import '../../services/tts_playback_service.dart';
 import '../../services/video_frame_service.dart';
+import '../camera/face_hint.dart';
 import '../camera/self_view.dart';
 import '../chat/chat_controller.dart';
 import '../consent/consent_controller.dart';
@@ -441,10 +443,23 @@ class _CallPageState extends State<CallPage> with WidgetsBindingObserver {
     // Two independent safety nets for spoken words: the app's own screener on
     // every final transcript, and the server's gate (which also answers with a
     // fixed supportive reply). Either one opens Support; it opens only once.
+    // The live face reading while the camera is on: a soft hint, never a mood line.
+    _on(_wsService?.emotionFaceStream, (Map<String, dynamic> data) {
+      final face = FaceNow.fromJson(data['face']);
+      if (face != null && mounted) setState(() => _face = face);
+    });
+
     _on(_wsService?.emotionUpdateStream, (Map<String, dynamic> data) {
-      _showMoodNote(
-        moodNoteFor(data['mood'] as String?, data['tier'] as String?),
-      );
+      // A silent turn read from the face alone (pattern V) has no voice mood to say: its face reading goes to the hint.
+      final faceOnly = data['pattern'] == 'V';
+      if (faceOnly) {
+        final face = FaceNow.fromJson(data['face'] ?? data['estimate']);
+        if (face != null && mounted) setState(() => _face = face);
+      } else {
+        _showMoodNote(
+          moodNoteFor(data['mood'] as String?, data['tier'] as String?),
+        );
+      }
       // The full reading of this turn (voice, words and, with consent, face) goes onto the person's
       // message, so its long-press card and the conversation breakdown can show it.
       final reading = JournalAnalysis(transcript: '', emotion: data)
@@ -809,6 +824,9 @@ class _CallPageState extends State<CallPage> with WidgetsBindingObserver {
   }
 
   VideoFrameService? _video;
+
+  /// The latest live face reading, shown as a soft hint only while the camera is on and face reading is agreed to.
+  FaceNow? _face;
 
   /// The camera pipeline, or null when nothing is wired (then the button is only an on-screen toggle).
   VideoFrameService? _videoService() {
@@ -1251,6 +1269,16 @@ class _CallPageState extends State<CallPage> with WidgetsBindingObserver {
                 active: _camera,
               ),
             ),
+          ),
+        ),
+        Positioned(
+          top: 128,
+          right: 12,
+          child: FaceHint(
+            face: _face,
+            consented:
+                _camera &&
+                (CallPage.consent?.isGranted(ConsentKey.faceFeatures) ?? true),
           ),
         ),
       ],

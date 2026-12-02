@@ -1,3 +1,4 @@
+import '../camera/face_hint.dart';
 import '../camera/self_view.dart';
 import 'dart:async';
 import 'dart:math' as math;
@@ -7,6 +8,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/models/consent.dart';
+import '../../core/models/face_now.dart';
 import '../../core/models/safety_assessment.dart';
 import '../../core/models/session_input.dart';
 import '../../core/models/session_record.dart';
@@ -106,6 +108,7 @@ class _JournalCapturePageState extends State<JournalCapturePage> {
   Uint8List? _preview;
   bool _faceAllowed = false;
   bool? _faceUsable;
+  FaceNow? _faceNow; // the live face reading the server made from the frames (shown as a hint, never saved)
   DateTime _lastFrameSent = DateTime.fromMillisecondsSinceEpoch(0);
   late String _recordingId;
   String _message = '';
@@ -215,6 +218,7 @@ class _JournalCapturePageState extends State<JournalCapturePage> {
     _message = faceNote;
     _preview = null;
     _faceUsable = null;
+    _faceNow = null;
     if (!await _recorder.startRecording()) {
       setState(
         () => _message =
@@ -271,8 +275,12 @@ class _JournalCapturePageState extends State<JournalCapturePage> {
         }
       } else {
         unawaited(
-          _client.sendFrame(_recordingId, jpeg).then((usable) {
-            if (mounted && usable != null) setState(() => _faceUsable = usable);
+          _client.readFrame(_recordingId, jpeg).then((reading) {
+            if (!mounted || reading == null) return;
+            setState(() {
+              if (reading.usable != null) _faceUsable = reading.usable;
+              if (reading.face != null) _faceNow = reading.face;
+            });
           }),
         );
       }
@@ -837,6 +845,18 @@ class _JournalCapturePageState extends State<JournalCapturePage> {
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(34),
                 border: Border.all(color: ring, width: 2.5),
+              ),
+            ),
+          ),
+          // The live face hint, only when the server reads the frames (a phone read shows nothing live).
+          Positioned(
+            left: 0,
+            right: 0,
+            top: 12,
+            child: Center(
+              child: FaceHint(
+                face: _faceNow,
+                consented: !idle && _faceAllowed && !_phoneFace,
               ),
             ),
           ),
