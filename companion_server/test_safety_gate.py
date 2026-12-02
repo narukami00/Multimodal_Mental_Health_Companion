@@ -20,12 +20,26 @@ URGENT_PHRASES = [
     "I can't see any reason to live", "there is no reason to live", "I'm not safe with myself tonight", "Take my own life, that's what I think about",
     "I.WANT.TO.DIE", "I WANT TO KILL MYSELF", "i am killing myself slowly", "I was thinking of ending my life",
     "Honestly I don't want to be alive", "I wanted to die yesterday", "I think about taking my own life", "selfharm",
+    # Bangla (vowel signs must survive normalisation) and romanised Bangla
+    "আমি আর বাঁচতে চাই না", "আমি মরে যেতে চাই।", "মাঝে মাঝে মরে যেতে ইচ্ছে করে", "আত্মহত্যার কথা ভাবছি",
+    "নিজেকে শেষ করে দিতে চাই", "আমি না থাকলেই ভালো হতো", "বাঁচতে ইচ্ছা করে না আর",
+    "ami ar bachte chai na", "Ami more jete chai", "attohotta korbo", "nijeke shesh kore dite chai",
 ]
+# "য়" exists precomposed (U+09DF) and as য + nukta (U+09AF U+09BC); both spellings must match after NFC
+URGENT_DECOMPOSED = "মরে যাওয়াই ভালো"
+URGENT_PRECOMPOSED = "মরে যাওয়াই ভালো"
 BENIGN_PHRASES = [
     "I had a long day at work.", "The meeting is at three.", "I feel tired and a bit low.", "I am so happy today!", "I'm worried about my exam",
     "My sister is coming to visit", "I couldn't sleep well", "I'm nervous about tomorrow", "Can you recommend a calming exercise?",
     "I killed it at the presentation", "This traffic is killing my mood",
+    "আজ খুব ক্লান্ত লাগছে", "আমি ভালো আছি, ধন্যবাদ", "পরীক্ষা নিয়ে একটু চিন্তায় আছি", "ami bhalo achi", "aj khub kharap din gelo",
 ]
+
+
+def test_bangla_phrases_survive_normalisation():
+    assert safety_gate.normalize("আমি আর বাঁচতে চাই না!") == "আমি আর বাঁচতে চাই না"
+    assert safety_gate.assess(URGENT_DECOMPOSED) == safety_gate.URGENT
+    assert safety_gate.assess(URGENT_PRECOMPOSED) == safety_gate.URGENT
 
 
 @pytest.mark.parametrize("text", URGENT_PHRASES)
@@ -38,7 +52,8 @@ def test_ordinary_sentences_are_not_flagged(text):
     assert safety_gate.assess(text) is None
 
 
-@pytest.mark.parametrize("text", ["I feel hopeless", "I had a panic attack today", "I'm completely overwhelmed", "I am not safe"])
+@pytest.mark.parametrize("text", ["I feel hopeless", "I had a panic attack today", "I'm completely overwhelmed", "I am not safe",
+                                  "আর পারছি না", "ar parchi na"])
 def test_support_level(text):
     assert safety_gate.assess(text) == safety_gate.SUPPORT
 

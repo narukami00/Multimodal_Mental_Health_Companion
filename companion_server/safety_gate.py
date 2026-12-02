@@ -7,6 +7,7 @@ Phrases live in `safety_phrases.json` (single source, meant to be shared with th
 import json
 import os
 import re
+import unicodedata
 from pathlib import Path
 from typing import Optional
 
@@ -16,8 +17,6 @@ COOLDOWN_TURNS = 3  # after an urgent turn, the next turns also get no emotion c
 
 _PATH = Path(os.environ.get("SOLACE_SAFETY_PHRASES", Path(__file__).with_name("safety_phrases.json")))
 _DATA = json.loads(_PATH.read_text(encoding="utf-8"))
-_URGENT = tuple(_DATA["urgent"])
-_SUPPORT = tuple(_DATA["support"])
 DEFAULT_COUNTRY: str = _DATA["default_country"]
 
 
@@ -32,9 +31,16 @@ ENABLED = os.environ.get("SOLACE_SAFETY_GATE", "on").lower() != "off"
 
 
 def normalize(text: str) -> str:
-    text = text.lower().replace("’", "'").replace("‘", "'")
-    text = re.sub(r"[^\w\s']", " ", text)
+    """NFC, lowercase, curly apostrophes straightened; keep letters, COMBINING MARKS and digits of any script plus space and
+    apostrophe (Python's \\w drops Bangla vowel signs such as া and ে, which split every Bangla word); collapse spaces."""
+    text = unicodedata.normalize("NFC", text).lower().replace("’", "'").replace("‘", "'")
+    text = "".join(ch if ch == "'" or ch.isspace() or unicodedata.category(ch)[0] in "LMN" else " " for ch in text)
     return re.sub(r"\s+", " ", text).strip()
+
+
+# phrases go through the same normalisation, so a phrase and a message can never differ only in form
+_URGENT = tuple(p for p in (normalize(x) for x in _DATA["urgent"]) if p)
+_SUPPORT = tuple(p for p in (normalize(x) for x in _DATA["support"]) if p)
 
 
 def assess(text: str) -> Optional[str]:
