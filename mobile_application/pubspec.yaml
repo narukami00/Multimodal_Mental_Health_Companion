@@ -23,7 +23,7 @@ dependencies:
   timezone: ^0.10.1
   url_launcher: ^6.3.2
   web_socket_channel: ^3.0.3
-  mobile_scanner: ^7.5.0
+  mobile_scanner: ^6.0.10
 
 dev_dependencies:
   flutter_test:

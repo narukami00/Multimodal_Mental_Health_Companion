@@ -70,7 +70,7 @@ class _PairingQrScannerPageState extends State<PairingQrScannerPage> {
           MobileScanner(
             controller: _controller,
             onDetect: _onDetect,
-            errorBuilder: (context, error) => Center(
+            errorBuilder: (context, error, _) => Center(
               child: Padding(
                 padding: const EdgeInsets.all(28),
                 child: Column(
