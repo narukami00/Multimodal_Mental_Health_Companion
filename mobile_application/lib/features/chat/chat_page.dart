@@ -1903,7 +1903,7 @@ class _ChatPageState extends State<ChatPage> {
 
   Widget _buildHeader() {
     final conv = _chatController.activeConversation;
-    final headerTitle = conv != null && conv.hasUserMessage
+    final headerTitle = conv != null && conv.isPersistent
         ? conv.title
         : 'Sol';
     final statusColor = _wsStatus == CompanionConnectionStatus.connected

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../domain/personalization/personal_calibration.dart';
 
+import '../../core/models/chat_conversation_record.dart';
 import '../../core/models/memory_moment.dart';
 import '../../core/models/session_input.dart';
 import '../../domain/memory/moment_entry.dart';
@@ -19,6 +20,8 @@ class SessionDetailPage extends StatefulWidget {
     this.onReanalyze,
     this.onReview,
     this.onChatAbout,
+    this.existingChat,
+    this.onContinueChat,
     this.personalization,
     super.key,
   });
@@ -29,6 +32,12 @@ class SessionDetailPage extends StatefulWidget {
 
   /// When given, the person can open a new Sol-initiated chat about this entry.
   final void Function(SessionRecord session)? onChatAbout;
+
+  /// Most recent persisted conversation linked to this journal entry, if any.
+  final ChatConversationRecord? existingChat;
+
+  /// When given alongside [existingChat], resumes that conversation by ID.
+  final void Function(String conversationId)? onContinueChat;
 
   /// When given, the entry can be deleted from here. Called once the person has
   /// confirmed; the page closes afterwards.
@@ -386,22 +395,179 @@ class _SessionDetailPageState extends State<SessionDetailPage> {
   }
 
   Widget _chatAboutButton(BuildContext context) {
+    final existing = widget.existingChat;
+    final canContinue = existing != null && widget.onContinueChat != null;
     return Tooltip(
-      message: 'Start a conversation with Sol about this entry',
+      message: canContinue
+          ? 'Continue your last chat about this entry, or start a new one'
+          : 'Start a conversation with Sol about this entry',
       child: FilledButton.tonalIcon(
         key: const ValueKey('chat-about-entry'),
-        onPressed: () => widget.onChatAbout!(session),
+        onPressed: canContinue
+            ? () => _showJournalChatChoiceSheet(context, existing)
+            : () => widget.onChatAbout!(session),
         style: FilledButton.styleFrom(
           backgroundColor: const Color(0xFFFFEAE1),
           foregroundColor: const Color(0xFFA53C17),
         ),
-        icon: const Icon(Icons.chat_bubble_outline_rounded, size: 17),
-        label: const Text(
-          'Chat about it',
-          style: TextStyle(fontWeight: FontWeight.w800),
+        icon: Icon(
+          canContinue
+              ? Icons.forum_outlined
+              : Icons.chat_bubble_outline_rounded,
+          size: 17,
+        ),
+        label: Text(
+          canContinue ? 'Continue last chat' : 'Chat about it',
+          style: const TextStyle(fontWeight: FontWeight.w800),
         ),
       ),
     );
+  }
+
+  Future<void> _showJournalChatChoiceSheet(
+    BuildContext context,
+    ChatConversationRecord existing,
+  ) async {
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: const Color(0xFFFFFDF7),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (sheetCtx) => SafeArea(
+        key: const ValueKey('journal-chat-choice-sheet'),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 36,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: const Color(0x337D4E1D),
+                    borderRadius: BorderRadius.circular(99),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              const Text(
+                'You already talked about this',
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w800,
+                  color: Color(0xFF3A3125),
+                ),
+              ),
+              const SizedBox(height: 10),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFFF6E7),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: const Color(0x28B56E27)),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            existing.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w800,
+                              color: Color(0xFF46382A),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          existing.dateStr,
+                          style: const TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w600,
+                            color: Color(0xFF8B7A67),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      existing.preview,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        height: 1.35,
+                        color: Color(0xFF6B5D4D),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton.icon(
+                  key: const ValueKey('journal-chat-continue'),
+                  onPressed: () => Navigator.of(sheetCtx).pop('continue'),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: const Color(0xFFD9643A),
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(vertical: 13),
+                  ),
+                  icon: const Icon(Icons.forum_outlined, size: 18),
+                  label: const Text(
+                    'Continue last chat',
+                    style: TextStyle(fontWeight: FontWeight.w800),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 10),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  key: const ValueKey('journal-chat-start-new'),
+                  onPressed: () => Navigator.of(sheetCtx).pop('new'),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: const Color(0xFF7D4E1D),
+                    side: const BorderSide(color: Color(0x45B56E27)),
+                    padding: const EdgeInsets.symmetric(vertical: 13),
+                  ),
+                  icon: const Icon(Icons.add_comment_outlined, size: 18),
+                  label: const Text(
+                    'Start a new chat',
+                    style: TextStyle(fontWeight: FontWeight.w800),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 10),
+              const Text(
+                'Any earlier chats about this entry stay in your Chat history.',
+                style: TextStyle(
+                  fontSize: 12,
+                  color: Color(0xFF8B7A67),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (!mounted || choice == null) return;
+    if (choice == 'continue') {
+      widget.onContinueChat!(existing.id);
+    } else if (choice == 'new') {
+      widget.onChatAbout!(session);
+    }
   }
 
   /// Offers to keep something from this entry as a moment: no model involved, so it cannot fail.

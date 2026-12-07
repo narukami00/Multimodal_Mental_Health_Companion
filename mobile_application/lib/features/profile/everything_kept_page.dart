@@ -82,7 +82,7 @@ class EverythingKeptPage extends StatelessWidget {
     final entries = sessionController.sessions.length;
     final conversations = [
       for (final c in chatController?.conversations ?? const [])
-        if (c.hasUserMessage) c,
+        if (c.isPersistent) c,
     ];
     final notes = conversations.where((c) => c.hasSummary).length;
     final kept = moments?.confirmed.length ?? 0;

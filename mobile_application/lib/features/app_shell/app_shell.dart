@@ -692,10 +692,16 @@ class _AppShellState extends State<AppShell> {
               ),
               JournalPage(
                 sessionController: widget.sessionController,
+                latestChatForSession:
+                    _chatController.latestConversationForJournal,
                 onChatAbout: (session) {
                   final seed = JournalChatSeed.fromSession(session);
                   if (seed == null) return;
                   _openChat(context, startNew: true, journalSeed: seed);
+                },
+                onContinueChat: (conversationId) {
+                  _chatController.switchConversation(conversationId);
+                  _openChat(context, startNew: false);
                 },
               ),
               InsightsPage(
@@ -877,7 +883,10 @@ class _AppShellState extends State<AppShell> {
     JournalChatSeed? journalSeed,
   }) {
     if (startNew) {
-      _chatController.startNewConversation();
+      _chatController.startNewConversation(
+        journalSessionId: journalSeed?.sessionId,
+        initialTitle: journalSeed?.journalText,
+      );
     }
     Navigator.of(context).push(
       MaterialPageRoute<void>(

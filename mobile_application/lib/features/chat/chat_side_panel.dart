@@ -132,7 +132,7 @@ class _ChatSidePanelState extends State<ChatSidePanel> {
           builder: (context, _) {
             final records = [
               for (final r in widget.chatController.conversations)
-                if (r.hasUserMessage) r,
+                if (r.isPersistent) r,
             ];
             final hasQuery = _query.trim().isNotEmpty;
             final visible = <({

@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:solace_mobile/core/models/chat_conversation_record.dart';
+import 'package:solace_mobile/core/models/chat_message_record.dart';
 import 'package:solace_mobile/core/models/emotion_result.dart';
 import 'package:solace_mobile/core/models/journal_chat_seed.dart';
 import 'package:solace_mobile/core/models/session_input.dart';
@@ -296,6 +298,135 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byKey(const ValueKey('chat-about-entry')), findsNothing);
+    });
+
+    testWidgets(
+      'shows Continue last chat when a linked conversation exists and offers Continue or Start a new chat',
+      (tester) async {
+        final controller = SessionController(
+          repository: InMemorySessionRepository(),
+          emotionAnalyzer: const MockEmotionAnalyzer(),
+        );
+        final saved = await controller.saveSession(
+          mode: CaptureMode.text,
+          text: 'Replaying that awkward meeting all evening.',
+          mood: 'Wobbly',
+        );
+        final existing = ChatConversationRecord(
+          id: 'conv_latest',
+          title: 'Replaying that awkward meeting...',
+          createdAt: DateTime.now().subtract(const Duration(minutes: 10)),
+          updatedAt: DateTime.now().subtract(const Duration(minutes: 5)),
+          journalSessionId: saved.id,
+          messages: [
+            ChatMessageRecord(
+              id: 'm1',
+              isUser: false,
+              text: 'That meeting clearly stuck with you. What moment keeps replaying?',
+              timestamp: DateTime.now().subtract(const Duration(minutes: 5)),
+            ),
+          ],
+        );
+
+        String? continuedId;
+        SessionRecord? startedNew;
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.light(),
+            home: SessionDetailPage(
+              session: saved,
+              existingChat: existing,
+              onContinueChat: (id) => continuedId = id,
+              onChatAbout: (s) => startedNew = s,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Continue last chat'), findsOneWidget);
+        await tester.tap(find.byKey(const ValueKey('chat-about-entry')));
+        await tester.pumpAndSettle();
+
+        expect(
+          find.byKey(const ValueKey('journal-chat-choice-sheet')),
+          findsOneWidget,
+        );
+        expect(find.text('You already talked about this'), findsOneWidget);
+
+        // Choose "Continue last chat"
+        await tester.tap(find.byKey(const ValueKey('journal-chat-continue')));
+        await tester.pumpAndSettle();
+        expect(continuedId, 'conv_latest');
+        expect(startedNew, isNull);
+
+        // Re-open sheet and choose "Start a new chat"
+        await tester.tap(find.byKey(const ValueKey('chat-about-entry')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey('journal-chat-start-new')));
+        await tester.pumpAndSettle();
+        expect(startedNew?.id, saved.id);
+      },
+    );
+  });
+
+  group('ChatController journal-linked persistence and latest lookup', () {
+    test('persists Sol-opened journal chat, prunes empty draft, and returns latest of multiple chats',
+        () async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      final chat = ChatController(preferences: prefs);
+      await chat.load();
+
+      // 1. Offline bounce (zero messages) is pruned and not returned.
+      chat.startNewConversation(
+        journalSessionId: 'journal_1',
+        initialTitle: 'Offline bounce note',
+      );
+      chat.pruneEmptyConversations();
+      expect(chat.latestConversationForJournal('journal_1'), isNull);
+
+      // 2. First Sol-opened journal chat (only Sol spoke so far) survives prune & reload.
+      final first = chat.startNewConversation(
+        journalSessionId: 'journal_1',
+        initialTitle: 'Heavy evening after work',
+      );
+      await chat.addMessage(
+        ChatMessageRecord(
+          id: 'sol_1',
+          isUser: false,
+          text: 'Sounds like work took a lot out of you today.',
+          timestamp: DateTime.now(),
+        ),
+      );
+      chat.pruneEmptyConversations();
+      expect(chat.latestConversationForJournal('journal_1')?.id, first.id);
+
+      // Reload from prefs to verify journalSessionId & Sol-only chat persist.
+      final reloaded = ChatController(preferences: prefs);
+      await reloaded.load();
+      expect(reloaded.latestConversationForJournal('journal_1')?.id, first.id);
+
+      // 3. Second chat started from same journal becomes the latest one.
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+      final second = reloaded.startNewConversation(
+        journalSessionId: 'journal_1',
+        initialTitle: 'Heavy evening after work',
+      );
+      await reloaded.addMessage(
+        ChatMessageRecord(
+          id: 'sol_2',
+          isUser: false,
+          text: 'Coming back to that evening—what feels different now?',
+          timestamp: DateTime.now(),
+        ),
+      );
+      expect(reloaded.latestConversationForJournal('journal_1')?.id, second.id);
+      expect(reloaded.conversations.length, 2);
+
+      // Deleting the latest falls back to the earlier chat from the same journal.
+      await reloaded.deleteConversation(second.id);
+      expect(reloaded.latestConversationForJournal('journal_1')?.id, first.id);
     });
   });
 
