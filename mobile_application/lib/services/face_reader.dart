@@ -91,6 +91,7 @@ class FaceReader {
   final FaceModelRunner runner;
   final _tracker = FaceTracker();
   final _usable = <FaceFrame>[];
+  final _usableAt = <DateTime>[]; // when each usable frame was read, for the live hint
 
   static const _yunetSize = 640;
 
@@ -107,10 +108,21 @@ class FaceReader {
   void reset() {
     _tracker.reset();
     _usable.clear();
+    _usableAt.clear();
   }
 
   /// The 1,400 numbers for everything read so far, or null when fewer than 3 frames were usable.
   Float32List? pooled() => poolFace(_usable);
+
+  /// The 1,400 numbers for the usable frames of the last [within] only (for a live hint), or null when too few.
+  Float32List? pooledRecent({Duration within = const Duration(seconds: 5), DateTime? now}) {
+    final since = (now ?? DateTime.now()).subtract(within);
+    final recent = <FaceFrame>[
+      for (var i = 0; i < _usable.length; i++)
+        if (!_usableAt[i].isBefore(since)) _usable[i],
+    ];
+    return poolFace(recent);
+  }
 
   Future<void> close() => runner.close();
 
@@ -186,6 +198,7 @@ class FaceReader {
 
     final usable = frameUsable(tracked: pick.tracked, mediaPipeOk: mediaPipeOk, faceHeight: face.h, yaw: yaw, pitch: pitch);
     if (usable) {
+      _usableAt.add(DateTime.now());
       _usable.add(FaceFrame(
         usable: true,
         logits: Float32List.fromList(b0.sublist(0, 8)),

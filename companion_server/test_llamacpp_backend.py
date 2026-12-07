@@ -6,6 +6,7 @@ Run: python -m pytest test_llamacpp_backend.py
 """
 import json
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from typing import Any, Dict, List
 
@@ -14,6 +15,9 @@ import pytest
 import llm_service
 from llm_service import LLAMACPP_URL_ENV, LlmService
 
+# The built-in model needs PyTorch/Transformers; a lightweight CI install has neither.
+needs_builtin = pytest.mark.skipif(not llm_service._HAS_TORCH_HF, reason="built-in model dependencies not installed")
+
 MESSAGES = [{"role": "system", "content": "be kind"}, {"role": "user", "content": "hello"}]
 
 
@@ -21,6 +25,7 @@ class FakeLlamaServer:
     def __init__(self, pieces: List[str], health: str = "ok") -> None:
         self.pieces, self.health = pieces, health
         self.requests: List[Dict[str, Any]] = []
+        self.fail_posts = 0  # the next this-many completions answer HTTP 500
         outer = self
 
         class Handler(BaseHTTPRequestHandler):
@@ -38,6 +43,12 @@ class FakeLlamaServer:
             def do_POST(self):
                 size = int(self.headers.get("Content-Length", 0))
                 outer.requests.append(json.loads(self.rfile.read(size)))
+                if outer.fail_posts > 0:
+                    outer.fail_posts -= 1
+                    self.send_response(500)
+                    self.send_header("Content-Length", "0")
+                    self.end_headers()
+                    return
                 self.send_response(200)
                 self.send_header("Content-Type", "text/event-stream")
                 self.end_headers()
@@ -110,6 +121,7 @@ def test_a_server_whose_model_is_not_loaded_is_not_used(fake, monkeypatch):
     assert llm.initialize() is False and llm._llama_url is None
 
 
+@needs_builtin
 def test_a_server_that_goes_away_hands_over_to_the_built_in_model(fake, monkeypatch):
     monkeypatch.setenv("SOLACE_LLM_BACKEND", "llamacpp")
     server = fake(["unused"])
@@ -124,9 +136,10 @@ def test_a_server_that_goes_away_hands_over_to_the_built_in_model(fake, monkeypa
     monkeypatch.setattr(llm, "_initialize_ct2", builtin)
     monkeypatch.setattr(llm, "_generate_ct2", lambda *a, **k: iter(["from the built-in model"]))
     assert "".join(llm.generate_stream(MESSAGES)) == "from the built-in model"
-    assert llm.backend == "ctranslate2" and llm._llama_url is None
+    assert llm.backend == "ctranslate2" and llm._llama_url is not None  # the URL is kept; the cooldown decides when to retry
 
 
+@needs_builtin
 def test_the_default_is_still_the_built_in_model_when_no_server_is_running(monkeypatch):
     monkeypatch.delenv("SOLACE_LLM_BACKEND", raising=False)
     monkeypatch.setenv(LLAMACPP_URL_ENV, "http://127.0.0.1:9")  # nothing listens here
@@ -134,3 +147,28 @@ def test_the_default_is_still_the_built_in_model_when_no_server_is_running(monke
     monkeypatch.setattr(llm, "_initialize_ct2", lambda: (setattr(llm, "backend", "ctranslate2"), setattr(llm, "_is_ready", True)))
     assert llm.initialize() is True and llm.backend == "ctranslate2"
     assert llm_service.DEFAULT_LLAMACPP_URL.startswith("http://127.0.0.1")
+
+
+def test_a_failure_before_the_first_token_uses_the_built_in_model_for_a_cooldown_then_llama_again(fake, monkeypatch):
+    # Needs no torch: the built-in model is stood in for, so this runs in a lightweight install too.
+    monkeypatch.setenv("SOLACE_LLM_BACKEND", "llamacpp")
+    monkeypatch.setattr(llm_service, "LLAMACPP_RETRY_COOLDOWN_S", 0.2)
+    server = fake(["back ", "on llama"])
+    llm = LlmService()
+    assert llm.initialize() is True and llm.backend == "llamacpp"
+
+    def builtin(t0):
+        llm._ct2_generator = object()
+        llm.backend, llm._is_ready = "ctranslate2", True
+        return True
+
+    monkeypatch.setattr(llm, "_initialize_builtin", builtin)
+    monkeypatch.setattr(llm, "_generate_ct2", lambda *a, **k: iter(["built-in "]))
+    server.fail_posts = 1
+    assert "".join(llm.generate_stream(MESSAGES)) == "built-in "  # the failed request
+    assert llm._llama_url == server.url  # not switched off for good
+    assert "".join(llm.generate_stream(MESSAGES)) == "built-in "  # inside the cooldown llama.cpp is not asked
+    assert len(server.requests) == 1
+    time.sleep(0.3)
+    assert "".join(llm.generate_stream(MESSAGES)) == "back on llama"  # after the cooldown it is tried again
+    assert len(server.requests) == 2

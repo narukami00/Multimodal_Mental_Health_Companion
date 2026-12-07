@@ -36,7 +36,9 @@ abstract final class Moods {
         'upbeat' => 'Bright',
         'calm or content' => 'Steady',
         'low or tired' => 'Tender',
+        'tired or low' => 'Tender',
         'tense or upset' => 'Wobbly',
+        'excited or upbeat' => 'Bright',
         'even' || 'neutral' => 'Quiet',
         _ => null,
       };

@@ -9,4 +9,7 @@ abstract interface class SessionRepository {
 
   /// Removes one entry. Removing one that is not there is not an error.
   Future<void> delete(String id);
+
+  /// Removes several entries in one write. Ids that are not there are ignored.
+  Future<void> deleteMany(Iterable<String> ids);
 }

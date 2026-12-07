@@ -154,6 +154,8 @@ void main() {
         tokenProvider: ({required forceRefresh}) async =>
             uid == null ? null : 'token-$uid',
         userId: () => uid,
+        emotionConsentGranted: () => true,
+        faceConsentGranted: () => true,
         transport:
             ({
               required method,

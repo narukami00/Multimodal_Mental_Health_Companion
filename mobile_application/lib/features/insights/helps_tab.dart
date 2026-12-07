@@ -75,7 +75,10 @@ class HelpsTab extends StatelessWidget {
           suggestionController.history,
           suggestionController.library,
         );
-        final progress = helpsProgress(suggestionController.history, suggestionController.library);
+        final progress = helpsProgress(
+          suggestionController.history,
+          suggestionController.library,
+        );
         final invitation = _invitation();
         final guided = _guided();
         if (kinds.isEmpty) {
@@ -92,18 +95,42 @@ class HelpsTab extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Nothing to say yet, and that is fine',
-                      style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: insightInk),
+                      'Nothing to say yet',
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
+                        color: insightInk,
+                      ),
                     ),
                     SizedBox(height: 4),
                     Text(
-                      'It fills in by itself, in three steps:',
-                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: insightSoft),
+                      'It fills in by itself:',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: insightSoft,
+                      ),
                     ),
                     SizedBox(height: 16),
-                    _Step(n: 1, icon: Icons.lightbulb_outline_rounded, title: 'Try an idea', sub: 'From Today, or ask for one above.'),
-                    _Step(n: 2, icon: Icons.sentiment_satisfied_alt_rounded, title: 'Say how you feel after', sub: 'One tap on a mood word.'),
-                    _Step(n: 3, icon: Icons.auto_graph_rounded, title: 'After three tries of a kind', sub: 'Then what lifted you shows up here.', last: true),
+                    _Step(
+                      n: 1,
+                      icon: Icons.lightbulb_outline_rounded,
+                      title: 'Try an idea',
+                      sub: 'From Today, or ask for one above.',
+                    ),
+                    _Step(
+                      n: 2,
+                      icon: Icons.sentiment_satisfied_alt_rounded,
+                      title: 'Say how you feel after',
+                      sub: 'One tap on a mood word.',
+                    ),
+                    _Step(
+                      n: 3,
+                      icon: Icons.auto_graph_rounded,
+                      title: 'After three tries',
+                      sub: 'Then what lifted you shows here.',
+                      last: true,
+                    ),
                   ],
                 ),
               ),
@@ -129,8 +156,8 @@ class HelpsTab extends StatelessWidget {
             const Padding(
               padding: EdgeInsets.fromLTRB(6, 4, 6, 0),
               child: Text(
-                'This is what you reported after trying things. It is not proof '
-                'that one thing caused the other.',
+                'What you reported after trying things. Not proof that one thing '
+                'caused another.',
                 style: TextStyle(
                   fontSize: 11.5,
                   fontWeight: FontWeight.w600,
@@ -150,8 +177,13 @@ class HelpsTab extends StatelessWidget {
   Widget? _guided() {
     final start = ideaActions?.startGuided;
     if (start == null) return null;
-    if (suggestionController.doingNow(now: (clock ?? DateTime.now)()) != null) return null;
-    final guided = [for (final a in suggestionController.library) if (a.guide != null) a];
+    if (suggestionController.doingNow(now: (clock ?? DateTime.now)()) != null) {
+      return null;
+    }
+    final guided = [
+      for (final a in suggestionController.library)
+        if (a.guide != null) a,
+    ];
     if (guided.isEmpty) return null;
     return GuidedExercisesCard(activities: guided, onStart: start);
   }
@@ -162,9 +194,17 @@ class HelpsTab extends StatelessWidget {
     if (actions == null) return null;
     final now = (clock ?? DateTime.now)();
     final doing = suggestionController.doingNow(now: now);
-    final doingActivity = doing == null ? null : suggestionController.activityFor(doing.activityId);
-    final tries = suggestionController.history.where((record) => record.done == true).length;
-    final scene = IdeaScene.from(now: now, moodScores: moodScores, tries: tries);
+    final doingActivity = doing == null
+        ? null
+        : suggestionController.activityFor(doing.activityId);
+    final tries = suggestionController.history
+        .where((record) => record.done == true)
+        .length;
+    final scene = IdeaScene.from(
+      now: now,
+      moodScores: moodScores,
+      tries: tries,
+    );
     if (doing != null && doingActivity != null) {
       return IdeasInvitationCard(
         scene: scene,
@@ -193,14 +233,9 @@ class _KindCard extends StatelessWidget {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Container(
-                width: 36,
-                height: 36,
-                decoration: BoxDecoration(
-                  color: const Color(0xFFFFF3DC),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Icon(_icon(kind.type), size: 19, color: const Color(0xFFB57A12)),
+              Padding(
+                padding: const EdgeInsets.only(top: 1),
+                child: Icon(_icon(kind.type), size: 20, color: insightMuted),
               ),
               const SizedBox(width: 12),
               Expanded(child: InsightBody(kind.text, strong: true)),
@@ -212,9 +247,11 @@ class _KindCard extends StatelessWidget {
             spacing: 6,
             runSpacing: 6,
             children: [
-              for (var i = 0; i < kind.lighter; i++) _dot(const Color(0xFFFFB534)),
+              for (var i = 0; i < kind.lighter; i++)
+                _dot(const Color(0xFFFFB534)),
               for (var i = 0; i < kind.same; i++) _dot(const Color(0xFFD9CBB0)),
-              for (var i = 0; i < kind.heavier; i++) _dot(const Color(0xFFB4ADD6)),
+              for (var i = 0; i < kind.heavier; i++)
+                _dot(const Color(0xFFB4ADD6)),
             ],
           ),
           const SizedBox(height: 8),
@@ -256,7 +293,11 @@ class _Key extends StatelessWidget {
       const SizedBox(width: 4),
       Text(
         label,
-        style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: insightSoft),
+        style: const TextStyle(
+          fontSize: 10.5,
+          fontWeight: FontWeight.w700,
+          color: insightSoft,
+        ),
       ),
     ],
   );
@@ -264,7 +305,13 @@ class _Key extends StatelessWidget {
 
 /// One step of how the tab fills up: a numbered icon on a thread, with a title and a line under it.
 class _Step extends StatelessWidget {
-  const _Step({required this.n, required this.icon, required this.title, required this.sub, this.last = false});
+  const _Step({
+    required this.n,
+    required this.icon,
+    required this.title,
+    required this.sub,
+    this.last = false,
+  });
 
   final int n;
   final IconData icon;
@@ -282,13 +329,20 @@ class _Step extends StatelessWidget {
             width: 40,
             child: Column(
               children: [
-                Container(
-                  width: 38,
-                  height: 38,
-                  decoration: const BoxDecoration(shape: BoxShape.circle, color: Color(0xFFFFF0CC)),
-                  child: Icon(icon, size: 19, color: const Color(0xFFB57A12)),
+                SizedBox(
+                  height: 30,
+                  child: Center(
+                    child: Icon(icon, size: 22, color: const Color(0xFFB57A12)),
+                  ),
                 ),
-                if (!last) Expanded(child: Container(width: 2, margin: const EdgeInsets.symmetric(vertical: 4), color: const Color(0xFFF0E2C0))),
+                if (!last)
+                  Expanded(
+                    child: Container(
+                      width: 2,
+                      margin: const EdgeInsets.symmetric(vertical: 4),
+                      color: const Color(0xFFF0E2C0),
+                    ),
+                  ),
               ],
             ),
           ),
@@ -299,9 +353,24 @@ class _Step extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('$n. $title', style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800, color: insightInk)),
+                  Text(
+                    '$n. $title',
+                    style: const TextStyle(
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w800,
+                      color: insightInk,
+                    ),
+                  ),
                   const SizedBox(height: 2),
-                  Text(sub, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: insightSoft, height: 1.35)),
+                  Text(
+                    sub,
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                      color: insightSoft,
+                      height: 1.35,
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -312,8 +381,8 @@ class _Step extends StatelessWidget {
   }
 }
 
-/// Every kind of activity with three dots: one filled per try that has a before and an after, up to the
-/// three it waits for. Shows what is still missing instead of leaving the tab blank.
+/// Every kind of activity with a 3-segment progress bar: filled once per try with both before and after
+/// mood words, up to the three tries needed to surface what helped.
 class _ProgressGrid extends StatelessWidget {
   const _ProgressGrid({required this.progress});
 
@@ -321,57 +390,199 @@ class _ProgressGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final readyCount = ActivityType.values
+        .where((t) => (progress[t] ?? 0) >= 3)
+        .length;
     return InsightCard(
       key: const ValueKey('helps-progress'),
-      child: Wrap(
-        alignment: WrapAlignment.spaceEvenly,
-        spacing: 12,
-        runSpacing: 14,
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          for (final type in ActivityType.values)
-            SizedBox(
-              width: 88,
-              child: Column(
-                children: [
-                  SizedBox(
-                    width: 52,
-                    height: 52,
-                    child: ActivityArt(type: type, animate: false, progress: 0.3, circle: true),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(_label(type), textAlign: TextAlign.center, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: insightInk)),
-                  const SizedBox(height: 4),
-                  Row(
-                    key: ValueKey('progress-${type.name}'),
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      for (var i = 0; i < 3; i++)
-                        Container(
-                          width: 9,
-                          height: 9,
-                          margin: const EdgeInsets.symmetric(horizontal: 2),
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: i < (progress[type] ?? 0) ? const Color(0xFFFFB534) : const Color(0xFFEDE4CF),
-                          ),
-                        ),
-                    ],
-                  ),
-                ],
+          Row(
+            children: [
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Try any kind 3 times',
+                      style: TextStyle(
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w800,
+                        color: insightInk,
+                      ),
+                    ),
+                    SizedBox(height: 2),
+                    Text(
+                      'Unlocks what tends to lift you',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: insightSoft,
+                      ),
+                    ),
+                  ],
+                ),
               ),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
+                decoration: BoxDecoration(
+                  color: readyCount > 0
+                      ? const Color(0xFFFFF3D6)
+                      : const Color(0xFFF5EFE2),
+                  borderRadius: BorderRadius.circular(99),
+                ),
+                child: Text(
+                  '$readyCount/${ActivityType.values.length} ready',
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w800,
+                    color: readyCount > 0
+                        ? const Color(0xFF9C6615)
+                        : insightSoft,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          const Divider(height: 1, color: insightLine),
+          const SizedBox(height: 6),
+          for (var idx = 0; idx < ActivityType.values.length; idx++) ...[
+            if (idx > 0) const Divider(height: 1, color: insightLine),
+            _ProgressRow(
+              type: ActivityType.values[idx],
+              label: _label(ActivityType.values[idx]),
+              count: progress[ActivityType.values[idx]] ?? 0,
             ),
+          ],
         ],
       ),
     );
   }
 
   static String _label(ActivityType type) => switch (type) {
-        ActivityType.movement => 'Move',
-        ActivityType.social => 'Connect',
-        ActivityType.creative => 'Create',
-        ActivityType.nature => 'Outside',
-        ActivityType.mindfulness => 'Pause',
-        ActivityType.learning => 'Learn',
-        ActivityType.productivity => 'Small task',
-      };
+    ActivityType.movement => 'Move',
+    ActivityType.social => 'Connect',
+    ActivityType.creative => 'Create',
+    ActivityType.nature => 'Outside',
+    ActivityType.mindfulness => 'Pause',
+    ActivityType.learning => 'Learn',
+    ActivityType.productivity => 'Small task',
+  };
+}
+
+class _ProgressRow extends StatelessWidget {
+  const _ProgressRow({
+    required this.type,
+    required this.label,
+    required this.count,
+  });
+
+  final ActivityType type;
+  final String label;
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    final ready = count >= 3;
+    final clamped = count.clamp(0, 3);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 36,
+            height: 36,
+            child: ActivityArt(
+              type: type,
+              animate: false,
+              progress: 0.3,
+              circle: true,
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  label,
+                  style: const TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w800,
+                    color: insightInk,
+                  ),
+                ),
+                const SizedBox(height: 5),
+                Row(
+                  key: ValueKey('progress-${type.name}'),
+                  children: [
+                    for (var i = 0; i < 3; i++) ...[
+                      if (i > 0) const SizedBox(width: 4),
+                      Expanded(
+                        child: Container(
+                          height: 6,
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(99),
+                            color: i < clamped
+                                ? (ready
+                                      ? const Color(0xFF4B9E68)
+                                      : const Color(0xFFFFB534))
+                                : const Color(0xFFEDE4CF),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 12),
+          if (ready)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              decoration: BoxDecoration(
+                color: const Color(0xFFE6F4EB),
+                borderRadius: BorderRadius.circular(99),
+              ),
+              child: const Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.check_rounded, size: 13, color: Color(0xFF2E7D4F)),
+                  SizedBox(width: 3),
+                  Text(
+                    'Ready',
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w800,
+                      color: Color(0xFF2E7D4F),
+                    ),
+                  ),
+                ],
+              ),
+            )
+          else
+            SizedBox(
+              width: 44,
+              child: Text(
+                '$clamped/3',
+                textAlign: TextAlign.right,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w800,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                  color: clamped > 0 ? const Color(0xFFB57A12) : insightMuted,
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
 }

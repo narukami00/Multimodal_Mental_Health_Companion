@@ -4,7 +4,9 @@ import '../../domain/personalization/personal_calibration.dart';
 
 import '../../core/constants/moods.dart';
 import '../../core/models/emotion_result.dart';
+import '../../core/models/face_now.dart';
 import '../../core/models/session_record.dart';
+import '../camera/face_hint.dart';
 
 /// The emotional breakdown of one journal entry, drawn from what the model
 /// actually returned: how heavy or light it read, how much energy, which
@@ -28,7 +30,8 @@ class EmotionReadingCard extends StatelessWidget {
   final MoodReview? review;
   final MoodProvenance? provenance;
   final String? userPickedMood;
-  final ValueChanged<({MoodReviewStatus status, String? correctedMood})>? onReview;
+  final ValueChanged<({MoodReviewStatus status, String? correctedMood})>?
+  onReview;
 
   static const _ink = Color(0xFF3A3125);
   static const _soft = Color(0xFF8A7A61);
@@ -49,7 +52,9 @@ class EmotionReadingCard extends StatelessWidget {
     if (feeling == null || r.tier == null) {
       return 'Nothing strong stood out: mostly even';
     }
-    return r.tier == 'clear' ? 'This entry $verb $feeling' : 'This entry might have $verb $feeling';
+    return r.tier == 'clear'
+        ? 'This entry $verb $feeling'
+        : 'This entry might have $verb $feeling';
   }
 
   /// "your voice, your words and your face" from the signals the model used.
@@ -69,15 +74,15 @@ class EmotionReadingCard extends StatelessWidget {
   static String plainFeeling(String cls) => _plain(cls);
 
   static String _plain(String cls) => switch (cls) {
-        'neutral' => 'Neutral',
-        'happy' => 'Happy',
-        'sad' => 'Sad',
-        'angry' => 'Angry',
-        'fear' => 'Afraid',
-        'disgust' => 'Disgusted',
-        'surprise' => 'Surprised',
-        _ => cls,
-      };
+    'neutral' => 'Neutral',
+    'happy' => 'Happy',
+    'sad' => 'Sad',
+    'angry' => 'Angry',
+    'fear' => 'Afraid',
+    'disgust' => 'Disgusted',
+    'surprise' => 'Surprised',
+    _ => cls,
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -94,20 +99,47 @@ class EmotionReadingCard extends StatelessWidget {
         color: const Color(0xFFFFFDF6),
         borderRadius: BorderRadius.circular(24),
         border: Border.all(color: const Color(0x4DE2C185)),
-        boxShadow: const [BoxShadow(color: Color(0x1F96641E), blurRadius: 24, offset: Offset(0, 12))],
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x1F96641E),
+            blurRadius: 24,
+            offset: Offset(0, 12),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('HOW THIS ENTRY READ',
-              style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1.2, color: Color(0xFF9C8B72))),
+          const Text(
+            'HOW THIS ENTRY READ',
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w800,
+              letterSpacing: 1.2,
+              color: Color(0xFF9C8B72),
+            ),
+          ),
           const SizedBox(height: 7),
-          Text(headline(r),
-              key: const ValueKey('reading-headline'),
-              style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: _ink, height: 1.25)),
+          Text(
+            headline(r),
+            key: const ValueKey('reading-headline'),
+            style: const TextStyle(
+              fontSize: 22,
+              fontWeight: FontWeight.w800,
+              color: _ink,
+              height: 1.25,
+            ),
+          ),
           const SizedBox(height: 6),
-          Text('A guess from ${basedOn(r.pattern)}, not a verdict. Only you know how you felt.',
-              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: _soft, height: 1.45)),
+          Text(
+            'A guess from ${basedOn(r.pattern)}, not a verdict. Only you know how you felt.',
+            style: const TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: _soft,
+              height: 1.45,
+            ),
+          ),
           if (lv != null) ...[
             const SizedBox(height: 18),
             _Split(
@@ -132,9 +164,37 @@ class EmotionReadingCard extends StatelessWidget {
               ],
             ),
           ],
+          if (r.faceClasses != null ||
+              r.faceValenceProbs != null ||
+              r.faceMood != null) ...[
+            const SizedBox(height: 14),
+            FaceMoodRow(
+              face: FaceNow.fromParts(
+                valence: r.faceValenceProbs,
+                arousal: r.faceArousalProbs,
+                classes: r.faceClasses,
+                mood: r.faceMood,
+              ),
+            ),
+            const SizedBox(height: 4),
+            const Text(
+              'Faces are hard to read and often wrong. Take this lightly.',
+              key: ValueKey('reading-face-caveat'),
+              style: TextStyle(
+                fontSize: 11.5,
+                height: 1.35,
+                fontWeight: FontWeight.w600,
+                color: _soft,
+              ),
+            ),
+          ],
           if (classes.isNotEmpty) ...[
             const SizedBox(height: 14),
-            FeelingsSection(classes: r.classes!, fromVoice: (r.pattern ?? '').contains('A'), startOpen: true),
+            FeelingsSection(
+              classes: r.classes!,
+              fromVoice: (r.pattern ?? '').contains('A'),
+              startOpen: true,
+            ),
           ],
           if (provenance != null || onReview != null) ...[
             const SizedBox(height: 14),
@@ -168,7 +228,8 @@ class _ReadingReviewSection extends StatefulWidget {
   final MoodProvenance? provenance;
   final String? userPickedMood;
   final PersonalPatternProfile? personalization;
-  final ValueChanged<({MoodReviewStatus status, String? correctedMood})>? onReview;
+  final ValueChanged<({MoodReviewStatus status, String? correctedMood})>?
+  onReview;
 
   @override
   State<_ReadingReviewSection> createState() => _ReadingReviewSectionState();
@@ -191,7 +252,7 @@ class _ReadingReviewSectionState extends State<_ReadingReviewSection> {
       return 'You confirmed this reading';
     }
     if (r != null && r.status == MoodReviewStatus.accepted && !matchesCurrent) {
-      return 'Newer model estimate (previous confirmation was for an earlier reading)';
+      return 'Newer estimate, not yet confirmed';
     }
     if (r != null && r.status == MoodReviewStatus.skipped && matchesCurrent) {
       return 'Review skipped — model estimate';
@@ -222,7 +283,8 @@ class _ReadingReviewSectionState extends State<_ReadingReviewSection> {
         alreadyReviewed && r?.status != MoodReviewStatus.skipped;
     final calibration = widget.personalization?.calibrationFor(widget.reading);
     final orderedMoods =
-        widget.personalization?.rankedMoodChoices(widget.reading) ?? Moods.values;
+        widget.personalization?.rankedMoodChoices(widget.reading) ??
+        Moods.values;
 
     const sage = Color(0xFF3F9A7C);
     const ink = Color(0xFF3A3125);
@@ -248,24 +310,16 @@ class _ReadingReviewSectionState extends State<_ReadingReviewSection> {
         children: [
           Row(
             children: [
-              Container(
-                width: 28,
-                height: 28,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: isConfirmedOrCorrected
-                      ? sage.withValues(alpha: 0.16)
-                      : const Color(0x28FFB534),
-                ),
-                child: Icon(
-                  isConfirmedOrCorrected
-                      ? Icons.check_rounded
-                      : Icons.tune_rounded,
-                  size: 16,
-                  color: isConfirmedOrCorrected ? sage : const Color(0xFF9C6615),
-                ),
+              Icon(
+                isConfirmedOrCorrected
+                    ? Icons.check_rounded
+                    : Icons.tune_rounded,
+                size: 19,
+                color: isConfirmedOrCorrected
+                    ? sage
+                    : const Color(0xFF9C6615),
               ),
-              const SizedBox(width: 10),
+              const SizedBox(width: 9),
               Expanded(
                 child: Text(
                   _provenanceLabel(),
@@ -273,16 +327,23 @@ class _ReadingReviewSectionState extends State<_ReadingReviewSection> {
                   style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w800,
-                    color: isConfirmedOrCorrected ? const Color(0xFF235342) : ink,
+                    color: isConfirmedOrCorrected
+                        ? const Color(0xFF235342)
+                        : ink,
                   ),
                 ),
               ),
-              if (widget.onReview != null && alreadyReviewed && !_pickingCorrection)
+              if (widget.onReview != null &&
+                  alreadyReviewed &&
+                  !_pickingCorrection)
                 TextButton(
                   key: const ValueKey('reading-fit-change'),
                   onPressed: () => setState(() => _pickingCorrection = true),
                   style: TextButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
                     minimumSize: Size.zero,
                     tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                     backgroundColor: Colors.white.withValues(alpha: 0.85),
@@ -293,19 +354,26 @@ class _ReadingReviewSectionState extends State<_ReadingReviewSection> {
                   ),
                   child: const Text(
                     'Change',
-                    style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800),
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w800,
+                    ),
                   ),
                 ),
             ],
           ),
-          if (widget.onReview != null && (!alreadyReviewed || _pickingCorrection)) ...[
+          if (widget.onReview != null &&
+              (!alreadyReviewed || _pickingCorrection)) ...[
             const SizedBox(height: 12),
             if (!_pickingCorrection) ...[
               if (calibration != null)
                 Container(
                   key: const ValueKey('reading-personal-hint'),
                   margin: const EdgeInsets.only(bottom: 10),
-                  padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 11,
+                    vertical: 8,
+                  ),
                   decoration: BoxDecoration(
                     color: Colors.white.withValues(alpha: 0.78),
                     borderRadius: BorderRadius.circular(12),
@@ -422,7 +490,10 @@ class _ReadingReviewSectionState extends State<_ReadingReviewSection> {
                         correctedMood: null,
                       )),
                       child: const Padding(
-                        padding: EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+                        padding: EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 9,
+                        ),
                         child: Text(
                           'Skip',
                           style: TextStyle(
@@ -452,13 +523,20 @@ class _ReadingReviewSectionState extends State<_ReadingReviewSection> {
                   TextButton(
                     onPressed: () => setState(() => _pickingCorrection = false),
                     style: TextButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 2,
+                      ),
                       minimumSize: Size.zero,
                       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                     ),
                     child: const Text(
                       'Cancel',
-                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: soft),
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: soft,
+                      ),
                     ),
                   ),
                 ],
@@ -480,7 +558,10 @@ class _ReadingReviewSectionState extends State<_ReadingReviewSection> {
                         ));
                       },
                       child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 13,
+                          vertical: 8,
+                        ),
                         decoration: BoxDecoration(
                           color: calibration?.preferredMood == word
                               ? const Color(0xFFEDF7F2)
@@ -520,7 +601,10 @@ class _ReadingReviewSectionState extends State<_ReadingReviewSection> {
                       ));
                     },
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 13,
+                        vertical: 8,
+                      ),
                       decoration: BoxDecoration(
                         color: const Color(0xFFF6EFE0),
                         borderRadius: BorderRadius.circular(12),
@@ -550,7 +634,12 @@ class _ReadingReviewSectionState extends State<_ReadingReviewSection> {
 /// rough guess and shown straight away; from words alone they are very unreliable, so they sit behind a
 /// button the person chooses to press, with a stronger warning. Never hidden outright.
 class FeelingsSection extends StatefulWidget {
-  const FeelingsSection({required this.classes, required this.fromVoice, this.startOpen = false, super.key});
+  const FeelingsSection({
+    required this.classes,
+    required this.fromVoice,
+    this.startOpen = false,
+    super.key,
+  });
 
   final Map<String, double> classes;
   final bool fromVoice;
@@ -567,11 +656,12 @@ class _FeelingsSectionState extends State<FeelingsSection> {
 
   @override
   Widget build(BuildContext context) {
-    final entries = widget.classes.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
+    final entries = widget.classes.entries.toList()
+      ..sort((a, b) => b.value.compareTo(a.value));
     const soft = Color(0xFF8A7A61);
     final warning = widget.fromVoice
-        ? 'A rough guess. Spread across several feelings is normal: the model rarely picks just one.'
-        : 'From words alone these are very unreliable. Take them with a huge grain of salt: they can be plain wrong.';
+        ? 'A rough guess. Spread across feelings is normal.'
+        : 'From words alone, these are very unreliable and can be plain wrong.';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -588,29 +678,50 @@ class _FeelingsSectionState extends State<FeelingsSection> {
                     _open
                         ? 'Closest feelings'
                         : widget.fromVoice
-                            ? 'Show closest feelings (a rough guess)'
-                            : 'Show specific feelings anyway (unreliable)',
-                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: Color(0xFF3A3125)),
+                        ? 'Show closest feelings (a rough guess)'
+                        : 'Show specific feelings anyway (unreliable)',
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w800,
+                      color: Color(0xFF3A3125),
+                    ),
                   ),
                 ),
-                Icon(_open ? Icons.expand_less_rounded : Icons.expand_more_rounded, size: 20, color: soft),
+                Icon(
+                  _open ? Icons.expand_less_rounded : Icons.expand_more_rounded,
+                  size: 20,
+                  color: soft,
+                ),
               ],
             ),
           ),
         ),
         if (!_open && !widget.fromVoice)
           const Text(
-            'Specific feelings from words alone are unreliable, so they are tucked away until you ask.',
+            'Unreliable from words alone, so hidden until you ask.',
             key: ValueKey('feelings-withheld'),
-            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: soft, height: 1.4),
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: soft,
+              height: 1.4,
+            ),
           ),
         if (_open) ...[
           const SizedBox(height: 6),
-          Text(warning,
-              key: const ValueKey('feelings-warning'),
-              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFFB4651F), height: 1.4)),
+          Text(
+            warning,
+            key: const ValueKey('feelings-warning'),
+            style: const TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              color: Color(0xFFB4651F),
+              height: 1.4,
+            ),
+          ),
           const SizedBox(height: 8),
-          for (final e in entries.take(4)) _Bar(label: EmotionReadingCard._plain(e.key), value: e.value),
+          for (final e in entries.take(4))
+            _Bar(label: EmotionReadingCard._plain(e.key), value: e.value),
         ],
       ],
     );
@@ -618,7 +729,11 @@ class _FeelingsSectionState extends State<FeelingsSection> {
 }
 
 class _Split extends StatelessWidget {
-  const _Split({required this.keyName, required this.title, required this.parts});
+  const _Split({
+    required this.keyName,
+    required this.title,
+    required this.parts,
+  });
 
   final String keyName;
   final String title;
@@ -631,7 +746,14 @@ class _Split extends StatelessWidget {
       key: ValueKey(keyName),
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(title, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: Color(0xFF3A3125))),
+        Text(
+          title,
+          style: const TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w800,
+            color: Color(0xFF3A3125),
+          ),
+        ),
         const SizedBox(height: 8),
         ClipRRect(
           borderRadius: BorderRadius.circular(6),
@@ -640,7 +762,9 @@ class _Split extends StatelessWidget {
               for (final p in parts)
                 if (p.$2 > 0.001)
                   Expanded(
-                    flex: (p.$2 / (total == 0 ? 1 : total) * 1000).round().clamp(1, 1000),
+                    flex: (p.$2 / (total == 0 ? 1 : total) * 1000)
+                        .round()
+                        .clamp(1, 1000),
                     child: Container(height: 10, color: p.$3),
                   ),
             ],
@@ -654,10 +778,23 @@ class _Split extends StatelessWidget {
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Container(width: 8, height: 8, decoration: BoxDecoration(color: p.$3, shape: BoxShape.circle)),
+                  Container(
+                    width: 8,
+                    height: 8,
+                    decoration: BoxDecoration(
+                      color: p.$3,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
                   const SizedBox(width: 5),
-                  Text('${p.$1} ${(p.$2 * 100).round()}%',
-                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFF8A7A61))),
+                  Text(
+                    '${p.$1} ${(p.$2 * 100).round()}%',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: Color(0xFF8A7A61),
+                    ),
+                  ),
                 ],
               ),
           ],
@@ -679,7 +816,17 @@ class _Bar extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 7),
       child: Row(
         children: [
-          SizedBox(width: 82, child: Text(label, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: Color(0xFF3A3125)))),
+          SizedBox(
+            width: 82,
+            child: Text(
+              label,
+              style: const TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w700,
+                color: Color(0xFF3A3125),
+              ),
+            ),
+          ),
           Expanded(
             child: ClipRRect(
               borderRadius: BorderRadius.circular(5),
@@ -691,7 +838,18 @@ class _Bar extends StatelessWidget {
               ),
             ),
           ),
-          SizedBox(width: 40, child: Text('${(value * 100).round()}%', textAlign: TextAlign.right, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFF8A7A61)))),
+          SizedBox(
+            width: 40,
+            child: Text(
+              '${(value * 100).round()}%',
+              textAlign: TextAlign.right,
+              style: const TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: Color(0xFF8A7A61),
+              ),
+            ),
+          ),
         ],
       ),
     );
@@ -715,9 +873,14 @@ class NoReadingCard extends StatelessWidget {
         border: Border.all(color: const Color(0xFFF2ECDD)),
       ),
       child: const Text(
-        'No emotion reading for this entry. A reading needs the companion server running and your OK '
-        '(You tab → What Sol remembers → "Let Sol notice how I sound"). The entry itself is saved as it is.',
-        style: TextStyle(fontSize: 13.5, height: 1.5, fontWeight: FontWeight.w600, color: Color(0xFF8A7A61)),
+        'No emotion reading. It needs the companion server and your OK '
+        '(You → What Sol remembers → "Let Sol notice how I sound"). The entry is saved as written.',
+        style: TextStyle(
+          fontSize: 13.5,
+          height: 1.5,
+          fontWeight: FontWeight.w600,
+          color: Color(0xFF8A7A61),
+        ),
       ),
     );
   }

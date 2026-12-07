@@ -16,7 +16,12 @@ bool get _isTestEnvironment {
 /// into a small constellation. With none yet it is a quiet sky that says where the first one will go. The card also
 /// holds the two ways to add one: write it, or talk about it.
 class MomentsSkyCard extends StatefulWidget {
-  const MomentsSkyCard({required this.count, required this.onAdd, this.onTalk, super.key});
+  const MomentsSkyCard({
+    required this.count,
+    required this.onAdd,
+    this.onTalk,
+    super.key,
+  });
 
   /// How many moments are kept.
   final int count;
@@ -29,14 +34,20 @@ class MomentsSkyCard extends StatefulWidget {
   State<MomentsSkyCard> createState() => _MomentsSkyCardState();
 }
 
-class _MomentsSkyCardState extends State<MomentsSkyCard> with SingleTickerProviderStateMixin {
-  late final AnimationController _loop = AnimationController(vsync: this, duration: const Duration(seconds: 20));
+class _MomentsSkyCardState extends State<MomentsSkyCard>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _loop = AnimationController(
+    vsync: this,
+    duration: const Duration(seconds: 20),
+  );
   bool _running = false;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final still = _isTestEnvironment || (MediaQuery.maybeOf(context)?.disableAnimations ?? false);
+    final still =
+        _isTestEnvironment ||
+        (MediaQuery.maybeOf(context)?.disableAnimations ?? false);
     if (!still && !_running) {
       _loop.repeat();
       _running = true;
@@ -55,8 +66,12 @@ class _MomentsSkyCardState extends State<MomentsSkyCard> with SingleTickerProvid
   @override
   Widget build(BuildContext context) {
     final n = widget.count;
-    final title = n == 0 ? 'Your first star is waiting' : (n == 1 ? 'One moment kept' : '$n moments kept');
-    final sub = n == 0 ? 'A good thing, however small, becomes a light here.' : 'Each one is a light you chose to keep.';
+    final title = n == 0
+        ? 'Your first star is waiting'
+        : (n == 1 ? 'One moment kept' : '$n moments kept');
+    final sub = n == 0
+        ? 'A good thing becomes a light here.'
+        : 'Each one is a light you chose to keep.';
     return Semantics(
       container: true,
       label: '$title. $sub',
@@ -69,7 +84,8 @@ class _MomentsSkyCardState extends State<MomentsSkyCard> with SingleTickerProvid
               child: RepaintBoundary(
                 child: AnimatedBuilder(
                   animation: _loop,
-                  builder: (context, _) => CustomPaint(painter: _SkyPainter(n, _loop.value)),
+                  builder: (context, _) =>
+                      CustomPaint(painter: _SkyPainter(n, _loop.value)),
                 ),
               ),
             ),
@@ -80,25 +96,56 @@ class _MomentsSkyCardState extends State<MomentsSkyCard> with SingleTickerProvid
                 children: [
                   const Text(
                     'MOMENTS WORTH KEEPING',
-                    style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, letterSpacing: 1.3, color: Color(0xB3FFF1DA)),
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 1.3,
+                      color: Color(0xB3FFF1DA),
+                    ),
                   ),
                   const SizedBox(height: 6),
                   Text(
                     title,
-                    style: const TextStyle(fontSize: 22, height: 1.15, fontWeight: FontWeight.w800, letterSpacing: -0.4, color: Color(0xFFFFF6E6)),
+                    style: const TextStyle(
+                      fontSize: 22,
+                      height: 1.15,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -0.4,
+                      color: Color(0xFFFFF6E6),
+                    ),
                   ),
                   const SizedBox(height: 4),
-                  Text(sub, style: const TextStyle(fontSize: 13.5, height: 1.4, fontWeight: FontWeight.w600, color: Color(0xCCFFF1DA))),
+                  Text(
+                    sub,
+                    style: const TextStyle(
+                      fontSize: 13.5,
+                      height: 1.4,
+                      fontWeight: FontWeight.w600,
+                      color: Color(0xCCFFF1DA),
+                    ),
+                  ),
                   const SizedBox(height: 118),
                   Row(
                     children: [
                       Expanded(
-                        child: _SkyButton(key: const ValueKey('moment-add'), label: 'Add a moment', icon: Icons.add_rounded, filled: true, onTap: widget.onAdd),
+                        child: _SkyButton(
+                          key: const ValueKey('moment-add'),
+                          label: 'Add a moment',
+                          icon: Icons.add_rounded,
+                          filled: true,
+                          onTap: widget.onAdd,
+                        ),
                       ),
                       if (widget.onTalk != null) ...[
                         const SizedBox(width: 10),
                         Expanded(
-                          child: _SkyButton(key: const ValueKey('moment-talk'), label: 'Talk about one', icon: Icons.chat_bubble_outline_rounded, filled: false, onTap: widget.onTalk!),
+                          child: _SkyButton(
+                            key: const ValueKey('moment-talk'),
+                            label: 'Talk about one',
+                            icon: Icons.chat_bubble_outline_rounded,
+                            filled: false,
+                            onTap: widget.onTalk!,
+                          ),
                         ),
                       ],
                     ],
@@ -114,7 +161,13 @@ class _MomentsSkyCardState extends State<MomentsSkyCard> with SingleTickerProvid
 }
 
 class _SkyButton extends StatelessWidget {
-  const _SkyButton({required this.label, required this.icon, required this.filled, required this.onTap, super.key});
+  const _SkyButton({
+    required this.label,
+    required this.icon,
+    required this.filled,
+    required this.onTap,
+    super.key,
+  });
 
   final String label;
   final IconData icon;
@@ -126,7 +179,11 @@ class _SkyButton extends StatelessWidget {
     const fg = Color(0xFFFFF6E6);
     return Material(
       color: filled ? const Color(0xFFFFB534) : Colors.transparent,
-      shape: StadiumBorder(side: filled ? BorderSide.none : BorderSide(color: fg.withValues(alpha: 0.45))),
+      shape: StadiumBorder(
+        side: filled
+            ? BorderSide.none
+            : BorderSide(color: fg.withValues(alpha: 0.45)),
+      ),
       child: InkWell(
         customBorder: const StadiumBorder(),
         onTap: onTap,
@@ -137,14 +194,22 @@ class _SkyButton extends StatelessWidget {
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(icon, size: 18, color: filled ? const Color(0xFF3A2A0C) : fg),
+              Icon(
+                icon,
+                size: 18,
+                color: filled ? const Color(0xFF3A2A0C) : fg,
+              ),
               const SizedBox(width: 6),
               Flexible(
                 child: Text(
                   label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: filled ? const Color(0xFF3A2A0C) : fg),
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w800,
+                    color: filled ? const Color(0xFF3A2A0C) : fg,
+                  ),
                 ),
               ),
             ],
@@ -183,7 +248,11 @@ class _SkyPainter extends CustomPainter {
     for (var i = 0; i < 36; i++) {
       final x = bg.nextDouble() * w, y = bg.nextDouble() * h * 0.7;
       final tw = 0.3 + 0.7 * (0.5 + 0.5 * _s(t * 2 + i * 0.29));
-      canvas.drawCircle(Offset(x, y), 0.7 + bg.nextDouble() * 0.9, Paint()..color = Colors.white.withValues(alpha: 0.35 * tw));
+      canvas.drawCircle(
+        Offset(x, y),
+        0.7 + bg.nextDouble() * 0.9,
+        Paint()..color = Colors.white.withValues(alpha: 0.35 * tw),
+      );
     }
 
     // A soft glow on the horizon.
@@ -191,7 +260,13 @@ class _SkyPainter extends CustomPainter {
     canvas.drawCircle(
       glowC,
       w * 0.7,
-      Paint()..shader = RadialGradient(colors: [const Color(0xFFFFB27A).withValues(alpha: 0.5), const Color(0x00FFB27A)]).createShader(Rect.fromCircle(center: glowC, radius: w * 0.7)),
+      Paint()
+        ..shader = RadialGradient(
+          colors: [
+            const Color(0xFFFFB27A).withValues(alpha: 0.5),
+            const Color(0x00FFB27A),
+          ],
+        ).createShader(Rect.fromCircle(center: glowC, radius: w * 0.7)),
     );
 
     // The moments, as stars in the band between the words and the buttons.
@@ -199,7 +274,12 @@ class _SkyPainter extends CustomPainter {
     final pts = <Offset>[];
     for (var i = 0; i < shown; i++) {
       final r = math.Random(i * 7919 + 13);
-      pts.add(Offset(w * (0.07 + 0.86 * r.nextDouble()), h * (0.42 + 0.26 * r.nextDouble())));
+      pts.add(
+        Offset(
+          w * (0.07 + 0.86 * r.nextDouble()),
+          h * (0.42 + 0.26 * r.nextDouble()),
+        ),
+      );
     }
     final ordered = [...pts]..sort((a, b) => a.dx.compareTo(b.dx));
     for (var i = 0; i + 1 < ordered.length; i++) {
@@ -214,7 +294,11 @@ class _SkyPainter extends CustomPainter {
     for (var i = 0; i < pts.length; i++) {
       final pulse = 0.75 + 0.25 * _s(t * 3 + i * 0.37);
       final p = pts[i];
-      canvas.drawCircle(p, 11 * pulse, Paint()..color = const Color(0xFFFFD98A).withValues(alpha: 0.22));
+      canvas.drawCircle(
+        p,
+        11 * pulse,
+        Paint()..color = const Color(0xFFFFD98A).withValues(alpha: 0.22),
+      );
       canvas.drawCircle(p, 3.2, Paint()..color = const Color(0xFFFFF0C4));
       // a little four-point sparkle
       final len = 6.0 * pulse;
@@ -227,7 +311,11 @@ class _SkyPainter extends CustomPainter {
 
     // With none yet, three dim places for the first stars.
     if (count == 0) {
-      final spots = [Offset(w * 0.22, h * 0.56), Offset(w * 0.5, h * 0.48), Offset(w * 0.78, h * 0.58)];
+      final spots = [
+        Offset(w * 0.22, h * 0.56),
+        Offset(w * 0.5, h * 0.48),
+        Offset(w * 0.78, h * 0.58),
+      ];
       for (var i = 0; i < spots.length; i++) {
         final a = 0.28 + 0.14 * _s(t * 2 + i * 0.3);
         canvas.drawCircle(
@@ -249,9 +337,13 @@ class _SkyPainter extends CustomPainter {
     hill
       ..lineTo(w, h)
       ..close();
-    canvas.drawPath(hill, Paint()..color = const Color(0xFF2A2347).withValues(alpha: 0.85));
+    canvas.drawPath(
+      hill,
+      Paint()..color = const Color(0xFF2A2347).withValues(alpha: 0.85),
+    );
   }
 
   @override
-  bool shouldRepaint(covariant _SkyPainter old) => old.t != t || old.count != count;
+  bool shouldRepaint(covariant _SkyPainter old) =>
+      old.t != t || old.count != count;
 }

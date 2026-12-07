@@ -229,7 +229,7 @@ void main() {
 
       expect(find.byKey(const ValueKey('models-intro')), findsOneWidget);
       expect(find.text('Offline transcription'), findsOneWidget);
-      expect(find.textContaining('never from anyone else'), findsOneWidget);
+      expect(find.textContaining('downloaded once from your own server'), findsOneWidget);
       expect(tester.widget<Text>(find.byKey(const ValueKey('speech-model-status'))).data, 'Not on this phone');
 
       await tester.tap(find.byKey(const ValueKey('speech-model-download')));

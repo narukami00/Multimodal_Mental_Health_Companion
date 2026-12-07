@@ -53,7 +53,7 @@ void main() {
     await _pump(tester, _controller());
 
     expect(find.text('Insights'), findsOneWidget);
-    expect(find.text('Your mood words will gather here'), findsOneWidget);
+    expect(find.text('Mood words appear here'), findsOneWidget);
     // The old demo content is gone for good.
     expect(find.text('EMOTIONAL DRIFT'), findsNothing);
     expect(find.text('NOTICINGS'), findsNothing);
@@ -82,7 +82,7 @@ void main() {
     final switcher = find.byKey(const ValueKey('insights-section-switcher'));
     expect(find.descendant(of: switcher, matching: find.text('Helps')), findsOneWidget);
 
-    expect(find.text('Nothing to say yet, and that is fine'), findsOneWidget);
+    expect(find.text('Nothing to say yet'), findsOneWidget);
     expect(find.textContaining('three tries'), findsOneWidget);
   });
 
@@ -91,7 +91,7 @@ void main() {
     await sessions.load();
     await sessions.saveSession(mode: CaptureMode.text, text: 'a quiet morning', mood: 'Steady');
     await _pump(tester, sessions, clock: DateTime.now); // Mood is now much taller than Helps
-    final text = find.text('Nothing to say yet, and that is fine');
+    final text = find.text('Nothing to say yet');
 
     await _openSections(tester);
     await tester.tap(find.byKey(const ValueKey('insights-tab-helps')));
@@ -119,7 +119,7 @@ void main() {
 
     expect(find.byKey(const ValueKey('mood-strip')), findsOneWidget);
     expect(
-      find.text('You checked in on 1 of the last 30 days. Calm came up most, on 1.'),
+      find.text('Checked in on 1 of the last 30 days. Calm most often, on 1 day.'),
       findsOneWidget,
     );
   });

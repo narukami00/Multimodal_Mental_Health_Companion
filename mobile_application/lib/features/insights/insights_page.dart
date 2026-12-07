@@ -257,7 +257,7 @@ class _InsightsPageState extends State<InsightsPage> {
                       const Padding(
                         padding: EdgeInsets.fromLTRB(8, 24, 8, 4),
                         child: Text(
-                          'Patterns are reflections of what you shared, never clinical conclusions.',
+                          'Reflections only, never clinical conclusions.',
                           textAlign: TextAlign.center,
                           style: TextStyle(
                             fontSize: 11,
@@ -312,18 +312,13 @@ class _InsightsPageState extends State<InsightsPage> {
         onTap: () => _showAboutSheet(context),
         child: Semantics(
           button: true,
-          label: 'How these reflections are made',
-          child: Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              color: const Color(0xB8FFFFFF),
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: insightLine),
-            ),
-            child: const Icon(
+          label: 'How this is made',
+          child: const SizedBox(
+            width: 44,
+            height: 44,
+            child: Icon(
               Icons.info_outline_rounded,
-              size: 19,
+              size: 22,
               color: insightSoft,
             ),
           ),
@@ -358,15 +353,13 @@ class _InsightsPageState extends State<InsightsPage> {
               ),
               const SizedBox(height: 16),
               const Text(
-                'How these reflections are made',
+                'How this is made',
                 style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
               ),
               const SizedBox(height: 8),
               const Text(
-                'They come only from what you chose to share: your check-ins and '
-                'how you said you felt after trying things, plus phone patterns '
-                'if you turned them on. Phone patterns stay on your device. There '
-                'are no comparisons with anyone else.',
+                'Built only from what you chose to share. Phone patterns stay on '
+                'your device. No comparisons with anyone else.',
                 style: TextStyle(
                   fontSize: 13.4,
                   height: 1.65,
@@ -376,9 +369,8 @@ class _InsightsPageState extends State<InsightsPage> {
               ),
               const SizedBox(height: 12),
               const Text(
-                'They are gentle observations, never verdicts. If one does not '
-                'ring true, set it aside. You know your week better than any '
-                'pattern does.',
+                'Gentle observations, never verdicts. If one does not ring true, '
+                'set it aside.',
                 style: TextStyle(
                   fontSize: 13.4,
                   height: 1.65,
@@ -405,14 +397,10 @@ class _SectionSwitcher extends StatelessWidget {
   final _Tab selected;
   final ValueChanged<String> onSelected;
 
-  Widget _icon(_Tab tab) => Container(
-    width: 38,
-    height: 38,
-    decoration: BoxDecoration(
-      color: tab.tint,
-      borderRadius: BorderRadius.circular(12),
-    ),
-    child: Icon(tab.icon, color: tab.accent, size: 20),
+  Widget _icon(_Tab tab) => SizedBox(
+    width: 28,
+    height: 28,
+    child: Center(child: Icon(tab.icon, color: tab.accent, size: 22)),
   );
 
   Future<void> _open(BuildContext context) async {
@@ -512,28 +500,23 @@ class _SectionSwitcher extends StatelessWidget {
       color: palette.surface,
       shape: shape,
       clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        key: const ValueKey('insights-section-switcher'),
-        onTap: () => _open(context),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-          child: Row(
-            children: [
-              _icon(selected),
-              const SizedBox(width: 11),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Switch section',
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w700,
-                        color: palette.mutedInk,
-                      ),
-                    ),
-                    Text(
+      child: Semantics(
+        button: true,
+        label: 'Switch section, now ${selected.label}',
+        excludeSemantics: true,
+        child: InkWell(
+          key: const ValueKey('insights-section-switcher'),
+          onTap: () => _open(context),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 52),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              child: Row(
+                children: [
+                  _icon(selected),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
                       selected.label,
                       style: TextStyle(
                         fontSize: 17,
@@ -541,11 +524,11 @@ class _SectionSwitcher extends StatelessWidget {
                         color: palette.ink,
                       ),
                     ),
-                  ],
-                ),
+                  ),
+                  Icon(Icons.unfold_more_rounded, color: palette.mutedInk, size: 22),
+                ],
               ),
-              Icon(Icons.keyboard_arrow_down_rounded, color: palette.mutedInk),
-            ],
+            ),
           ),
         ),
       ),

@@ -105,7 +105,7 @@ void main() {
 
       await pumpNotice(tester);
 
-      expect(find.textContaining('No catch-up needed'), findsOneWidget);
+      expect(find.textContaining('just as you left it'), findsOneWidget);
       expect(find.textContaining('paused'), findsOneWidget);
       // Marked as shown, so the next launch is quiet.
       expect(profileController.profile.welcomeBackShownAt, isNotNull);
@@ -129,6 +129,31 @@ void main() {
       await profileController.load();
       // Already shown during this lapse.
       await profileController.markWelcomeBackShown();
+
+      await pumpNotice(tester);
+
+      expect(find.textContaining('No catch-up needed'), findsNothing);
+    });
+
+    testWidgets('stays silent for someone who has kept using the app without checking in', (tester) async {
+      final repository = InMemorySessionRepository();
+      await repository.save(
+        SessionRecord(
+          id: 'old',
+          createdAt: DateTime.now().subtract(const Duration(days: 30)),
+          mode: CaptureMode.text,
+          mood: 'Steady',
+        ),
+      );
+      sessionController = SessionController(
+        repository: repository,
+        emotionAnalyzer: const MockEmotionAnalyzer(),
+      );
+      await sessionController.load();
+      await profileController.load();
+      // They were in the app yesterday (talking with Sol, say), then opened it again now.
+      await profileController.markActive(now: DateTime.now().subtract(const Duration(days: 1)));
+      await profileController.markActive();
 
       await pumpNotice(tester);
 

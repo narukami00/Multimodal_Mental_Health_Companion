@@ -4,6 +4,8 @@ rem Double-click it. Close the windows (or Ctrl+C here) to stop. The companion a
 setlocal
 title Solace - starting
 set ROOT=%~dp0
+rem Machine paths for the emotion service (python, models): emotion_server\local.env, see local.env.example
+if exist "%ROOT%emotion_server\local.env" for /f "usebackq eol=# tokens=1,* delims==" %%a in ("%ROOT%emotion_server\local.env") do if not defined %%a set "%%a=%%b"
 if not defined SOLACE_EMOTION_DIR set "EMO_DIR=%ROOT%emotion_server"
 if defined SOLACE_EMOTION_DIR set "EMO_DIR=%SOLACE_EMOTION_DIR%"
 if defined SOLACE_EMOTION_PYTHON (

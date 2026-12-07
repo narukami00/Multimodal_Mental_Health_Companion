@@ -95,15 +95,7 @@ class InsightEmpty extends StatelessWidget {
     padding: const EdgeInsets.fromLTRB(18, 20, 18, 20),
     child: Column(
       children: [
-        Container(
-          width: 46,
-          height: 46,
-          decoration: BoxDecoration(
-            color: const Color(0xFFFFF3DC),
-            borderRadius: BorderRadius.circular(16),
-          ),
-          child: Icon(icon, size: 24, color: const Color(0xFFB57A12)),
-        ),
+        Icon(icon, size: 30, color: const Color(0xFFB57A12)),
         const SizedBox(height: 12),
         Text(
           title,

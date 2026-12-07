@@ -79,6 +79,8 @@ class _Server {
         transportPolicy: CompanionTransportPolicy(trustedPrivateHosts: {'x'}),
         userId: () => 'test-user',
         baseUri: () async => reachable ? Uri.parse('http://x:8000') : null,
+        emotionConsentGranted: () => true,
+        faceConsentGranted: () => true,
       );
 }
 
@@ -93,6 +95,7 @@ class _FakePhone extends PhoneTranscriber {
 /// A camera that hands over frames when the test says so.
 class _Camera implements FrameSource {
   final _controller = StreamController<Uint8List>.broadcast();
+  int starts = 0;
 
   /// A real (1 x 1 pixel) image: the page shows each frame as a preview.
   static final _png = Uint8List.fromList(base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=='));
@@ -100,7 +103,10 @@ class _Camera implements FrameSource {
   @override
   Stream<Uint8List> get frames => _controller.stream;
   @override
-  Future<bool> start() async => true;
+  Future<bool> start() async {
+    starts++;
+    return true;
+  }
   @override
   Future<void> stop() async {}
 }
@@ -441,6 +447,39 @@ void main() {
       expect(find.byKey(const ValueKey('journal-saved')), findsOneWidget);
     });
 
+    testWidgets('a video journal the server reads shows its live face hint from each frame reply, and nothing when the phone reads', (tester) async {
+      await consent.grant(ConsentKey.emotionEstimate);
+      await consent.grant(ConsentKey.faceFeatures);
+      server.body = {
+        ..._answer,
+        'face_now': {
+          'lv': {'negative': 0.7, 'neutral': 0.2, 'positive': 0.1},
+          'la': {'low': 0.6, 'mid': 0.3, 'high': 0.1},
+          'l7': {'sad': 0.5, 'neutral': 0.5},
+          'mood': 'tired or low',
+          'usable_frames': 1,
+        },
+      };
+      final camera = _Camera();
+      await pump(tester, mode: CaptureMode.video, frames: camera);
+      await tester.tap(find.byKey(const ValueKey('journal-start')));
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 80)));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.byKey(const ValueKey('face-hint')), findsNothing, reason: 'no reply yet');
+
+      camera.shoot();
+      for (var i = 0; i < 10 && find.text('Face: a bit tired?').evaluate().isEmpty; i++) {
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      expect(find.text('Face: a bit tired?'), findsOneWidget);
+      expect(server.requests.where((r) => r.path == '/v1/journal/frame'), isNotEmpty);
+
+      await tester.tap(find.byKey(const ValueKey('journal-stop')));
+      await tester.pump(const Duration(milliseconds: 200));
+      server.body = _answer;
+    });
+
     testWidgets('when the camera models cannot be opened the server reads the face from frames, exactly as before', (tester) async {
       await consent.grant(ConsentKey.emotionEstimate);
       await consent.grant(ConsentKey.faceFeatures);
@@ -495,7 +534,7 @@ void main() {
       expect(entry.awaitingRecording, isTrue);
       expect(entry.awaitingFace, isTrue); // the numbers wait with the audio
       final waiting = tester.widget<Text>(find.descendant(of: find.byKey(const ValueKey('journal-waiting')), matching: find.byType(Text))).data!;
-      expect(waiting, contains('Your face was read on this phone'));
+      expect(waiting, contains('Your face was read here'));
       expect(waiting, contains('never pictures'));
       expect(waiting, isNot(contains('camera is not read')));
 
@@ -535,7 +574,34 @@ void main() {
       }
       expect(sessions.sessions.single.awaitingFace, isFalse);
       final waiting = tester.widget<Text>(find.descendant(of: find.byKey(const ValueKey('journal-waiting')), matching: find.byType(Text))).data!;
-      expect(waiting, isNot(contains('Your face was read on this phone')));
+      expect(waiting, isNot(contains('Your face was read here')));
+    });
+
+    testWidgets('declining face consent in video journal keeps camera hardware closed and records voice only', (
+      tester,
+    ) async {
+      await consent.grant(ConsentKey.emotionEstimate);
+      final camera = _Camera();
+      await pump(tester, mode: CaptureMode.video, frames: camera);
+
+      await tester.tap(find.byKey(const ValueKey('journal-start')));
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 80)));
+      await tester.pumpAndSettle();
+      expect(find.text('Let Sol read your face?'), findsOneWidget);
+
+      await tester.tap(find.byKey(const ValueKey('face-decline')));
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 80)));
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(camera.starts, 0, reason: 'camera hardware must not open when face consent is declined');
+      expect(consent.isGranted(ConsentKey.faceFeatures), isFalse);
+      expect(find.text('Camera stays off — recording voice only.'), findsOneWidget);
+      expect(server.requests.where((r) => r.path == '/v1/journal/frame'), isEmpty);
+      expect(server.requests.where((r) => r.path == '/v1/journal/face_features'), isEmpty);
+
+      await tester.tap(find.byKey(const ValueKey('journal-stop')));
+      await tester.pump(const Duration(milliseconds: 300));
     });
 
     testWidgets('before starting it offers something to talk about, not a blank screen', (tester) async {
@@ -553,7 +619,7 @@ void main() {
     testWidgets('records, writes it down, saves it as a voice entry with its own reading, and nobody replies', (tester) async {
       await pump(tester);
       expect(find.text('Voice journal'), findsOneWidget);
-      expect(find.textContaining('Nobody replies'), findsOneWidget);
+      expect(find.textContaining('no replies'), findsOneWidget);
 
       await tester.tap(find.byKey(const ValueKey('journal-start')));
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 80))); // the page first looks for a phone speech model

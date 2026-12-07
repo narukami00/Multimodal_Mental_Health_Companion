@@ -61,6 +61,8 @@ FACT_EXTRACTION_INSTRUCTION = (
     "Read ONLY what the USER actually stated about themselves (name, studies/work, pets, living situation, family/friends, hobbies, routines, clear preferences).\n"
     "Rules:\n"
     "- Return concise atomic facts in short third-person style without 'The user' bloat (e.g., 'Has a dog named Milo', 'Studies computer science', 'Prefers herbal tea at night').\n"
+    "- A fact about someone else in their life names that person first ('Sister is studying medicine', 'Best friend Tanvir lives in Sylhet'). Never turn what another person did into the user's own fact.\n"
+    "- Only lasting facts about their life. Skip one-off events of today or this week ('went for a walk this evening').\n"
     "- NEVER include assistant suggestions, temporary feelings ('felt tired today'), clinical diagnoses, medical/crisis topics, or guesses.\n"
     "- Do NOT repeat facts already listed under Existing Facts.\n"
     "- Return at most 4 short facts, each under 100 characters.\n"
@@ -72,7 +74,7 @@ IDENTITY_SUMMARY_INSTRUCTION = (
     "Rules:\n"
     "- Refer to them naturally ('They ...').\n"
     "- Keep it concise (under 220 characters total), plain prose only, no bullet points, no markdown, and no invented details.\n"
-    "- Only state facts present in the list."
+    "- Only state facts present in the list. A fact about someone else stays about them ('Their sister ...')."
 )
 
 
@@ -108,9 +110,14 @@ def rank_selective_items(
     recency_scores: Optional[Sequence[float]] = None,
     top_k: Optional[int] = None,
     max_chars: Optional[int] = None,
+    relevant_only: bool = False,
 ) -> List[str]:
     """Rank items using BM25-style IDF word overlap + semantic clusters + recency,
-    while keeping `pinned_count` leading items protected and packing within budgets."""
+    while keeping `pinned_count` leading items protected and packing within budgets.
+
+    With [relevant_only], an unpinned item that shares no word and no topic cluster with [query] is left out
+    altogether instead of filling a slot: given every kept moment on every turn, the small model kept bringing an
+    unrelated one up ("glad you enjoyed the evening walk" in reply to a sleep question)."""
     n = len(items)
     if n == 0:
         return []
@@ -157,7 +164,10 @@ def rank_selective_items(
         return [(i, -rel, text) for rel, _, i, text in scored]
 
     pinned_ranked = [text for _, _, text in _score_slice(range(0, raw_pinned))] if raw_pinned > 0 else []
-    rest_ranked = [text for _, _, text in _score_slice(range(raw_pinned, n))]
+    rest_scored = _score_slice(range(raw_pinned, n))
+    if relevant_only and (q_words or q_clusters):
+        rest_scored = [row for row in rest_scored if row[1] > 0]
+    rest_ranked = [text for _, _, text in rest_scored]
     ordered = pinned_ranked + rest_ranked
 
     if top_k is not None:
@@ -201,6 +211,52 @@ def parse_extracted_facts(raw: str) -> List[str]:
     return [f for f in facts if isinstance(f, str)]
 
 
+# One-off events are not lasting facts about a life ("Went for a walk by the lake this evening").
+_ONE_OFF = re.compile(
+    r"\b(?:today|tonight|this (?:morning|afternoon|evening)|yesterday|just now|right now|earlier today)\b",
+    re.IGNORECASE,
+)
+
+_RELATION = (
+    r"(?:sister|brother|mum|mom|mother|dad|father|parents?|friend|cousin|wife|husband|partner|girlfriend|boyfriend|"
+    r"son|daughter|aunt|uncle|grandma|grandmother|grandpa|grandfather|nanu|nani|niece|nephew|roommate|flatmate|"
+    r"boss|manager|teacher|colleague|neighbou?r)"
+)
+_THEIR_PERSON = re.compile(r"\bmy\s+(?:(?:little|older|younger|big|best|elder|baby)\s+)?(" + _RELATION + r")\b")
+_FIRST_PERSON = frozenset("i i'm i've i'd i'll we we're we've me".split())
+
+
+def about_someone_else(fact: str, user_text: str) -> Optional[str]:
+    """Who a fact is really about, when the person's own sentence was about someone else.
+
+    "Oh and my little sister topped her class" is about the sister: the first thing the fact describes ("topped")
+    comes after "my little sister" with no "I" or "we" before it. Returns that relation ("sister"), or None when the
+    sentence is about the person themselves ("I took my sister to the park", "Went for a walk with my cousin").
+    """
+    fact_words = [w for w in extract_words(fact) if w not in _WEAK_FACT_WORDS and len(w) > 2]
+    if not fact_words:
+        return None
+    best, best_hits = "", 0
+    for sentence in re.split(r"(?<=[.!?])\s+", user_text):
+        words = set(extract_words(sentence))
+        hits = sum(1 for w in fact_words if w in words)
+        if hits > best_hits:
+            best, best_hits = sentence, hits
+    if not best:
+        return None
+    words = extract_words(best)
+    first = next((i for i, w in enumerate(words) if w in fact_words and not re.fullmatch(_RELATION, w)), None)
+    if first is None:
+        return None
+    before = " ".join(words[:first])
+    match = _THEIR_PERSON.search(before)
+    if not match:
+        return None
+    if any(w in _FIRST_PERSON for w in before[: match.start()].split()):
+        return None
+    return match.group(1)
+
+
 def validate_extracted_facts(
     candidates: Sequence[str],
     turns: Sequence[Dict[str, str]],
@@ -229,6 +285,12 @@ def validate_extracted_facts(
         if len(line) < 8:
             continue
         if _INSTRUCTION_RE.search(line) or is_sensitive(line):
+            continue
+        if _ONE_OFF.search(line):
+            continue
+        # Something a sister or a friend did is theirs: keep it only if the fact says whose it is.
+        relation = about_someone_else(line, user_text)
+        if relation and relation not in extract_words(line):
             continue
         content_words = [
             w for w in extract_words(line)
@@ -283,12 +345,27 @@ def fact_extraction_messages(
     ]
 
 
+def is_other_person_fact(fact: str) -> bool:
+    """True for a fact about someone in their life ("Best friend Tanvir got a job", "Sister topped her class")."""
+    return bool(_OTHER_PERSON_FACT_START.match(fact.strip()))
+
+
+_OTHER_PERSON_FACT_START = re.compile(
+    r"^(?:(?:little|older|younger|big|best|elder|baby)\s+)?" + _RELATION + r"\b", re.IGNORECASE
+)
+
+
 def identity_summary_messages(facts: Sequence[str]) -> List[Dict[str, str]]:
-    """Prompt messages to compile atomic user facts into a compact portrait."""
+    """Prompt messages to compile atomic user facts into a compact portrait.
+
+    The portrait is about the person, so it is written only from facts about them. Facts about a sister or a friend
+    stay stored and reach Sol on their own, but given to the small model they were retold as the person's own in
+    8 of 8 runs ("…recently secured a job offer in Dhaka" from a friend's news), so they are left out here.
+    """
     clean_facts = [
         _clean_single_line(f, MAX_USER_FACT_CHARS)
         for f in facts[:12]
-        if isinstance(f, str) and f.strip()
+        if isinstance(f, str) and f.strip() and not is_other_person_fact(f)
     ]
     body = "Known facts:\n" + "\n".join(f"- {f}" for f in clean_facts)
     return [
@@ -297,12 +374,47 @@ def identity_summary_messages(facts: Sequence[str]) -> List[Dict[str, str]]:
     ]
 
 
-def clean_identity_summary(raw: Any) -> str:
-    """Validate an LLM-generated identity summary against safety and length bounds."""
+_OTHER_PERSON_FACT = re.compile(
+    r"^(?:(?:little|older|younger|big|best|elder|baby)\s+)?(" + _RELATION + r")\b(?:\s+([a-z][a-z'-]+))?",
+    re.IGNORECASE,
+)
+
+
+def summary_misattributes(summary: str, facts: Sequence[str]) -> bool:
+    """True when a summary sentence retells a fact about someone else without naming them.
+
+    Seen live: the fact "Best friend Tanvir got a job offer in Dhaka" became "They are a computer science
+    undergraduate who recently secured a job offer in Dhaka". A sentence that shares two or more of such a fact's
+    words but names neither the person nor their relation has moved the fact onto the user.
+    """
+    for fact in facts:
+        if not isinstance(fact, str):
+            continue
+        match = _OTHER_PERSON_FACT.match(fact.strip())
+        if not match:
+            continue
+        who = {match.group(1).lower()}
+        # A capitalised word after the relation is their name ("Best friend Tanvir"); a lower-case one is the verb.
+        name = match.group(2)
+        if name and name[0].isupper() and name.lower() not in _WEAK_FACT_WORDS:
+            who.add(name.lower())
+        key = {w for w in extract_words(fact) if w not in _WEAK_FACT_WORDS and len(w) > 2} - who
+        for sentence in re.split(r"(?<=[.!?;])\s+", summary):
+            words = set(extract_words(sentence))
+            if len(key & words) >= 2 and not (who & words):
+                return True
+    return False
+
+
+def clean_identity_summary(raw: Any, facts: Optional[Sequence[str]] = None) -> str:
+    """Validate an LLM-generated identity summary against safety and length bounds, and, given the [facts] it was
+    written from, against moving someone else's fact onto the user (the caller then uses the plain fact list)."""
     text = _clean_single_line(raw, MAX_IDENTITY_SUMMARY_CHARS)
     if not text or len(text) < 12:
         return ""
     if _INSTRUCTION_RE.search(text) or is_sensitive(text):
+        return ""
+    if facts and summary_misattributes(text, facts):
         return ""
     return text
 

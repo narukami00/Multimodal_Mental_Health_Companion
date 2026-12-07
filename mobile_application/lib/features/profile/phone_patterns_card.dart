@@ -64,8 +64,10 @@ class _PhonePatternsCardState extends State<PhonePatternsCard>
     final opened = await _controller.turnOn();
     if (!mounted) return;
     if (!opened) {
-      _tell('Could not open Android settings. Usage access is under '
-          'Settings, Apps, Special access.');
+      _tell(
+        'Could not open Android settings. Usage access is under '
+        'Settings, Apps, Special access.',
+      );
     }
   }
 
@@ -89,8 +91,8 @@ class _PhonePatternsCardState extends State<PhonePatternsCard>
       builder: (context) => AlertDialog(
         title: const Text('Delete stored phone patterns?'),
         content: Text(
-          'This removes $_storedDays ${_storedDays == 1 ? 'day' : 'days'} of '
-          'patterns from this phone. It cannot be undone.',
+          'Removes $_storedDays ${_storedDays == 1 ? 'day' : 'days'} from '
+          'this phone. Cannot be undone.',
         ),
         actions: [
           TextButton(
@@ -114,10 +116,7 @@ class _PhonePatternsCardState extends State<PhonePatternsCard>
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
-        SnackBar(
-          content: Text(message),
-          behavior: SnackBarBehavior.floating,
-        ),
+        SnackBar(content: Text(message), behavior: SnackBarBehavior.floating),
       );
   }
 
@@ -128,7 +127,7 @@ class _PhonePatternsCardState extends State<PhonePatternsCard>
       PhonePatternsStatus.off => (
         'Off',
         false,
-        'Nothing is read. Enable to keep screen time and app categories on this phone.',
+        'Nothing is read. Turn on to keep screen time and app kinds on this phone.',
       ),
       PhonePatternsStatus.needsAndroidAccess => (
         'Needs access',
@@ -138,7 +137,7 @@ class _PhonePatternsCardState extends State<PhonePatternsCard>
       PhonePatternsStatus.on => (
         'On',
         true,
-        'Screen time and app categories stay on this phone. App contents, messages and notifications are never read.',
+        'Screen time and app kinds stay on this phone. Contents, messages and notifications are never read.',
       ),
     };
 
@@ -272,20 +271,17 @@ class _DisclosureDialog extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             point(
-              'Solace reads when your screen is on, when you unlock it, and '
-              'which kind of app is open, such as social or video.',
+              'Reads when your screen is on or unlocked, and which kind of app '
+              'is open, such as social or video.',
+            ),
+            point('Never reads inside an app, message or notification.'),
+            point(
+              'Kept as a few numbers a day, only on this phone. Nothing is '
+              'sent anywhere.',
             ),
             point(
-              'It never reads what is inside an app, a message or a '
-              'notification.',
-            ),
-            point(
-              'It is turned into a few numbers per day and kept only on this '
-              'phone. Nothing is sent anywhere.',
-            ),
-            point(
-              'Android will ask you to switch on usage access for Solace. You '
-              'can switch it off there, or here, at any time.',
+              'Android asks you to allow usage access. Switch it off there or '
+              'here, any time.',
             ),
           ],
         ),
@@ -318,8 +314,8 @@ class _TurnOffDialog extends StatelessWidget {
     return AlertDialog(
       title: const Text('Turn off phone patterns?'),
       content: Text(
-        'Solace will stop reading. Delete the $days '
-        '${days == 1 ? 'day' : 'days'} already stored on this phone as well?',
+        'Solace stops reading. Also delete the $days '
+        '${days == 1 ? 'day' : 'days'} stored on this phone?',
       ),
       actions: [
         TextButton(

@@ -32,7 +32,7 @@ void main() {
 
       expect(message, isNotNull);
       expect(message, contains('No catch-up needed'));
-      expect(message, contains('One word is enough'));
+      expect(message, contains('Reminder paused'));
       // The paused reminder is named rather than changed silently.
       expect(message, contains('paused'));
     });
@@ -94,6 +94,39 @@ void main() {
           lastShownAt: lastCheckIn,
         ),
         isTrue,
+      );
+    });
+  });
+
+  group('lastPresence', () {
+    test('is the later of the last check-in and the last use of the app', () {
+      final checkIn = DateTime(2026, 11, 1);
+      final opened = DateTime(2026, 11, 20);
+
+      expect(ReminderLapsePolicy.lastPresence(checkIn, opened), opened);
+      expect(ReminderLapsePolicy.lastPresence(opened, checkIn), opened);
+    });
+
+    test('falls back to whichever one exists', () {
+      final at = DateTime(2026, 11, 1);
+
+      expect(ReminderLapsePolicy.lastPresence(at, null), at);
+      expect(ReminderLapsePolicy.lastPresence(null, at), at);
+      expect(ReminderLapsePolicy.lastPresence(null, null), isNull);
+    });
+
+    test('someone who keeps opening the app is not treated as lapsed', () {
+      final now = DateTime(2026, 12, 1, 9);
+      final presence = ReminderLapsePolicy.lastPresence(
+        DateTime(2026, 10, 1),
+        DateTime(2026, 11, 30),
+      );
+
+      expect(
+        ReminderLapsePolicy.shouldPauseReminder(
+          ReminderLapsePolicy.daysSince(presence, now: now),
+        ),
+        isFalse,
       );
     });
   });

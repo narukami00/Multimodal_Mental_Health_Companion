@@ -27,46 +27,54 @@ void main() {
     expect(TodayPage.greetingForHour(23), 'Good evening');
   });
 
-  testWidgets('TodayPage renders dynamic greeting, high-fidelity cards, and footer', (tester) async {
-    var checkInTapped = false;
-    final fixedTime = DateTime(2026, 9, 22, 9, 30); // 9:30 AM -> Good morning
+  testWidgets(
+    'TodayPage renders dynamic greeting, high-fidelity cards, and footer',
+    (tester) async {
+      var checkInTapped = false;
+      final fixedTime = DateTime(2026, 9, 22, 9, 30); // 9:30 AM -> Good morning
 
-    tester.view.physicalSize = const Size(1080, 2400);
-    tester.view.devicePixelRatio = 2.0;
-    addTearDown(() {
-      tester.view.resetPhysicalSize();
-      tester.view.resetDevicePixelRatio();
-    });
+      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.devicePixelRatio = 2.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
 
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: TodayPage(
-            currentTime: fixedTime,
-            onStartCheckIn: () => checkInTapped = true,
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: TodayPage(
+              currentTime: fixedTime,
+              onStartCheckIn: () => checkInTapped = true,
+            ),
           ),
         ),
-      ),
-    );
+      );
 
-    expect(find.text('Good morning'), findsOneWidget);
-    expect(find.text('DAILY CHECK-IN'), findsOneWidget);
-    expect(find.text('How does your mind\nfeel right now?'), findsOneWidget);
-    expect(find.text('A calm 2-minute space to notice where you are.'), findsOneWidget);
-    expect(find.text('Check in now'), findsOneWidget);
+      expect(find.text('Good morning'), findsOneWidget);
+      expect(find.text('DAILY CHECK-IN'), findsOneWidget);
+      expect(find.text('How does your mind\nfeel right now?'), findsOneWidget);
+      expect(
+        find.text('A calm 2-minute space to notice where you are.'),
+        findsOneWidget,
+      );
+      expect(find.text('Check in now'), findsOneWidget);
 
-    expect(find.text('Talk it through'), findsOneWidget);
-    expect(
-      find.text('A quiet, private space to speak or write whatever is on your mind right now.'),
-      findsOneWidget,
-    );
-    expect(find.text('Open chat'), findsOneWidget);
+      expect(find.text('Talk it through'), findsOneWidget);
+      expect(
+        find.text('A private space to talk or write what is on your mind.'),
+        findsOneWidget,
+      );
+      expect(find.text('Open chat'), findsOneWidget);
 
-    await tester.tap(find.text('Check in now'));
-    expect(checkInTapped, isTrue);
-  });
+      await tester.tap(find.text('Check in now'));
+      expect(checkInTapped, isTrue);
+    },
+  );
 
-  testWidgets('AppShell switches tabs smoothly and supports initialTab', (tester) async {
+  testWidgets('AppShell switches tabs smoothly and supports initialTab', (
+    tester,
+  ) async {
     final sessionController = SessionController(
       repository: InMemorySessionRepository(),
       emotionAnalyzer: const MockEmotionAnalyzer(),
@@ -102,7 +110,10 @@ void main() {
     // Tap on Today tab
     await tester.tap(find.bySemanticsLabel('Today'));
     await tester.pumpAndSettle();
-    expect(find.text(TodayPage.greetingForHour(DateTime.now().hour)), findsOneWidget);
+    expect(
+      find.text(TodayPage.greetingForHour(DateTime.now().hour)),
+      findsOneWidget,
+    );
 
     // Tap on Insights tab
     await tester.tap(find.bySemanticsLabel('Insights'));

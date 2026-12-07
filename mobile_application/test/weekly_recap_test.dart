@@ -77,7 +77,7 @@ void main() {
 
     final quiet = weeklyRecaps([entry(DateTime(2026, 3, 4, 9))], const [], now).single;
     expect(quiet.lines.first, 'You checked in on 1 day.');
-    expect(quiet.lines.last, contains('A quieter week, and that is fine'));
+    expect(quiet.lines.last, contains('A quiet week, and that is fine'));
   });
 
   test('no sentence compares, counts what was missed, or judges', () {
@@ -115,8 +115,8 @@ void main() {
         DateTime(2026, 4, 1),
       );
       final text = overallSummary(recaps)!;
-      expect(text.first, 'Over 4 weeks, you showed up on 4 days.');
-      expect(text, contains('Upbeat was the word that came up most.'));
+      expect(text.first, 'Showed up on 4 days over 4 weeks.');
+      expect(text, contains('Upbeat came up most.'));
       expect(text, contains('You tried 2 small things along the way.'));
       expect(text, contains('Mondays are when you most often check in.'));
     });

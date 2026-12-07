@@ -21,9 +21,11 @@ class UserFactsController extends ChangeNotifier {
     SecureKeyValueStore? secureStore,
     DateTime Function()? clock,
     this.extractor,
+    bool Function()? consentGranted,
   })  : _prefs = preferences,
         _secureStore = secureStore,
-        _clock = clock ?? DateTime.now;
+        _clock = clock ?? DateTime.now,
+        _consentGranted = consentGranted;
 
   static const String storageKeyFacts = 'memory.userFacts';
   static const String storageKeySummary = 'memory.identitySummary';
@@ -35,6 +37,7 @@ class UserFactsController extends ChangeNotifier {
   SharedPreferences? _prefs;
   final SecureKeyValueStore? _secureStore;
   final DateTime Function() _clock;
+  final bool Function()? _consentGranted;
   UserFactExtractor? extractor;
 
   final List<UserFact> _facts = [];
@@ -189,6 +192,7 @@ class UserFactsController extends ChangeNotifier {
     required String conversationId,
     required List<Map<String, String>> turns,
   }) async {
+    if (_consentGranted != null && !_consentGranted()) return;
     final runExtractor = extractor;
     if (runExtractor == null || conversationId.trim().isEmpty) return;
     if (_inFlight.contains(conversationId)) return;

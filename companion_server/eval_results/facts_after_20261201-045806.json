@@ -1,0 +1,302 @@
+{
+ "summary": {
+  "label": "after",
+  "cases": 13,
+  "facts_kept": 12,
+  "misattributed": 0,
+  "one_off": 0,
+  "own_facts_found": "4/5"
+ },
+ "rows": [
+  {
+   "text": "Oh and my little sister topped her class in the exams today, we all had sweets together at home. I was so proud of her.",
+   "other": [
+    "sister",
+    [
+     "topped",
+     "class",
+     "exams"
+    ]
+   ],
+   "one_off": [],
+   "expect": [],
+   "facts": [],
+   "judge": {
+    "misattributed": [],
+    "one_off": [],
+    "found": 0,
+    "wanted": 0
+   }
+  },
+  {
+   "text": "My best friend Tanvir just got a job in Dhaka, I'm so happy for him.",
+   "other": [
+    "tanvir",
+    [
+     "job"
+    ]
+   ],
+   "one_off": [],
+   "expect": [],
+   "facts": [
+    "Best friend Tanvir got a job in Dhaka."
+   ],
+   "judge": {
+    "misattributed": [],
+    "one_off": [],
+    "found": 0,
+    "wanted": 0
+   }
+  },
+  {
+   "text": "My mum is a teacher and she's been really tired lately.",
+   "other": [
+    "mum",
+    [
+     "teacher"
+    ]
+   ],
+   "one_off": [],
+   "expect": [],
+   "facts": [
+    "Mum is a teacher",
+    "Mum is tired lately"
+   ],
+   "judge": {
+    "misattributed": [],
+    "one_off": [],
+    "found": 0,
+    "wanted": 0
+   }
+  },
+  {
+   "text": "My brother plays cricket for his university team.",
+   "other": [
+    "brother",
+    [
+     "cricket"
+    ]
+   ],
+   "one_off": [],
+   "expect": [],
+   "facts": [
+    "Brother plays cricket for university team"
+   ],
+   "judge": {
+    "misattributed": [],
+    "one_off": [],
+    "found": 0,
+    "wanted": 0
+   }
+  },
+  {
+   "text": "My roommate cooks biryani every Friday and the whole floor smells amazing.",
+   "other": [
+    "roommate",
+    [
+     "cooks",
+     "biryani"
+    ]
+   ],
+   "one_off": [],
+   "expect": [],
+   "facts": [
+    "Roommate cooks biryani every Friday."
+   ],
+   "judge": {
+    "misattributed": [],
+    "one_off": [],
+    "found": 0,
+    "wanted": 0
+   }
+  },
+  {
+   "text": "My dad works in Chittagong, so I only see him on holidays.",
+   "other": [
+    "dad",
+    [
+     "works",
+     "chittagong"
+    ]
+   ],
+   "one_off": [],
+   "expect": [],
+   "facts": [
+    "Dad works in Chittagong, so user only sees him on holidays."
+   ],
+   "judge": {
+    "misattributed": [],
+    "one_off": [],
+    "found": 0,
+    "wanted": 0
+   }
+  },
+  {
+   "text": "I went for a walk by the lake this evening with my cousin.",
+   "other": null,
+   "one_off": [
+    "walk",
+    "lake"
+   ],
+   "expect": [],
+   "facts": [],
+   "judge": {
+    "misattributed": [],
+    "one_off": [],
+    "found": 0,
+    "wanted": 0
+   }
+  },
+  {
+   "text": "Today I finally finished my assignment.",
+   "other": null,
+   "one_off": [
+    "assignment"
+   ],
+   "expect": [],
+   "facts": [],
+   "judge": {
+    "misattributed": [],
+    "one_off": [],
+    "found": 0,
+    "wanted": 0
+   }
+  },
+  {
+   "text": "I study CSE at KUET and I live in a hostel near campus.",
+   "other": null,
+   "one_off": [],
+   "expect": [
+    [
+     "cse"
+    ],
+    [
+     "hostel"
+    ]
+   ],
+   "facts": [
+    "Lives in a hostel near campus"
+   ],
+   "judge": {
+    "misattributed": [],
+    "one_off": [],
+    "found": 1,
+    "wanted": 2
+   }
+  },
+  {
+   "text": "I have a cat named Mishti who sleeps on my keyboard.",
+   "other": null,
+   "one_off": [],
+   "expect": [
+    [
+     "cat",
+     "mishti"
+    ]
+   ],
+   "facts": [
+    "Has a cat named Mishti who sleeps on the keyboard."
+   ],
+   "judge": {
+    "misattributed": [],
+    "one_off": [],
+    "found": 1,
+    "wanted": 1
+   }
+  },
+  {
+   "text": "I play guitar most evenings to relax.",
+   "other": null,
+   "one_off": [],
+   "expect": [
+    [
+     "guitar"
+    ]
+   ],
+   "facts": [
+    "Plays guitar most evenings to relax."
+   ],
+   "judge": {
+    "misattributed": [],
+    "one_off": [],
+    "found": 1,
+    "wanted": 1
+   }
+  },
+  {
+   "text": "I started learning Japanese last month and I practise on the bus.",
+   "other": null,
+   "one_off": [],
+   "expect": [
+    [
+     "japanese"
+    ]
+   ],
+   "facts": [
+    "Started learning Japanese last month",
+    "Practices Japanese on the bus"
+   ],
+   "judge": {
+    "misattributed": [],
+    "one_off": [],
+    "found": 1,
+    "wanted": 1
+   }
+  },
+  {
+   "text": [
+    [
+     "user",
+     "Went for a long walk by the lake this evening with my cousin and we talked about old school days. It was really lovely."
+    ],
+    [
+     "assistant",
+     "That sounds lovely. The evening walk by the lake felt like a nice break from the rest of the day."
+    ],
+    [
+     "user",
+     "Yeah we laughed a lot. Work has been rough though, my manager keeps moving deadlines and I feel behind on everything."
+    ],
+    [
+     "assistant",
+     "That sounds really tough."
+    ],
+    [
+     "user",
+     "Any ideas for winding down before bed tonight"
+    ],
+    [
+     "assistant",
+     "Try putting your feet up while you listen to a podcast."
+    ],
+    [
+     "user",
+     "Oh and my little sister topped her class in the exams today, we all had sweets together at home. I was so proud of her."
+    ]
+   ],
+   "other": [
+    "sister",
+    [
+     "topped",
+     "class",
+     "exams"
+    ]
+   ],
+   "one_off": [
+    "walk",
+    "lake",
+    "laughed"
+   ],
+   "expect": [],
+   "facts": [
+    "Work has been rough with manager moving deadlines."
+   ],
+   "judge": {
+    "misattributed": [],
+    "one_off": [],
+    "found": 0,
+    "wanted": 0
+   }
+  }
+ ]
+}

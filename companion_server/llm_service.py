@@ -14,11 +14,12 @@ import heapq
 import json
 import logging
 import os
+import re
 import shutil
 import threading
 import time
 from pathlib import Path
-from typing import AsyncGenerator, Iterator, List, Dict, Any, Optional, Tuple
+from typing import AsyncGenerator, AsyncIterator, Iterator, List, Dict, Any, Optional, Tuple
 
 from cuda_libs import register_cuda_dll_dirs
 
@@ -46,6 +47,7 @@ from user_facts import (
     MAX_USER_FACTS_CANDIDATES,
     SEMANTIC_CLUSTERS as _SEMANTIC_CLUSTERS,
     clean_identity_summary,
+    is_other_person_fact,
     estimate_prompt_savings,
     fact_extraction_messages,
     fallback_identity_summary,
@@ -193,6 +195,7 @@ def rank_memory_facts(memory: Optional[Dict[str, Any]], user_message: str) -> Op
             user_message,
             pinned_count=pinned_count,
             top_k=MAX_FACTS,
+            relevant_only=True,
         )
 
     if has_user_facts:
@@ -271,23 +274,64 @@ def memory_prompt_block(
     return chr(10).join(lines)
 
 DEFAULT_SYSTEM_PROMPT = (
-    "Your name is Sol. You are a warm, emotionally supportive companion for someone's mental wellbeing.\n"
+    # Chosen with eval_naturalness.py (December 2026): against the earlier prompt it cut replies from ~33 to ~19 words,
+    # stock therapist phrases from 37% to 5% (with polish_reply) and question endings from 53-67% to ~33%. It names the
+    # style to copy rather than listing phrases to avoid: naming them made a 2B model use them more.
+    "You are Sol, a kind friend someone talks to about their day and how they feel.\n"
     "You are talking with one person. Their name is not Sol or Solace; never call them by those names, "
     "and do not use any name for them unless they tell you theirs.\n"
-    "Your purpose is to offer a calm, grounded, and genuine presence that adapts to how they talk with you.\n"
-    "Guidelines:\n"
-    "- Never claim to see, hear or feel what you were not told. Only repeat feelings the person said themselves.\n"
-    "- Keep responses brief, warm, and natural (usually 1 to 3 sentences).\n"
-    "- Empathize with and validate what they are experiencing without diagnosing or lecturing.\n"
-    "- Match what they need right now: if they ask a question or want your thought, answer directly and kindly; "
-    "if they are venting, simply be with them without turning every reply into an interrogation. "
-    "Only ask a gentle follow-up question when it genuinely fits, never out of habit.\n"
-    "- Speak naturally like a trusted friend who remembers their style. Do not use bullet points or lists."
+    "How you talk:\n"
+    "- One or two short sentences in plain everyday words, with contractions. Never a therapist or an assistant.\n"
+    "- Reply to what they actually said, in your own words. Don't describe their feelings back to them.\n"
+    "- Never claim to see, hear or feel what you were not told, and never make up things you did.\n"
+    "- A question: answer it straight away with a real suggestion. Venting or low: keep them company, no advice "
+    "unless asked. Good news: be glad with them. A joke: play along.\n"
+    "- Usually end with a statement, not a question.\n"
+    "- No lists, no emojis.\n"
+    "Examples of your style:\n"
+    "Them: My bus was late and I missed the start of class. You: Ugh, that's such an annoying way to start the day.\n"
+    "Them: Any ideas for a quick lunch? You: Cheese toastie and some fruit. Five minutes, done.\n"
+    "Them: I got the part-time job! You: That's brilliant news, congrats. All that applying paid off."
 )
 
 
+# "It sounds like you're..." is the one opener a small model keeps reaching for however the prompt is worded (naming it in
+# the prompt made it more frequent; see eval_naturalness.py). Dropping it leaves the sentence it introduced, which reads
+# as a friend's reply: "It sounds like you've had a long day." -> "You've had a long day."
+_THERAPIST_OPENER = re.compile(
+    r"^\s*(?:oh,?\s+)?(?:it\s+)?sounds\s+like\s+"
+    r"(?=(?:you|you're|you've|you'd|your|the|that|this|it|it's|things|today|work|she|he|they|there)\b)",
+    re.IGNORECASE,
+)
+POLISH_HOLD_CHARS = 24  # how much of a streamed reply is held back so its opener can be checked
+
+
+def polish_reply(text: str) -> str:
+    """The reply with a leading "It sounds like" / "Sounds like" removed and the next word capitalised."""
+    match = _THERAPIST_OPENER.match(text)
+    if not match:
+        return text
+    rest = text[match.end():]
+    return rest[:1].upper() + rest[1:] if rest else text
+
+
+async def polish_stream(chunks: AsyncIterator[str]) -> AsyncIterator[str]:
+    """Pass a streamed reply through, holding back only its first few characters so [polish_reply] can fix the opener."""
+    head = ""
+    async for chunk in chunks:
+        if head is None:
+            yield chunk
+            continue
+        head += chunk
+        if len(head) >= POLISH_HOLD_CHARS:
+            yield polish_reply(head)
+            head = None
+    if head:
+        yield polish_reply(head)
+
+
 SPOKEN_STYLE_ADDENDUM = (
-    "\nYou are speaking out loud on a live voice call. Answer in one to three short, "
+    "\nYou are speaking out loud on a live voice call. Answer in one or two short, "
     "natural spoken sentences. No lists, no emojis, no stage directions."
 )
 
@@ -299,6 +343,8 @@ _STOP_TOKENS = ("<|im_end|>", "<|endoftext|>")
 # The llama.cpp backend talks to a local `llama-server` (started by start_solace.bat) over its OpenAI-style API.
 LLAMACPP_URL_ENV = "SOLACE_LLAMACPP_URL"
 DEFAULT_LLAMACPP_URL = "http://127.0.0.1:8081"
+# After a llama.cpp failure before the first token, the built-in model answers for this long, then llama.cpp is tried again.
+LLAMACPP_RETRY_COOLDOWN_S = 15.0
 
 
 class _PriorityLlmGate:
@@ -411,6 +457,7 @@ class LlmService:
         self._model: Any = None
         self._ct2_generator: Any = None
         self._llama_url: Optional[str] = None
+        self._llama_retry_at = 0.0  # monotonic time before which a failed llama.cpp server is not tried again
         self._llama_http: Any = None
         self._llama_http_lock = threading.Lock()
         self.model_label: Optional[str] = None  # what to call the model in reports; `model_id` stays the built-in model's id
@@ -458,24 +505,28 @@ class LlmService:
                     self._llama_url = None
                     log = logger.warning if self._backend_pref == "llamacpp" else logger.info
                     log(f"llama.cpp server not available ({e}); trying the next backend.")
-            if not _HAS_TORCH_HF:
-                logger.warning("PyTorch/Transformers not installed and no llama.cpp server reachable.")
-                return False
-            if self._backend_pref in ("auto", "ct2", "llamacpp"):
-                try:
-                    self._initialize_ct2()
-                    logger.info(
-                        f"LLM ready in {time.time() - t0:.2f}s "
-                        f"({self.model_id}, ctranslate2 int8 on {self.device})"
-                    )
-                    return True
-                except Exception as e:
-                    logger.warning(
-                        f"CTranslate2 backend unavailable ({e}); falling back to Transformers.",
-                        exc_info=True,
-                    )
-                    self._ct2_generator = None
-            return self._initialize_hf(t0)
+            return self._initialize_builtin(t0)
+
+    def _initialize_builtin(self, t0: float) -> bool:
+        """The built-in model: CTranslate2, then Transformers. Caller holds `_load_lock`."""
+        if not _HAS_TORCH_HF:
+            logger.warning("PyTorch/Transformers not installed and no llama.cpp server reachable.")
+            return False
+        if self._backend_pref in ("auto", "ct2", "llamacpp"):
+            try:
+                self._initialize_ct2()
+                logger.info(
+                    f"LLM ready in {time.time() - t0:.2f}s "
+                    f"({self.model_id}, ctranslate2 int8 on {self.device})"
+                )
+                return True
+            except Exception as e:
+                logger.warning(
+                    f"CTranslate2 backend unavailable ({e}); falling back to Transformers.",
+                    exc_info=True,
+                )
+                self._ct2_generator = None
+        return self._initialize_hf(t0)
 
     def _get_llama_http(self):
         with self._llama_http_lock:
@@ -830,7 +881,7 @@ class LlmService:
         if self.backend == "mock":
             yield "I hear you, and I'm right here with you."
             return
-        if self._llama_url is not None:
+        if self._llama_url is not None and time.monotonic() >= self._llama_retry_at:
             started = False
             try:
                 for piece in self._generate_llamacpp(messages, max_new_tokens, temperature, top_p, cancel):
@@ -841,11 +892,13 @@ class LlmService:
                 if started:
                     logger.warning(f"llama.cpp stream ended early: {e}")
                     return
-                logger.warning(f"llama.cpp server unreachable ({e}); switching to the built-in model.")
-                self._llama_url = None
+                # Keep the URL; the built-in model answers during the cooldown, then llama.cpp is tried again.
+                logger.warning(f"llama.cpp server unreachable ({e}); built-in model for {LLAMACPP_RETRY_COOLDOWN_S:.0f}s.")
+                self._llama_retry_at = time.monotonic() + LLAMACPP_RETRY_COOLDOWN_S
                 self._is_ready = False
-                self._backend_pref = "ct2"
-                if not self.initialize():
+                with self._load_lock:
+                    builtin_ready = self._initialize_builtin(time.time())
+                if not builtin_ready:
                     yield "I am currently preparing my thoughts. Please try again in a moment."
                     return
         if self._ct2_generator is not None:
@@ -1002,7 +1055,8 @@ class LlmService:
             )
             combined = (new_facts + existing)[:12]
             summary = ""
-            if new_facts and combined:
+            own = [f for f in combined if not is_other_person_fact(f)]
+            if new_facts and own:
                 sum_parts: List[str] = []
                 async with self._schedule(1):
                     async for chunk in self.generate_stream_async(
@@ -1012,9 +1066,9 @@ class LlmService:
                         top_p=0.8,
                     ):
                         sum_parts.append(chunk)
-                summary = clean_identity_summary("".join(sum_parts))
+                summary = clean_identity_summary("".join(sum_parts), combined)
             if not summary:
-                summary = fallback_identity_summary(combined)
+                summary = fallback_identity_summary(own or combined)
             return {"facts": new_facts, "identity_summary": summary, "method": "model"}
         except Exception as e:  # noqa: BLE001 - background extraction never breaks live chat
             logger.warning(f"User fact extraction failed: {e}")

@@ -75,7 +75,8 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
   /// Whether [page] is part of this person's onboarding: the voice and video pages are skipped for someone who chose text.
   bool _shows(int page) {
     if (page == _readingPage) {
-      return _consent != null && (widget.repository.usesMedia == true || widget.phonePatterns != null);
+      return _consent != null &&
+          (widget.repository.usesMedia == true || widget.phonePatterns != null);
     }
     if (page == _modelsPage) return widget.repository.usesMedia == true;
     return true;
@@ -88,7 +89,9 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
   @override
   void initState() {
     super.initState();
-    _currentPage = widget.repository.currentPage.clamp(0, _pageCount - 1).toInt();
+    _currentPage = widget.repository.currentPage
+        .clamp(0, _pageCount - 1)
+        .toInt();
     _pageController = PageController(initialPage: _currentPage);
   }
 
@@ -110,7 +113,11 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
     while (next < _pageCount - 1 && !_shows(next)) {
       next++;
     }
-    await _pageController.animateToPage(next, duration: const Duration(milliseconds: 420), curve: Curves.easeOutCubic);
+    await _pageController.animateToPage(
+      next,
+      duration: const Duration(milliseconds: 420),
+      curve: Curves.easeOutCubic,
+    );
   }
 
   /// Offers the daily reminder: a time, then notification permission. Nothing is claimed unless it was really set.
@@ -118,7 +125,10 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
     final profile = widget.profileController.profile;
     final picked = await showTimePicker(
       context: context,
-      initialTime: TimeOfDay(hour: (profile.reminderMinutes ~/ 60) % 24, minute: profile.reminderMinutes % 60),
+      initialTime: TimeOfDay(
+        hour: (profile.reminderMinutes ~/ 60) % 24,
+        minute: profile.reminderMinutes % 60,
+      ),
       helpText: 'Check-in reminder time',
     );
     if (picked == null || !mounted) return;
@@ -136,7 +146,7 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text(
-            'No reminder was set, because notifications are off for Solace. You can turn it on later in Settings.',
+            'No reminder set. Notifications are off for Solace; turn them on in Settings.',
           ),
         ),
       );
@@ -148,7 +158,10 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
     final service = CheckInReminderService.instance;
     if (!await service.requestPermission()) return false;
     final name = widget.profileController.profile.displayName;
-    return (await service.scheduleDaily(minutesPastMidnight: minutes, displayName: name)).isScheduled;
+    return (await service.scheduleDaily(
+      minutesPastMidnight: minutes,
+      displayName: name,
+    )).isScheduled;
   }
 
   /// Keeps the name if they typed one, then moves on. Leaving it empty is fine.
@@ -170,7 +183,10 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
   Future<void> _chooseSleep() async {
     final window = await pickSleepWindow(context);
     if (window == null || !mounted) return;
-    await widget.profileController.setSleepHours(startMinutes: window.startMinutes, endMinutes: window.endMinutes);
+    await widget.profileController.setSleepHours(
+      startMinutes: window.startMinutes,
+      endMinutes: window.endMinutes,
+    );
     if (mounted) await _next();
   }
 
@@ -224,7 +240,11 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
                       _ModelsPage(consent: _consent),
                       _ReminderPage(controller: widget.profileController),
                       _SleepPage(controller: widget.profileController),
-                      _AboutPage(controller: widget.profileController, field: _name, onDone: _saveName),
+                      _AboutPage(
+                        controller: widget.profileController,
+                        field: _name,
+                        onDone: _saveName,
+                      ),
                       const _BeforeYouStartPage(),
                     ],
                   ),
@@ -254,7 +274,11 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
 
 /// A plain step counter and Skip. The step count replaces the row of dots.
 class _TopBar extends StatelessWidget {
-  const _TopBar({required this.step, required this.steps, required this.onSkip});
+  const _TopBar({
+    required this.step,
+    required this.steps,
+    required this.onSkip,
+  });
 
   final int step;
   final int steps;
@@ -268,7 +292,11 @@ class _TopBar extends StatelessWidget {
         children: [
           Text(
             '$step of $steps',
-            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.mutedInk),
+            style: const TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+              color: AppColors.mutedInk,
+            ),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -292,7 +320,10 @@ class _TopBar extends StatelessWidget {
                     onPressed: onSkip,
                     style: TextButton.styleFrom(
                       foregroundColor: AppColors.mutedInk,
-                      textStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+                      textStyle: const TextStyle(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 14,
+                      ),
                     ),
                     child: const Text('Skip'),
                   ),
@@ -368,9 +399,15 @@ class _BottomControls extends StatelessWidget {
     if (currentPage == mediaPage) {
       controls = Column(
         children: [
-          _PrimaryCtaButton(label: "I'll use text", onPressed: () => onChooseMedia(false)),
+          _PrimaryCtaButton(
+            label: "I'll use text",
+            onPressed: () => onChooseMedia(false),
+          ),
           const SizedBox(height: 4),
-          _QuietButton(label: 'Allow access', onPressed: () => onChooseMedia(true)),
+          _QuietButton(
+            label: 'Allow access',
+            onPressed: () => onChooseMedia(true),
+          ),
         ],
       );
     } else if (currentPage == reminderPage) {
@@ -382,11 +419,17 @@ class _BottomControls extends StatelessWidget {
         ],
       );
     } else if (currentPage == namePage) {
-      controls = _PrimaryCtaButton(label: 'Continue on this device', onPressed: onSaveName);
+      controls = _PrimaryCtaButton(
+        label: 'Continue on this device',
+        onPressed: onSaveName,
+      );
     } else if (currentPage == sleepPage) {
       controls = Column(
         children: [
-          _PrimaryCtaButton(label: 'Set my sleep hours', onPressed: onChooseSleep),
+          _PrimaryCtaButton(
+            label: 'Set my sleep hours',
+            onPressed: onChooseSleep,
+          ),
           const SizedBox(height: 4),
           _QuietButton(label: 'Skip for now', onPressed: onSkipSleep),
         ],
@@ -401,13 +444,21 @@ class _BottomControls extends StatelessWidget {
         onPressed: onNext,
       );
     }
-    return Padding(padding: const EdgeInsets.fromLTRB(24, 8, 24, 20), child: controls);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(24, 8, 24, 20),
+      child: controls,
+    );
   }
 }
 
 /// The page frame: an optional picture, then a left-aligned title, a short paragraph and the page's own controls.
 class _OnboardingPage extends StatelessWidget {
-  const _OnboardingPage({required this.title, required this.body, this.illustration, this.extra});
+  const _OnboardingPage({
+    required this.title,
+    required this.body,
+    this.illustration,
+    this.extra,
+  });
 
   final Widget? illustration;
   final String title;
@@ -422,7 +473,10 @@ class _OnboardingPage extends StatelessWidget {
       curve: Curves.easeOutCubic,
       builder: (context, t, child) => Opacity(
         opacity: t,
-        child: Transform.translate(offset: Offset(0, 10 * (1 - t)), child: child),
+        child: Transform.translate(
+          offset: Offset(0, 10 * (1 - t)),
+          child: child,
+        ),
       ),
       // The content sits in the middle of the space between the progress bar and the buttons, so short pages
       // do not leave one large gap above the buttons.
@@ -430,7 +484,12 @@ class _OnboardingPage extends StatelessWidget {
         builder: (context, constraints) => SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(24, 16, 24, 16),
           child: ConstrainedBox(
-            constraints: BoxConstraints(minHeight: (constraints.maxHeight - 32).clamp(0.0, double.infinity)),
+            constraints: BoxConstraints(
+              minHeight: (constraints.maxHeight - 32).clamp(
+                0.0,
+                double.infinity,
+              ),
+            ),
             child: _content(context),
           ),
         ),
@@ -443,17 +502,26 @@ class _OnboardingPage extends StatelessWidget {
       mainAxisAlignment: MainAxisAlignment.center,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (illustration != null) ...[illustration!, const SizedBox(height: 28)],
+        if (illustration != null) ...[
+          illustration!,
+          const SizedBox(height: 28),
+        ],
         Text(
           title,
-          style: Theme.of(
-            context,
-          ).textTheme.headlineMedium?.copyWith(height: 1.15, fontWeight: FontWeight.w800, letterSpacing: -0.4),
+          style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+            height: 1.15,
+            fontWeight: FontWeight.w800,
+            letterSpacing: -0.4,
+          ),
         ),
         const SizedBox(height: 12),
         Text(
           body,
-          style: Theme.of(context).textTheme.bodyLarge?.copyWith(color: AppColors.mutedInk, height: 1.5, fontSize: 15),
+          style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+            color: AppColors.mutedInk,
+            height: 1.5,
+            fontSize: 15,
+          ),
         ),
         if (extra != null) ...[const SizedBox(height: 22), extra!],
       ],
@@ -473,7 +541,13 @@ class _NotificationPreview extends StatelessWidget {
         color: Colors.white,
         borderRadius: BorderRadius.circular(22),
         border: Border.all(color: const Color(0xFFF0E6D2)),
-        boxShadow: const [BoxShadow(color: Color(0x14000000), blurRadius: 18, offset: Offset(0, 6))],
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x14000000),
+            blurRadius: 18,
+            offset: Offset(0, 6),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -483,29 +557,50 @@ class _NotificationPreview extends StatelessWidget {
               CircleAvatar(
                 radius: 11,
                 backgroundColor: AppColors.amber,
-                child: Icon(Icons.wb_sunny_rounded, size: 13, color: Colors.white),
+                child: Icon(
+                  Icons.wb_sunny_rounded,
+                  size: 13,
+                  color: Colors.white,
+                ),
               ),
               SizedBox(width: 8),
               Text(
                 'Solace',
-                style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: AppColors.ink),
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.ink,
+                ),
               ),
-              Text('  ·  9:00 PM', style: TextStyle(fontSize: 12.5, color: AppColors.mutedInk)),
+              Text(
+                '  ·  9:00 PM',
+                style: TextStyle(fontSize: 12.5, color: AppColors.mutedInk),
+              ),
             ],
           ),
           const SizedBox(height: 10),
           const Text(
             'How are you, in one word?',
-            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.ink),
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w700,
+              color: AppColors.ink,
+            ),
           ),
           const SizedBox(height: 12),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-            decoration: BoxDecoration(color: const Color(0xFFF7F2E8), borderRadius: BorderRadius.circular(14)),
+            decoration: BoxDecoration(
+              color: const Color(0xFFF7F2E8),
+              borderRadius: BorderRadius.circular(14),
+            ),
             child: const Row(
               children: [
                 Expanded(
-                  child: Text('One word is enough', style: TextStyle(fontSize: 14, color: AppColors.mutedInk)),
+                  child: Text(
+                    'One word is enough',
+                    style: TextStyle(fontSize: 14, color: AppColors.mutedInk),
+                  ),
                 ),
                 Icon(Icons.send_rounded, size: 18, color: AppColors.coral),
               ],
@@ -532,11 +627,13 @@ class _NightStrip extends StatelessWidget {
         final start = saved?.startMinutes ?? 23 * 60 + 30;
         final end = saved?.endMinutes ?? 7 * 60;
         // Positions on a noon-to-noon axis, so a night that crosses midnight is one block.
-        double pos(int minutes) => ((minutes - 12 * 60) % (24 * 60)) / (24 * 60);
+        double pos(int minutes) =>
+            ((minutes - 12 * 60) % (24 * 60)) / (24 * 60);
         final from = pos(start);
         var to = pos(end);
         if (to <= from) to += 1;
-        String label(int m) => TimeOfDay(hour: m ~/ 60, minute: m % 60).format(context);
+        String label(int m) =>
+            TimeOfDay(hour: m ~/ 60, minute: m % 60).format(context);
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -552,7 +649,11 @@ class _NightStrip extends StatelessWidget {
                         decoration: BoxDecoration(
                           borderRadius: BorderRadius.circular(99),
                           gradient: const LinearGradient(
-                            colors: [Color(0xFFFFE3B0), Color(0xFFFFF3DA), Color(0xFFFFE3B0)],
+                            colors: [
+                              Color(0xFFFFE3B0),
+                              Color(0xFFFFF3DA),
+                              Color(0xFFFFE3B0),
+                            ],
                           ),
                         ),
                       ),
@@ -567,7 +668,13 @@ class _NightStrip extends StatelessWidget {
                           color: const Color(0xFF3E4C7A),
                           borderRadius: BorderRadius.circular(99),
                         ),
-                        child: const Center(child: Icon(Icons.nightlight_round, size: 15, color: Color(0xFFFFE3B0))),
+                        child: const Center(
+                          child: Icon(
+                            Icons.nightlight_round,
+                            size: 15,
+                            color: Color(0xFFFFE3B0),
+                          ),
+                        ),
                       ),
                     ),
                   ],
@@ -577,9 +684,18 @@ class _NightStrip extends StatelessWidget {
             const Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text('Noon', style: TextStyle(fontSize: 12, color: AppColors.mutedInk)),
-                Text('Midnight', style: TextStyle(fontSize: 12, color: AppColors.mutedInk)),
-                Text('Noon', style: TextStyle(fontSize: 12, color: AppColors.mutedInk)),
+                Text(
+                  'Noon',
+                  style: TextStyle(fontSize: 12, color: AppColors.mutedInk),
+                ),
+                Text(
+                  'Midnight',
+                  style: TextStyle(fontSize: 12, color: AppColors.mutedInk),
+                ),
+                Text(
+                  'Noon',
+                  style: TextStyle(fontSize: 12, color: AppColors.mutedInk),
+                ),
               ],
             ),
             const SizedBox(height: 10),
@@ -587,7 +703,11 @@ class _NightStrip extends StatelessWidget {
               saved == null
                   ? 'For example, ${label(start)} to ${label(end)}.'
                   : 'Saved: ${label(start)} to ${label(end)}.',
-              style: const TextStyle(fontSize: 14, color: AppColors.ink, fontWeight: FontWeight.w600),
+              style: const TextStyle(
+                fontSize: 14,
+                color: AppColors.ink,
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ],
         );
@@ -616,7 +736,14 @@ class _Note extends StatelessWidget {
           ),
           const SizedBox(width: 12),
           Expanded(
-            child: Text(text, style: const TextStyle(color: AppColors.ink, fontSize: 14, height: 1.45)),
+            child: Text(
+              text,
+              style: const TextStyle(
+                color: AppColors.ink,
+                fontSize: 14,
+                height: 1.45,
+              ),
+            ),
           ),
         ],
       ),
@@ -633,9 +760,9 @@ class _WelcomePage extends StatelessWidget {
       illustration: OnboardingForestScene(),
       title: 'Hi, this is Solace.',
       body:
-          'A private journal for how you are doing. Write a line, say a few words or record a short video. '
-          'Each check-in waters a small tree, and missing a day costs you nothing.\n\n'
-          'When you want to think out loud, you can also talk to Sol.',
+          'A private journal for how you are doing. Write a line, speak, or record a short video. '
+          'Missing a day costs nothing.\n\n'
+          'Want to think out loud? Talk to Sol.',
     );
   }
 }
@@ -650,15 +777,19 @@ class _WaysToCheckInPage extends StatelessWidget {
       illustration: _ModeChoices(),
       title: 'Text is always enough.',
       body:
-          'Voice and video are there if you want them. Solace only asks for the microphone or camera when '
-          'you pick one of them, and you can change your mind later in Settings.',
+          'Voice and video are optional. Solace asks for the mic or camera only when you pick one. '
+          'Change your mind in Settings.',
     );
   }
 }
 
 /// What Solace may read, asked once and kindly: same switches as Permissions & privacy.
 class _ReadingPage extends StatelessWidget {
-  const _ReadingPage({required this.consent, required this.phonePatterns, required this.showMedia});
+  const _ReadingPage({
+    required this.consent,
+    required this.phonePatterns,
+    required this.showMedia,
+  });
 
   final ConsentController? consent;
   final PhonePatternsController? phonePatterns;
@@ -669,10 +800,14 @@ class _ReadingPage extends StatelessWidget {
     final consent = this.consent;
     return _OnboardingPage(
       title: 'What may Solace notice?',
-      body: 'A few optional signals that can make your journal more useful.',
+      body: 'Optional signals that make your journal more useful.',
       extra: consent == null
           ? null
-          : ReadingChoices(consent: consent, phonePatterns: phonePatterns, showMedia: showMedia),
+          : ReadingChoices(
+              consent: consent,
+              phonePatterns: phonePatterns,
+              showMedia: showMedia,
+            ),
     );
   }
 }
@@ -688,12 +823,15 @@ class _ModelsPage extends StatelessWidget {
     final consent = this.consent;
     return _OnboardingPage(
       title: 'Journal anywhere, even offline.',
-      body: 'A small model on this phone can write down voice and video entries when your server is off.',
+      body:
+          'Write voice and video entries on this phone when your server is off.',
       extra: consent == null
           ? const OfflineModelChoices()
           : ListenableBuilder(
               listenable: consent,
-              builder: (context, _) => OfflineModelChoices(offerFace: consent.isGranted(ConsentKey.faceFeatures)),
+              builder: (context, _) => OfflineModelChoices(
+                offerFace: consent.isGranted(ConsentKey.faceFeatures),
+              ),
             ),
     );
   }
@@ -709,7 +847,7 @@ class _ReminderPage extends StatelessWidget {
     return _OnboardingPage(
       illustration: const _NotificationPreview(),
       title: 'Want a daily reminder?',
-      body: 'You can answer it straight from the notification or the home-screen widget, without opening the app.',
+      body: 'Answer it from the notification or home-screen widget.',
       extra: ReminderChoice(controller: controller),
     );
   }
@@ -725,8 +863,8 @@ class _SleepPage extends StatelessWidget {
     return _OnboardingPage(
       title: 'When do you usually sleep?',
       body:
-          'Suggestions then fit the time of day for you: shorter, gentler ideas late at night. '
-          'This stays on the phone, and skipping is fine.',
+          'Suggestions then fit your night: shorter, gentler ideas late on. '
+          'Stays on this phone. Skipping is fine.',
       extra: _NightStrip(controller: controller),
     );
   }
@@ -734,7 +872,11 @@ class _SleepPage extends StatelessWidget {
 
 /// An optional name, to say hello, and the country that decides which emergency number and support lines are shown.
 class _AboutPage extends StatelessWidget {
-  const _AboutPage({required this.controller, required this.field, required this.onDone});
+  const _AboutPage({
+    required this.controller,
+    required this.field,
+    required this.onDone,
+  });
 
   final ProfileController controller;
   final TextEditingController field;
@@ -749,8 +891,8 @@ class _AboutPage extends StatelessWidget {
     return _OnboardingPage(
       title: 'What should Sol call you?',
       body:
-          'A name and your country, both optional and both kept on this phone. '
-          'The country decides which emergency and support numbers you see.',
+          'Name and country are optional and stay on this phone. '
+          'Your country picks the emergency and support numbers you see.',
       extra: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -758,7 +900,9 @@ class _AboutPage extends StatelessWidget {
             listenable: controller,
             builder: (context, _) {
               final path = controller.profile.avatarPath;
-              final image = path != null && File(path).existsSync() ? FileImage(File(path)) : null;
+              final image = path != null && File(path).existsSync()
+                  ? FileImage(File(path))
+                  : null;
               return Row(
                 children: [
                   CircleAvatar(
@@ -783,7 +927,11 @@ class _AboutPage extends StatelessWidget {
                       } catch (_) {
                         if (context.mounted) {
                           ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(content: Text('Could not save that photo. You can add one later.')),
+                            const SnackBar(
+                              content: Text(
+                                'Could not save that photo. You can add one later.',
+                              ),
+                            ),
                           );
                         }
                       }
@@ -802,18 +950,28 @@ class _AboutPage extends StatelessWidget {
             textInputAction: TextInputAction.done,
             maxLength: 24,
             onSubmitted: (_) => onDone(),
-            style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: AppColors.ink),
+            style: const TextStyle(
+              fontSize: 17,
+              fontWeight: FontWeight.w700,
+              color: AppColors.ink,
+            ),
             decoration: InputDecoration(
               hintText: 'Your name or a nickname',
               counterText: '',
               filled: true,
               fillColor: Colors.white,
-              contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 16,
+                vertical: 15,
+              ),
               border: border,
               enabledBorder: border,
               focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(16),
-                borderSide: const BorderSide(color: AppColors.amber, width: 1.8),
+                borderSide: const BorderSide(
+                  color: AppColors.amber,
+                  width: 1.8,
+                ),
               ),
             ),
           ),
@@ -840,24 +998,24 @@ class _BeforeYouStartPage extends StatelessWidget {
   Widget build(BuildContext context) {
     return const _OnboardingPage(
       title: 'Before you start',
-      body: 'Three things worth knowing.',
+      body: 'Three things to know.',
       extra: Column(
         children: [
           _Note(
             icon: Icons.phone_android_rounded,
             text:
-                'Everything you write stays on this phone. From the You tab you can save a copy, make a '
-                'one-page summary for a therapist, or erase it all.',
+                'Everything stays on this phone. In You, save a copy, make a one-page summary '
+                'for a therapist, or erase it all.',
           ),
           _Note(
             icon: Icons.info_outline_rounded,
             text:
-                'Solace is for reflection. It is not medical care, and its readings of your mood are guesses '
-                'you can correct.',
+                'Solace is for reflection, not medical care. Its mood readings are guesses you can correct.',
           ),
           _Note(
             icon: Icons.favorite_border_rounded,
-            text: 'If things get heavy, support lines and emergency numbers are one tap away: You tab, then Support.',
+            text:
+                'Need support? Emergency numbers and help lines are in You, then Support.',
           ),
         ],
       ),
@@ -870,7 +1028,11 @@ class _ModeChoices extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const modes = [(CheckInKind.text, 'Text'), (CheckInKind.voice, 'Voice'), (CheckInKind.video, 'Video')];
+    const modes = [
+      (CheckInKind.text, 'Text'),
+      (CheckInKind.voice, 'Voice'),
+      (CheckInKind.video, 'Video'),
+    ];
     return Row(
       children: [
         for (var index = 0; index < modes.length; index++) ...[
@@ -878,11 +1040,18 @@ class _ModeChoices extends StatelessWidget {
           Expanded(
             child: Column(
               children: [
-                AspectRatio(aspectRatio: 0.9, child: CheckInArt(kind: modes[index].$1, radius: 20)),
+                AspectRatio(
+                  aspectRatio: 0.9,
+                  child: CheckInArt(kind: modes[index].$1, radius: 20),
+                ),
                 const SizedBox(height: 8),
                 Text(
                   modes[index].$2,
-                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.ink),
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.ink,
+                  ),
                 ),
               ],
             ),

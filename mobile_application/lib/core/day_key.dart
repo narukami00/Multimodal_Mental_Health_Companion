@@ -13,3 +13,11 @@ String dayKey(DateTime date) {
 DateTime dateOnly(DateTime value) {
   return DateTime(value.year, value.month, value.day);
 }
+
+/// Whole calendar days from [from] to [to], read from their local dates. Unlike
+/// `difference(...).inDays`, this does not shift when a daylight-saving change falls between them.
+int calendarDaysBetween(DateTime from, DateTime to) {
+  return DateTime.utc(to.year, to.month, to.day)
+      .difference(DateTime.utc(from.year, from.month, from.day))
+      .inDays;
+}

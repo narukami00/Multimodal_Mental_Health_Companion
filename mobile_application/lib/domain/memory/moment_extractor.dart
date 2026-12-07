@@ -104,9 +104,25 @@ final _vagueWords = <String>{
   ...'good great nice lovely wonderful amazing awesome happy glad fun enjoy enjoyed enjoying '
           'proud relieved calm better lighter love loved like liked fine okay ok perfect '
           'idea ideas thing things day days time times stuff something anything everything one '
-          'sound sounds sounded seem seems'
+          'sound sounds sounded seem seems '
+          // Filler and thanks (added December 2026, as on the server): none of these says what happened.
+          'lot lots bit much loads honestly actually literally totally super kinda thank thanks thankyou '
+          'suggest suggesting suggested suggestion try trying tried made make makes whole '
+          'today tonight yesterday morning evening night week weekend went go going way how'
       .split(' '),
 };
+
+/// True when [line] asks rather than tells ("Any ideas for winding down before bed?"). Mirrors the server's
+/// `is_question`.
+bool momentIsQuestion(String line) {
+  final trimmed = line.trim();
+  return trimmed.endsWith('?') || _questionStart.hasMatch(trimmed.toLowerCase());
+}
+
+final _questionStart = RegExp(
+  r'^(?:any (?:ideas?|tips?|advice|suggestions?)|how (?:do|can|should|would|to)|what (?:should|can|do|would)|'
+  r'can you|could you|would you|will you|should i|is it|are there|do you|does it|why)\b',
+);
 
 /// Topics Sol never offers to remember on its own: crisis and self-harm, loss,
 /// health, money trouble, and harm done to them. Matched on whole words so
@@ -130,6 +146,9 @@ final _sensitive = [
     r'dead',
     r'death',
     r'funeral',
+    r'grave\w*',
+    r'burial',
+    r'janaza',
     r'passed away',
     r'grie[fv]\w*',
     r'miscarriage',
@@ -192,6 +211,7 @@ class RuleBasedMomentExtractor implements MomentExtractor {
     }
     if (best == null || bestScore < 2) return null;
     if (momentIsVague(best)) return null;
+    if (momentIsQuestion(best)) return null;
     return best;
   }
 

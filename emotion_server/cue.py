@@ -11,6 +11,9 @@ Principles (from the research memos and the product decisions):
 Estimate input: {"pattern": "AT", "l7": {...}, "lv": {"negative","neutral","positive"}, "la": {"low","mid","high"}}.
 """
 import json
+import logging
+import math
+import os
 import re
 import time
 from dataclasses import dataclass, field
@@ -24,27 +27,49 @@ MOODS = {  # (valence sign, arousal sign) -> (mood phrase, tone hint)
     ("pos", "low"): ("calm or content", "relaxed and warm"),
 }
 CLEAR, HINT = 0.65, 0.45  # calibrated max(P(neg), P(pos)) needed for a 'clear' / 'hint' cue
-TEXT_ONLY_MIN = 0.55  # text alone is the weakest single source for a hint
+# Text-only turns use the same hint floor as voice. Measured on 1,200 unseen test turns (emotion-v1, fresh sessions):
+# a separate 0.55 floor left 24% of typed messages 'Unsure' for +2 points of precision (0.69 -> 0.71); at 0.45, 8%.
+TEXT_HINT = HINT
+TEXT_ONLY_MIN = 0.55  # both voice and words must be at least this clear before 'mixed signals' is called
 SELF_HARM = re.compile(
     r"\b(kill(ing)? myself|end(ing)? my (own )?life|want(ed)? to die|wanna die|suicid\w*|hurt(ing)? myself|harm(ing)? myself|"
     r"take my own life|don'?t want to (live|be here|be alive)|no reason to live|better off (dead|without me))\b", re.I)
 
-_SAFETY_JSON = Path(__file__).resolve().parent.parent / "companion_server" / "safety_phrases.json"
+_SAFETY_CANDIDATES = (
+    os.environ.get("SOLACE_SAFETY_PHRASES", ""),
+    str(Path(__file__).resolve().parent / "safety_phrases.json"),  # a copy next to this file (containers)
+    str(Path(__file__).resolve().parent.parent / "companion_server" / "safety_phrases.json"),  # the repository layout
+)
+_APOSTROPHES = str.maketrans({c: "'" for c in "\u2019\u2018\u02bc\u2032\u0060\u00b4"})
+log = logging.getLogger("solace.emotion.cue")
 
 
 def _normalize_safety_text(text: str) -> str:
-    cleaned = re.sub(r"[^a-z0-9\s']", " ", text.lower())
+    """Same rule as companion_server/safety_gate.normalize: NFKC (fullwidth and other compatibility forms folded), invisible
+    format characters (zero-width space/joiners, soft hyphen) deleted so they cannot split a word, apostrophe look-alikes
+    straightened, lowercase; keep letters, combining marks and digits of any script (Bangla included) plus space and
+    apostrophe."""
+    import unicodedata
+    text = unicodedata.normalize("NFKC", text)
+    text = "".join(ch for ch in text if unicodedata.category(ch) != "Cf").translate(_APOSTROPHES).lower()
+    cleaned = "".join(ch if ch == "'" or ch.isspace() or unicodedata.category(ch)[0] in "LMN" else " " for ch in text)
     return " ".join(cleaned.split())
 
 
 def _load_shared_urgent_phrases() -> tuple[str, ...]:
-    if not _SAFETY_JSON.exists():
-        return ()
-    try:
-        data = json.loads(_SAFETY_JSON.read_text(encoding="utf-8"))
-        return tuple(_normalize_safety_text(p) for p in data.get("urgent", []) if isinstance(p, str) and p.strip())
-    except Exception:
-        return ()
+    for candidate in _SAFETY_CANDIDATES:
+        path = Path(candidate) if candidate else None
+        if path is None or not path.is_file():
+            continue
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+            return tuple(_normalize_safety_text(p) for p in data.get("urgent", []) if isinstance(p, str) and p.strip())
+        except (OSError, ValueError) as exc:
+            log.warning("safety phrase list at %s could not be read (%s); only the built-in pattern is used", path,
+                        type(exc).__name__)
+            return ()
+    log.warning("safety_phrases.json not found (set SOLACE_SAFETY_PHRASES); only the built-in pattern is used")
+    return ()
 
 
 SHARED_URGENT_PHRASES = _load_shared_urgent_phrases()
@@ -125,9 +150,27 @@ def _detect_incongruence(est: Dict) -> Optional[str]:
     return "words_up_tone_down" if vt > 0 and va < 0 else "words_down_tone_up"
 
 
+def _all_finite(*dists) -> bool:
+    for d in dists:
+        if d is None:
+            continue
+        for value in d.values():
+            try:
+                if not math.isfinite(float(value)):
+                    return False
+            except (TypeError, ValueError):
+                return False
+    return True
+
+
 def build_cue(est: Dict, state: EmotionState, text: str = "", now: Optional[float] = None) -> Dict:
     """Update the session state with this turn's estimate and return the cue decision."""
     lv, la = est["lv"], est["la"]
+    if not _all_finite(lv, la, est.get("l7")):
+        # a broken estimate (NaN/inf from the heads) must never produce a cue or enter the smoothed state, which it would
+        # poison for every later turn of the session
+        return dict(cue=None, mood=None, tier=None, valence=None, arousal=None, suppressed="non-finite estimate",
+                    safety=safety_category(text), pattern=est.get("pattern"), incongruent=False)
     if est.get("pattern") == "V":  # face only: never smoothed into the state and never used for a cue (own analytics at most)
         return dict(cue=None, mood=None, tier=None, valence=lv["positive"] - lv["negative"], arousal=la["high"] - la["low"],
                     suppressed="face only: never used for a cue", safety=safety_category(text), pattern="V", incongruent=False)
@@ -149,7 +192,7 @@ def build_cue(est: Dict, state: EmotionState, text: str = "", now: Optional[floa
                           "This is a very weak guess, not a fact. Respond gently without assuming or confronting. If unsure, ignore this note.)")
         return out
     strength = max(lv["negative"], lv["positive"])
-    floor = TEXT_ONLY_MIN if est.get("pattern") == "T" else HINT
+    floor = TEXT_HINT if est.get("pattern") == "T" else HINT
     if lv["neutral"] >= strength or strength < floor:
         out["suppressed"] = "neutral or uncertain"
         if lv["neutral"] >= strength:

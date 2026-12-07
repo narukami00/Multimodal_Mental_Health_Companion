@@ -74,7 +74,9 @@ void main() {
 
     setUp(() {
       SharedPreferences.setMockInitialValues({
-        'sessions.records': jsonEncode([{}]),
+        'sessions.records': jsonEncode([
+          {'id': 'e0', 'createdAt': '2026-03-01T10:00:00.000', 'mode': 'text'},
+        ]),
         'companion_server_host': '100.1.2.3',
         'checkin_prompt': 'How are you?',
         'unlisted.thing': 'kept',

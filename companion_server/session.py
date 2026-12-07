@@ -38,9 +38,10 @@ from uuid import uuid4
 
 from fastapi import WebSocket, WebSocketDisconnect
 
+from consent_monitor import consent_monitor
 import safety_gate
 from conversation_memory import clean_summary, sanitize_resume, sanitize_turns
-from llm_service import LlmService, _clean_line, sanitize_memory
+from llm_service import LlmService, _clean_line, polish_stream, sanitize_memory
 from moment_extraction import clean_context
 from stt_service import VAD_WINDOW, SttService, StreamingVad
 from text_chunker import TextChunker
@@ -75,6 +76,7 @@ _LEGACY_VAD_KEYS = {"min_silence_ms": "endpoint_ms"}
 
 FRAME_HEADER = struct.Struct("<II")  # uint32 stream_id, uint32 sequence
 FACE_SERVER_ENABLED = os.environ.get("SOLACE_EMOTION_FACE") == "1"  # camera frames are refused unless this server switch is on
+FACE_PUSH_EVERY_S = 2.5  # at most one live `emotion.face` message to the app per this many seconds while the camera is on
 LIVE_SESSIONS: Dict[str, "Session"] = {}  # session id -> its newest connection (the video socket finds its session here)
 LOG_TEXT = os.environ.get("SOLACE_LOG_TEXT") == "1"  # development only: the user's words are not written to the log otherwise
 
@@ -93,6 +95,9 @@ CLIENT_PLAYBACK_LAG_MS = 250   # arrival at the phone -> sound from the speaker
 VOICE_MAX_TOKENS = 80
 CHAT_MAX_TOKENS = 120
 LISTEN_SAMPLE_RATE = 16000
+ALLOWED_SAMPLE_RATES = (8000, 16000, 22050, 24000, 32000, 44100, 48000)
+MAX_EXPLICIT_TURN_S = 180      # a push-to-talk turn longer than this is ended with an error (bounds the buffered audio)
+TTS_SYNTH_TIMEOUT_S = 20.0     # one clause that takes longer to synthesise is skipped, the reply carries on
 
 _TERMINAL_PUNCTUATION = ".?!\"')”’"
 _TRAILING_CONTINUATION = (",", ";", ":", "-", "—", "…", "...")
@@ -259,6 +264,8 @@ class Session:
         self._pending_cue = ""  # the cue computed for the turn that is about to be answered (also covers continuation holds)
         self._safety_cooldown = 0  # turns left after an urgent one in which no emotion cue is sent
         self._emotion_audio: Dict[str, "asyncio.Task[bool]"] = {}  # turn_id -> the upload of that turn's audio to the service
+        self._last_face_push = float("-inf")  # monotonic time of the last live face read sent to the app (rate limit)
+        self._face_push_task: Optional["asyncio.Task[None]"] = None
 
         self.history: List[Dict[str, str]] = []
         self.vad_config: Dict[str, Any] = dict(DEFAULT_VAD_CONFIG)
@@ -277,6 +284,8 @@ class Session:
         self.phase = CallPhase.IDLE
         self._stream_ids = iter(range(2001, 1 << 31))
         self._closed = False
+        self._registered_id: Optional[str] = None  # the LIVE_SESSIONS key this connection was registered under
+        self._connected_at = time.monotonic()
 
         self.listener: Optional[Listener] = None
         # Bumped whenever a call starts or ends: work begun for an earlier call
@@ -291,6 +300,7 @@ class Session:
         self._carry_task: Optional[asyncio.Task] = None
         # The user's words when their reply never reached their ears.
         self._unanswered: Optional[Tuple[str, float]] = None
+        self._last_clean_user_text = ""  # the previous user turn the safety gate found clean (for split-phrase checks)
 
         # Explicit (client-delimited) turns: push-to-talk voice and the tests.
         self._audio_turns: Dict[str, Dict[str, Any]] = {}
@@ -326,6 +336,9 @@ class Session:
         """Serve the connection until the client leaves."""
         await self.ws.accept()
         LIVE_SESSIONS[self.session_id] = self  # a reconnect with the same id replaces the old connection
+        self._registered_id = self.session_id
+        self._connected_at = time.monotonic()
+        consent_monitor.record("session", "connected", session_id=self.session_id, detail="WebSocket session opened")
         logger.info(f"WebSocket client connected. Session ID: {self.session_id}")
         try:
             while True:
@@ -345,8 +358,10 @@ class Session:
 
     async def _shutdown(self) -> None:
         self._closed = True
-        if LIVE_SESSIONS.get(self.session_id) is self:
-            del LIVE_SESSIONS[self.session_id]
+        # Pop the key this connection registered under: a hello may have changed self.session_id since.
+        key = self._registered_id
+        if key is not None and LIVE_SESSIONS.get(key) is self:
+            del LIVE_SESSIONS[key]
         reply = self.reply
         if reply is not None:
             self._stop_generation(reply, tts=True, llm=True, reason="disconnect")
@@ -357,6 +372,7 @@ class Session:
         self.listener = None
         if self.config.get("emotion"):  # forget this session's smoothing state; fire and forget, never blocks the shutdown
             asyncio.ensure_future(self.emotion.reset(self.session_id))
+        consent_monitor.record("session", "disconnected", session_id=self.session_id, detail="WebSocket session closed")
 
     # ------------------------------------------------------------------- emotion cue (optional)
 
@@ -375,7 +391,31 @@ class Session:
         if not self.emotion.usable:
             return {"usable": None}
         res = await self.emotion.frame(self.session_id, time.monotonic(), jpeg)
+        self._maybe_push_face()
         return {"usable": None if not res or not res.get("accepted") else res.get("usable")}
+
+    def _maybe_push_face(self) -> None:
+        """While the camera is on, tell the app the live face read at most every FACE_PUSH_EVERY_S. Never waited for: the
+        read runs as a background task, and any failure simply means no message this time."""
+        now = time.monotonic()
+        if now - self._last_face_push < FACE_PUSH_EVERY_S:
+            return
+        if self._face_push_task is not None and not self._face_push_task.done():
+            return
+        self._last_face_push = now
+        self._face_push_task = self._spawn(self._push_face())
+
+    async def _push_face(self) -> None:
+        try:
+            if not self.face_allowed():
+                return
+            face = await self.emotion.face_now(self.session_id)
+            if not face or not self.face_allowed():
+                return
+            await self._send({"type": "emotion.face", "face": {"lv": face.get("lv"), "la": face.get("la"), "l7": face.get("l7"),
+                                                              "mood": face.get("mood")}})
+        except Exception as e:  # a live face read is optional: never let it disturb the call
+            logger.debug(f"live face read not sent: {e}")
 
     async def _emotion_cue(self, turn_id: str, text: str, use_audio: bool, face_window: Optional[Tuple[float, float]] = None) -> str:
         """Ask the emotion service about this turn and return the hedged cue ('' = none).
@@ -395,19 +435,25 @@ class Session:
                         accepted = bool(await asyncio.wait_for(asyncio.shield(upload), 1.5))
                     except Exception:
                         accepted = False
-                extra = {"face_window": list(face_window)} if face_window and self.face_allowed() else {}
-                res = await self.emotion.finalize(self.session_id, turn_id, text, use_audio=accepted, **extra)
+                face_ok = self.face_allowed()
+                extra = {"face_window": list(face_window)} if face_window and face_ok else {}
+                res = await self.emotion.finalize(self.session_id, turn_id, text, use_audio=accepted, use_face=face_ok, **extra)
             else:
                 res = await self.emotion.text(self.session_id, text)
         except Exception as e:  # the client already swallows errors; this is belt and braces
             logger.warning(f"emotion cue failed: {e}")
             return ""
-        if not res or not res.get("decision"):
+        if not res or not res.get("decision") or not self._emotion_on():
             return ""
-        d, cue = res["decision"], res.get("cue") or ""
+        cue = res.get("cue") or ""
+        await self._send(self._emotion_update(turn_id, res, "voice" if use_audio else "text", cue))
+        return cue  # crisis language is handled by safety_gate in _start_reply, not here
+
+    def _emotion_update(self, turn_id: str, res: Dict[str, Any], source: str, cue: str) -> Dict[str, Any]:
+        d = res["decision"]
         est = res.get("estimate") or {}
         update = {
-            "type": "emotion.update", "turn_id": turn_id, "source": "voice" if use_audio else "text",
+            "type": "emotion.update", "turn_id": turn_id, "source": source,
             "model_version": res.get("model_version"), "pattern": d.get("pattern"), "mood": d.get("mood"), "tier": d.get("tier"),
             "valence": d.get("valence"), "arousal": d.get("arousal"), "cue_used": bool(cue), "suppressed": d.get("suppressed"),
             "estimate": {"lv": est.get("lv"), "la": est.get("la"), "l7": est.get("l7")},
@@ -416,8 +462,28 @@ class Session:
         if face and self.face_allowed():
             # The face on its own, only for the person's optional "how you looked" view. It never shapes the reply.
             update["face"] = {"lv": face.get("lv"), "la": face.get("la"), "l7": face.get("l7")}
-        await self._send(update)
-        return cue  # crisis language is handled by safety_gate in _start_reply, not here
+        return update
+
+    def _face_only_turn(self, turn_id: str, face_window: Optional[Tuple[float, float]]) -> None:
+        """A turn that produced no usable words while the camera was on: read the face on its own (pattern V) and tell the app.
+        Fire and forget. No cue is built, the chat model is never called, and the turn's own events are not changed."""
+        if not face_window or not (self._emotion_on() and self.face_allowed()):
+            return
+        self._spawn(self._send_face_only_turn(turn_id, face_window))
+
+    async def _send_face_only_turn(self, turn_id: str, face_window: Tuple[float, float]) -> None:
+        if not (self._emotion_on() and self.face_allowed()):
+            return
+        try:
+            res = await self.emotion.finalize(
+                self.session_id, turn_id, "", use_audio=False, face_window=list(face_window), use_face=True,
+            )
+        except Exception as e:
+            logger.warning(f"face-only reading failed: {e}")
+            return
+        if not res or not res.get("decision") or not (self._emotion_on() and self.face_allowed()):
+            return
+        await self._send(self._emotion_update(turn_id, res, "face", ""))
 
     def _spawn(self, coro: Awaitable[None]) -> "asyncio.Task[None]":
         task = asyncio.ensure_future(coro)
@@ -489,8 +555,14 @@ class Session:
                 "message": "Payload must be valid JSON", "retryable": False,
             })
             return
+        if not isinstance(data, dict):
+            await self._send({
+                "type": "error", "code": "invalid_payload",
+                "message": "Payload must be a JSON object", "retryable": False,
+            })
+            return
         msg_type = data.get("type")
-        handler = self._handlers.get(msg_type)
+        handler = self._handlers.get(msg_type) if isinstance(msg_type, str) else None
         if handler is None:
             logger.warning(f"Unknown message type: {msg_type}")
             await self._send({
@@ -498,7 +570,15 @@ class Session:
                 "message": f"Unsupported message type: {msg_type}", "retryable": False,
             })
             return
-        await handler(data)
+        try:
+            await handler(data)
+        except (ValueError, TypeError, KeyError, AttributeError) as e:
+            # A bad field from the client must not end the connection. Only the exception type is logged: the message may hold user text.
+            logger.warning(f"Malformed payload for {msg_type}: {type(e).__name__}")
+            await self._send({
+                "type": "error", "code": "invalid_payload",
+                "message": f"Malformed fields in {msg_type}", "retryable": False,
+            })
 
     # ------------------------------------------------------------ simple messages
 
@@ -582,14 +662,41 @@ class Session:
             "tts": self._tts_info(),
             "vad": self.vad_config,
         }
+        was_emotion = bool(self.config.get("emotion"))
+        was_face = self.face_allowed()
         emotion_opts = data.get("emotion")
+        # Authoritative on every configure, like memory consent: a configure without the block revokes both.
+        # The opt-in is the app's call; it takes effect only if the service is switched on server-side.
+        self.config["emotion"] = False
+        self.config["emotion_face"] = False
         if isinstance(emotion_opts, dict):
-            # Opt-in per session (consent is the app's call); effective only if the service is switched on server-side.
             self.config["emotion"] = bool(emotion_opts.get("enabled")) and self.emotion.enabled
             # The camera is a SEPARATE consent: the app says so explicitly, and the server must have it switched on too.
             self.config["emotion_face"] = bool(emotion_opts.get("face_features")) and FACE_SERVER_ENABLED
             ready["emotion"] = {"enabled": self.config["emotion"], "server_enabled": self.emotion.enabled,
                                "face": self.face_allowed()}
+        if was_emotion and not self.config["emotion"]:
+            self._emotion_audio.clear()
+        if (was_emotion and not self.config["emotion"]) or (was_face and not self.face_allowed()):
+            # Revoking emotion or face consent mid-session immediately flushes buffered frames, vectors, and state.
+            self._spawn(self.emotion.reset(self.session_id))
+            consent_monitor.record(
+                "emotion",
+                "revoked_flushed",
+                session_id=self.session_id,
+                detail=f"emotion={'ON' if self.config['emotion'] else 'OFF'}, face={'ON' if self.face_allowed() else 'OFF'} · RAM flushed",
+            )
+        else:
+            consent_monitor.record(
+                "session",
+                "configured",
+                session_id=self.session_id,
+                detail=(
+                    f"emotion={'ON' if self.config['emotion'] else 'OFF'}, "
+                    f"face={'ON' if self.face_allowed() else 'OFF'}, "
+                    f"memory={'ON' if self.config.get('memory') else 'OFF'}"
+                ),
+            )
         await self._send(ready)
 
     async def _h_ping(self, data: Dict[str, Any]) -> None:
@@ -613,6 +720,16 @@ class Session:
 
     async def _h_facts_extract(self, data: Dict[str, Any]) -> None:
         request_id = str(data.get("request_id", ""))[:64]
+        if not self.config.get("memory"):
+            consent_monitor.record("memory", "refused_no_consent", session_id=self.session_id, detail="WS facts.extract refused (memory consent OFF)")
+            await self._send({
+                "type": "facts.result",
+                "request_id": request_id,
+                "facts": [],
+                "identity_summary": "",
+                "method": "no_consent",
+            })
+            return
         turns = sanitize_turns(data.get("messages"), max_turns=24)
         existing_raw = data.get("existing_facts")
         existing = (
@@ -682,11 +799,16 @@ class Session:
     async def _h_turn_interrupted(self, data: Dict[str, Any]) -> None:
         """The client interrupted: it reports exactly how much the person heard."""
         played_ms = int(data.get("played_ms", 0))
+        reply = self.reply
+        interrupted = data.get("interrupted_turn_id")
+        if interrupted is not None and (reply is None or interrupted != reply.turn_id):
+            # Aimed at an earlier reply (a late report after a new one started): it must not cut the current one.
+            logger.info(f"turn.interrupted for {interrupted} ignored: not the current reply")
+            return
         logger.info(
             f"turn.interrupted [{data.get('turn_id')}] played_ms={played_ms} "
-            f"assistant={data.get('interrupted_turn_id') or (self.reply.turn_id if self.reply else None)}"
+            f"assistant={interrupted or (reply.turn_id if reply else None)}"
         )
-        reply = self.reply
         if reply is not None:
             reply.truncate_to_ms = played_ms
             self._stop_generation(reply, tts=True, llm=True, reason="user_speech")
@@ -739,6 +861,8 @@ class Session:
     async def _h_text_message(self, data: Dict[str, Any]) -> None:
         turn_id = data.get("turn_id", f"turn_{uuid4().hex[:6]}")
         user_text = data.get("text", "")
+        if not isinstance(user_text, str):
+            raise TypeError("text must be a string")  # answered by _on_text with an invalid_payload error frame
         logger.info(f"Received text message [{turn_id}]: {_logged(user_text)}")
         await self._send({"type": "echo", "turn_id": turn_id, "text": f"Echo: {user_text}"})
         if user_text.strip():
@@ -1020,6 +1144,7 @@ class Session:
             await self._send({"type": "turn.discarded", "turn_id": turn_id,
                               "reason": "unintelligible", "speech_ms": speech_ms,
                               "confidence": round(confidence, 2)})
+            self._face_only_turn(turn_id, face_window)  # the camera may still say something; no words, no cue, no reply
             await self._after_empty_turn("unintelligible")
             return
 
@@ -1097,6 +1222,12 @@ class Session:
         is_duplex = data.get("type") == "input.start"
         turn_id = data.get("turn_id") or data.get("input_id") or f"turn_{uuid4().hex[:6]}"
         sample_rate = int(data.get("sample_rate", 16000))
+        if sample_rate not in ALLOWED_SAMPLE_RATES:
+            await self._send({
+                "type": "error", "code": "unsupported_sample_rate",
+                "message": "Unsupported audio sample rate", "retryable": False,
+            })
+            return
         channels = int(data.get("channels", 1))
         frame_ms = int(data.get("frame_ms", 20 if is_duplex else 100))
         encoding = data.get("encoding") or data.get("codec") or "pcm16"
@@ -1161,6 +1292,13 @@ class Session:
             turn["expected_seq"] = seq + 1
             turn["stream_id"] = stream_id
 
+        limit = MAX_EXPLICIT_TURN_S * turn["sample_rate"] * turn["channels"] * 2  # 16-bit PCM bytes per second, times seconds
+        if turn["total_bytes"] + len(payload) > limit:
+            logger.warning(f"Turn {turn['turn_id']} exceeded {MAX_EXPLICIT_TURN_S}s; ended")
+            self._close_audio_turn(turn["turn_id"])
+            await self._send({"type": "error", "code": "turn_too_long", "turn_id": turn["turn_id"],
+                              "message": f"A turn may not exceed {MAX_EXPLICIT_TURN_S} seconds", "retryable": False})
+            return
         turn["chunks"].append(payload)
         turn["total_bytes"] += len(payload)
         turn["frame_count"] += 1
@@ -1229,9 +1367,13 @@ class Session:
             self._emotion_audio[turn_id] = self._spawn(self.emotion.start_audio(self.session_id, turn_id, raw_pcm, sr))  # runs beside the STT
         async with self._stt_lock:
             t0 = time.monotonic()
-            text, confidence, language, _eot, vad_speech_ms = await asyncio.to_thread(
-                self.stt.analyze, raw_pcm, sr, probabilities
-            )
+            try:
+                text, confidence, language, _eot, vad_speech_ms = await asyncio.to_thread(
+                    self.stt.analyze, raw_pcm, sr, probabilities
+                )
+            except Exception as e:
+                logger.error(f"Transcription failed for {turn_id}: {e}", exc_info=True)
+                text, confidence, language, vad_speech_ms = "", 0.0, "en", 0
             stt_ms = int((time.monotonic() - t0) * 1000)
 
         if not text:
@@ -1244,6 +1386,8 @@ class Session:
                 await self._send({"type": "turn.discarded", "turn_id": turn_id, "reason": reason,
                                   "speech_ms": vad_speech_ms, "confidence": round(confidence, 2)})
                 await self._set_phase(CallPhase.IDLE, reason)
+            now = time.monotonic()
+            self._face_only_turn(turn_id, (now - duration_sec - 1.0, now + 0.5))  # the camera frames over this recording
             return
 
         logger.info(f"Transcribed turn {turn_id}: {_logged(text)} (conf={confidence:.2f}, lang={language})")
@@ -1311,6 +1455,13 @@ class Session:
         # Safety gate: the one place every answered text passes (typed, spoken, merged or held). It does not depend on the
         # emotion service, and it never reads an emotion estimate.
         level = safety_gate.assess(text)
+        if level is None and self._last_clean_user_text:
+            # A phrase split across two turns ("I wanna" then "die") is caught on the joined words, but only when the current
+            # turn is clean alone; a clean turn becomes the context for the next one.
+            if safety_gate.assess(f"{self._last_clean_user_text} {text}") == safety_gate.URGENT:
+                level = safety_gate.URGENT
+        if level is None:
+            self._last_clean_user_text = text
         fixed_text = ""
         if level == safety_gate.URGENT:
             self._safety_cooldown = safety_gate.COOLDOWN_TURNS
@@ -1346,7 +1497,8 @@ class Session:
         if reply.fixed_text:
             yield reply.fixed_text
             return
-        async for chunk in self.llm.generate_stream_async(messages, max_new_tokens=max_tokens, cancel=reply.llm_cancel):
+        stream = self.llm.generate_stream_async(messages, max_new_tokens=max_tokens, cancel=reply.llm_cancel)
+        async for chunk in polish_stream(stream):
             yield chunk
 
     async def _run_reply(self, reply: Reply) -> None:
@@ -1404,6 +1556,7 @@ class Session:
 
         chunker = TextChunker(is_call_mode=call_mode or reply.spoken)
         parts: List[str] = []
+        stream_failed = False
         max_tokens = VOICE_MAX_TOKENS if reply.spoken else CHAT_MAX_TOKENS
         try:
             async for chunk in self._reply_stream(reply, messages, max_tokens):
@@ -1424,13 +1577,19 @@ class Session:
             raise
         except Exception as e:
             logger.error(f"Error during LLM streaming for {reply.turn_id}: {e}", exc_info=True)
+            stream_failed = True
 
         reply.generated = "".join(parts).strip()
-        # Recorded as soon as the text is complete: the person has read or is
-        # hearing it, and a follow-up must see it even while the audio is still
-        # playing. An interruption amends it to what was actually heard.
-        self._commit_history(reply, reply.generated)
-        if synthesize and not reply.tts_cancel.is_set():
+        if stream_failed:
+            # The reply did not complete: it is not recorded as said, and the person's words wait for their next message.
+            reply.history_done = True
+            self._unanswered = (reply.user_text, time.monotonic())
+        else:
+            # Recorded as soon as the text is complete: the person has read or is
+            # hearing it, and a follow-up must see it even while the audio is still
+            # playing. An interruption amends it to what was actually heard.
+            self._commit_history(reply, reply.generated)
+        if synthesize and not reply.tts_cancel.is_set() and not stream_failed:
             remainder = chunker.flush()
             if remainder:
                 queue.put_nowait(remainder)
@@ -1440,7 +1599,7 @@ class Session:
         ttft_ms = int((reply.t_first_token - reply.t_start) * 1000) if reply.t_first_token else 0
         # The transcript is final now: it must not wait for the audio, and the
         # suggestion chips must not wait for a second model call.
-        await self._send({
+        done_event = {
             "type": "llm_done", "turn_id": reply.turn_id, "utterance_id": reply.utterance_id,
             "reply_to": reply.user_turn_id, "text": reply.generated, "tokens": len(parts),
             "suggestions": []
@@ -1448,7 +1607,10 @@ class Session:
             else self.llm.fallback_suggestions(reply.generated, reply.user_text),
             "ttft_ms": ttft_ms, "duration_ms": total_ms,
             "latency_ms": {"ttft": ttft_ms, "total": total_ms},
-        })
+        }
+        if stream_failed:  # an incomplete reply is flagged, not presented as a finished one
+            done_event.update({"error": True, "text": ""})
+        await self._send(done_event)
         logger.info(f"Completed LLM response for {reply.turn_id} ({len(parts)} chunks, {total_ms}ms, ttft={ttft_ms}ms)")
 
         if reply.tts_task is not None and not reply.tts_task.done():
@@ -1516,7 +1678,11 @@ class Session:
                     continue
 
                 text, future = inflight.popleft()
-                result = await future
+                try:
+                    result = await asyncio.wait_for(future, TTS_SYNTH_TIMEOUT_S)
+                except asyncio.TimeoutError:
+                    logger.warning(f"TTS timed out for {reply.utterance_id}; clause skipped")  # no text: sizes only
+                    continue
                 if reply.tts_cancel.is_set():
                     break
                 pcm = result.pcm_bytes
@@ -1585,6 +1751,13 @@ class Session:
             raise
         except Exception as e:
             logger.error(f"Error in TTS worker {reply.utterance_id}: {e}", exc_info=True)
+            if not reply.tts_end_sent:  # the client must still learn the audio stream is over
+                reply.tts_end_sent = True
+                reply.cancel_notified = True
+                await self._send({
+                    "type": "tts.end", "turn_id": reply.turn_id, "utterance_id": reply.utterance_id,
+                    "audio_stream_id": stream_id, "cancelled": True, "reason": "tts_error",
+                })
         finally:
             # No tts.end here: the cancellation notice is sent by the canceller,
             # outside this task, where an await cannot be swallowed.

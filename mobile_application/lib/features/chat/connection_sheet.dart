@@ -1,8 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../core/constants/companion_server_config.dart';
 import '../../core/widgets/visual_kit.dart';
+import '../../services/companion_auth.dart';
 import '../../services/companion_websocket_service.dart';
+import '../../services/pairing_key_store.dart';
+import 'pairing_qr_scanner_page.dart';
 
 /// The voices the server currently offers, as (id, short name).
 const connectionVoices = [
@@ -12,12 +16,104 @@ const connectionVoices = [
   ('am_michael', 'Michael'),
 ];
 
-/// Where Sol's server is, whether it is reachable, and how Sol speaks.
+/// Parsed host + port + optional Single-User pairing key extracted from a
+/// `solace://connect?url=...&key=...` pairing link or an `https://` URL.
+class ParsedServerEndpoint {
+  const ParsedServerEndpoint({
+    required this.host,
+    required this.port,
+    this.pairingKey,
+  });
+
+  final String host;
+  final int port;
+  final String? pairingKey;
+}
+
+/// Parses QR scan payloads, clipboard links, or manual input into a clean
+/// `(host, port, pairingKey)` tuple compatible with Tailscale HTTPS & Single-User mode.
+ParsedServerEndpoint? parseServerPairingInput(
+  String raw, {
+  int? fallbackPort,
+}) {
+  var text = raw.trim();
+  if (text.isEmpty) return null;
+
+  String? pairingKey;
+
+  // Unwrap `solace://connect?url=<encoded>[&key=<token>]` links from the Control Panel.
+  if (text.toLowerCase().startsWith('solace://')) {
+    final parsed = Uri.tryParse(text);
+    final inner = parsed?.queryParameters['url']?.trim();
+    if (inner == null || inner.isEmpty) return null;
+    final rawKey = parsed?.queryParameters['key']?.trim();
+    if (rawKey != null && rawKey.isNotEmpty && !rawKey.contains(RegExp(r'\s'))) {
+      pairingKey = rawKey;
+    }
+    text = inner;
+  }
+
+  // Normalize explicit http(s):// or ws(s):// URLs.
+  if (text.contains('://')) {
+    final uri = Uri.tryParse(text);
+    if (uri == null || uri.host.isEmpty) return null;
+    final scheme = uri.scheme.toLowerCase();
+    if (scheme == 'https' || scheme == 'wss') {
+      final port = uri.hasPort ? uri.port : CompanionServerConfig.defaultHttpsPort;
+      return ParsedServerEndpoint(
+        host: 'https://${uri.host}',
+        port: port,
+        pairingKey: pairingKey,
+      );
+    }
+    if (scheme == 'http' || scheme == 'ws') {
+      final port = uri.hasPort ? uri.port : (fallbackPort ?? CompanionServerConfig.defaultPort);
+      final isLoopback = uri.host == '127.0.0.1' || uri.host == 'localhost' || uri.host == '::1';
+      return ParsedServerEndpoint(
+        host: isLoopback ? uri.host : 'http://${uri.host}',
+        port: port,
+        pairingKey: pairingKey,
+      );
+    }
+    return null;
+  }
+
+  // Strip accidental trailing slashes on bare hosts.
+  text = text.replaceAll(RegExp(r'/+$'), '');
+  if (text.isEmpty || text.contains(RegExp(r'\s'))) return null;
+
+  String hostPart = text;
+  int? explicitPort;
+  final colonIdx = text.lastIndexOf(':');
+  if (colonIdx > 0 && !text.contains('[')) {
+    final maybePort = int.tryParse(text.substring(colonIdx + 1));
+    if (maybePort != null && maybePort > 0 && maybePort <= 65535) {
+      hostPart = text.substring(0, colonIdx);
+      explicitPort = maybePort;
+    }
+  }
+
+  // Bare Tailscale MagicDNS hostnames (`*.ts.net`) always default to HTTPS on 443.
+  if (hostPart.toLowerCase().endsWith('.ts.net')) {
+    return ParsedServerEndpoint(
+      host: 'https://$hostPart',
+      port: explicitPort ?? CompanionServerConfig.defaultHttpsPort,
+      pairingKey: pairingKey,
+    );
+  }
+
+  return ParsedServerEndpoint(
+    host: hostPart,
+    port: explicitPort ?? (fallbackPort ?? CompanionServerConfig.defaultHttpsPort),
+    pairingKey: pairingKey,
+  );
+}
+
+/// Tailscale HTTPS server pairing sheet and Sol voice selector.
 ///
-/// Built to survive the keyboard: the whole sheet scrolls and is capped to the
-/// screen, so opening it while the keyboard is still going down never overflows
-/// (the old column did, for a frame). The page owns the connection and the
-/// stored settings; this only shows them and reports what the person chose.
+/// Supports direct QR scanning from the Solace Server Control Panel, one-tap
+/// pairing-link paste, or manual HTTPS address entry. Built to survive the
+/// keyboard at large text scales without overflowing.
 class ConnectionSheetView extends StatefulWidget {
   const ConnectionSheetView({
     required this.initialHost,
@@ -32,6 +128,9 @@ class ConnectionSheetView extends StatefulWidget {
     required this.onTtsChanged,
     required this.onVoiceChanged,
     this.errorMessage,
+    this.readClipboard,
+    this.scanQr,
+    this.keyStore,
     super.key,
   });
 
@@ -49,41 +148,95 @@ class ConnectionSheetView extends StatefulWidget {
   final ValueChanged<bool> onTtsChanged;
   final ValueChanged<String> onVoiceChanged;
 
+  /// Optional test hook overriding system clipboard reads.
+  final Future<String?> Function()? readClipboard;
+
+  /// Optional test hook overriding the in-app camera QR scanner flow.
+  final Future<ParsedServerEndpoint?> Function()? scanQr;
+
+  /// Optional pairing key store override for tests.
+  final PairingKeyStore? keyStore;
+
   @override
   State<ConnectionSheetView> createState() => _ConnectionSheetViewState();
 }
 
-class _Route {
-  const _Route(this.icon, this.title, this.host, {this.note});
-
-  final IconData icon;
-  final String title;
-  final String host;
-  final String? note;
-}
-
 class _ConnectionSheetViewState extends State<ConnectionSheetView> {
-  late final TextEditingController _host = TextEditingController(text: widget.initialHost);
-  late final TextEditingController _port = TextEditingController(text: widget.initialPort.toString());
+  late final TextEditingController _host = TextEditingController(text: _initialHostValue());
+  late final TextEditingController _port = TextEditingController(text: _initialPortValue());
+  String? _notice;
+  bool _noticeIsError = false;
+  bool _hasPairedKey = false;
 
-  static const _routes = [
-    _Route(Icons.vpn_lock_rounded, 'Tailscale', CompanionServerConfig.defaultTailscaleIp, note: 'Recommended'),
-    _Route(Icons.badge_outlined, 'Tailscale name', CompanionServerConfig.defaultMagicDns),
-    _Route(Icons.wifi_rounded, 'Same Wi-Fi', CompanionServerConfig.defaultLanIp),
-    _Route(Icons.usb_rounded, 'USB cable', CompanionServerConfig.defaultLocalhost),
-  ];
+  PairingKeyStore get _store => widget.keyStore ?? PairingKeyStore.instance;
+
+  String _initialHostValue() {
+    final trimmed = widget.initialHost.trim();
+    if (trimmed.isEmpty || trimmed == CompanionServerConfig.defaultLocalhost) {
+      return CompanionServerConfig.defaultTailscaleHttps;
+    }
+    return trimmed;
+  }
+
+  String _initialPortValue() {
+    final trimmed = widget.initialHost.trim();
+    if (trimmed.isEmpty || trimmed == CompanionServerConfig.defaultLocalhost) {
+      return CompanionServerConfig.defaultHttpsPort.toString();
+    }
+    return widget.initialPort.toString();
+  }
 
   @override
   void initState() {
     super.initState();
     _host.addListener(_changed);
+    _port.addListener(_changed);
+    _refreshPairedKeyFlag();
   }
 
-  void _changed() => setState(() {});
+  void _changed() {
+    setState(() {});
+    _refreshPairedKeyFlag();
+  }
+
+  Future<void> _refreshPairedKeyFlag() async {
+    try {
+      final raw = _host.text.trim();
+      final port = int.tryParse(_port.text.trim()) ?? CompanionServerConfig.defaultHttpsPort;
+      if (raw.isEmpty) {
+        if (mounted && _hasPairedKey) setState(() => _hasPairedKey = false);
+        return;
+      }
+      final base = companionHttpBase(raw, port);
+      final has = await _store.hasKeyForOrigin(base);
+      if (mounted && has != _hasPairedKey) {
+        setState(() => _hasPairedKey = has);
+      }
+    } catch (_) {
+      if (mounted && _hasPairedKey) setState(() => _hasPairedKey = false);
+    }
+  }
+
+  Future<void> _forgetPairedKey() async {
+    try {
+      final base = companionHttpBase(
+        _host.text.trim(),
+        int.tryParse(_port.text.trim()) ?? CompanionServerConfig.defaultHttpsPort,
+      );
+      await _store.removeKey(base);
+      if (!mounted) return;
+      setState(() {
+        _hasPairedKey = false;
+        _noticeIsError = false;
+        _notice = 'Single-User pairing key cleared for this server.';
+      });
+    } catch (_) {}
+  }
 
   @override
   void dispose() {
     _host.removeListener(_changed);
+    _port.removeListener(_changed);
     _host.dispose();
     _port.dispose();
     super.dispose();
@@ -93,11 +246,101 @@ class _ConnectionSheetViewState extends State<ConnectionSheetView> {
   bool get _connecting => widget.status == CompanionConnectionStatus.connecting;
   bool get _failed => widget.status == CompanionConnectionStatus.error;
 
-  void _connect() {
+  Future<void> _connect() async {
     FocusScope.of(context).unfocus();
-    final host = _host.text.trim();
-    final port = int.tryParse(_port.text.trim()) ?? CompanionServerConfig.defaultPort;
-    widget.onConnect(host.isNotEmpty ? host : CompanionServerConfig.defaultTailscaleIp, port);
+    final rawHost = _host.text.trim();
+    final typedPort = int.tryParse(_port.text.trim());
+    final parsed = parseServerPairingInput(rawHost, fallbackPort: typedPort);
+    if (parsed != null) {
+      var port = parsed.port;
+      if (typedPort != null &&
+          typedPort != CompanionServerConfig.defaultPort &&
+          !rawHost.toLowerCase().startsWith('solace://')) {
+        port = typedPort;
+      }
+      if (parsed.pairingKey != null) {
+        await _store.saveKey(companionHttpBase(parsed.host, port), parsed.pairingKey!);
+        if (mounted) setState(() => _hasPairedKey = true);
+      }
+      _host.text = parsed.host;
+      _port.text = port.toString();
+      widget.onConnect(parsed.host, port);
+      return;
+    }
+    widget.onConnect(
+      CompanionServerConfig.defaultTailscaleHttps,
+      CompanionServerConfig.defaultHttpsPort,
+    );
+  }
+
+  Future<void> _scanQrCode() async {
+    FocusScope.of(context).unfocus();
+    final ParsedServerEndpoint? result;
+    if (widget.scanQr != null) {
+      result = await widget.scanQr!();
+    } else {
+      result = await Navigator.of(context).push<ParsedServerEndpoint>(
+        MaterialPageRoute(
+          fullscreenDialog: true,
+          builder: (_) => const PairingQrScannerPage(),
+        ),
+      );
+    }
+    if (!mounted || result == null) return;
+    final endpoint = result;
+    if (endpoint.pairingKey != null) {
+      await _store.saveKey(
+        companionHttpBase(endpoint.host, endpoint.port),
+        endpoint.pairingKey!,
+      );
+    }
+    if (!mounted) return;
+    setState(() {
+      _host.text = endpoint.host;
+      _port.text = endpoint.port.toString();
+      _hasPairedKey = endpoint.pairingKey != null || _hasPairedKey;
+      _noticeIsError = false;
+      _notice = endpoint.pairingKey != null
+          ? 'Single-User QR paired — connecting…'
+          : 'QR paired (${endpoint.host}:${endpoint.port}) — connecting…';
+    });
+    widget.onConnect(endpoint.host, endpoint.port);
+  }
+
+  Future<void> _pastePairingLink() async {
+    FocusScope.of(context).unfocus();
+    String? clip;
+    if (widget.readClipboard != null) {
+      clip = await widget.readClipboard!();
+    } else {
+      final data = await Clipboard.getData(Clipboard.kTextPlain);
+      clip = data?.text;
+    }
+    if (!mounted) return;
+    final parsed = clip == null ? null : parseServerPairingInput(clip);
+    if (parsed == null) {
+      setState(() {
+        _noticeIsError = true;
+        _notice = 'Clipboard does not contain a Solace HTTPS server URL or pairing link.';
+      });
+      return;
+    }
+    if (parsed.pairingKey != null) {
+      await _store.saveKey(
+        companionHttpBase(parsed.host, parsed.port),
+        parsed.pairingKey!,
+      );
+    }
+    if (!mounted) return;
+    setState(() {
+      _host.text = parsed.host;
+      _port.text = parsed.port.toString();
+      _hasPairedKey = parsed.pairingKey != null || _hasPairedKey;
+      _noticeIsError = false;
+      _notice = parsed.pairingKey != null
+          ? 'Single-User pairing key saved. Tap Connect.'
+          : 'Pairing link applied (${parsed.host}:${parsed.port}). Tap Connect.';
+    });
   }
 
   @override
@@ -108,7 +351,6 @@ class _ConnectionSheetViewState extends State<ConnectionSheetView> {
       curve: Curves.easeOut,
       padding: EdgeInsets.only(bottom: media.viewInsets.bottom),
       child: ConstrainedBox(
-        // Never taller than what is left above the keyboard.
         constraints: BoxConstraints(maxHeight: (media.size.height - media.viewInsets.bottom) * 0.94),
         child: SingleChildScrollView(
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
@@ -126,10 +368,8 @@ class _ConnectionSheetViewState extends State<ConnectionSheetView> {
               ),
               const SizedBox(height: 16),
               _header(),
-              const KitLabel('ROUTE'),
-              _routeList(),
-              const KitLabel('ADDRESS'),
-              _addressCard(),
+              const KitLabel('TAILSCALE SERVER'),
+              _pairingCard(),
               const SizedBox(height: 14),
               _actions(),
               const KitLabel('VOICE'),
@@ -153,7 +393,7 @@ class _ConnectionSheetViewState extends State<ConnectionSheetView> {
     };
     return Row(
       children: [
-        const IconTile(icon: Icons.hub_outlined, color: kitCoral, size: 44),
+        const IconTile(icon: Icons.lock_outline_rounded, color: kitCoral, size: 44),
         const SizedBox(width: 14),
         const Expanded(
           child: Column(
@@ -164,7 +404,7 @@ class _ConnectionSheetViewState extends State<ConnectionSheetView> {
                 style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, letterSpacing: -0.3, color: kitInk),
               ),
               Text(
-                "Where Sol's server lives",
+                'Encrypted Tailscale HTTPS',
                 style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: kitMuted),
               ),
             ],
@@ -172,78 +412,6 @@ class _ConnectionSheetViewState extends State<ConnectionSheetView> {
         ),
         StatusPill(label, color: color),
       ],
-    );
-  }
-
-  Widget _routeList() {
-    final current = _host.text.trim();
-    return KitCard(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-      child: Column(
-        children: [
-          for (var i = 0; i < _routes.length; i++) ...[
-            if (i > 0) const Divider(height: 1, indent: 58, color: kitLine),
-            _routeTile(_routes[i], selected: current == _routes[i].host),
-          ],
-        ],
-      ),
-    );
-  }
-
-  Widget _routeTile(_Route route, {required bool selected}) {
-    return Semantics(
-      button: true,
-      selected: selected,
-      label: '${route.title}, ${route.host}',
-      child: InkWell(
-        key: ValueKey('route-${route.host}'),
-        borderRadius: BorderRadius.circular(20),
-        onTap: () {
-          FocusScope.of(context).unfocus();
-          _host.text = route.host;
-          _port.text = CompanionServerConfig.defaultPort.toString();
-        },
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-          child: Row(
-            children: [
-              IconTile(icon: route.icon, color: selected ? kitCoral : kitMuted, size: 38),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Flexible(
-                          child: Text(
-                            route.title,
-                            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: kitInk),
-                          ),
-                        ),
-                        if (route.note != null) ...[
-                          const SizedBox(width: 8),
-                          StatusPill(route.note!, color: kitCoral),
-                        ],
-                      ],
-                    ),
-                    Text(
-                      route.host,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: kitSoft),
-                    ),
-                  ],
-                ),
-              ),
-              Icon(
-                selected ? Icons.radio_button_checked_rounded : Icons.radio_button_unchecked_rounded,
-                color: selected ? kitCoral : kitMuted,
-                size: 22,
-              ),
-            ],
-          ),
-        ),
-      ),
     );
   }
 
@@ -260,36 +428,132 @@ class _ConnectionSheetViewState extends State<ConnectionSheetView> {
     contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
   );
 
-  Widget _addressCard() {
+  Widget _pairingCard() {
     return KitCard(
-      padding: const EdgeInsets.all(12),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Expanded(
-            flex: 3,
-            child: TextField(
-              key: const ValueKey('connection-host'),
-              controller: _host,
-              keyboardType: TextInputType.url,
-              autocorrect: false,
-              enableSuggestions: false,
-              textInputAction: TextInputAction.next,
-              decoration: _field('Host or IP', CompanionServerConfig.defaultTailscaleIp),
-            ),
+          // Primary quick-pairing buttons: Scan QR & Paste Link
+          Row(
+            children: [
+              Expanded(
+                child: FilledButton.tonalIcon(
+                  key: const ValueKey('connection-scan-qr'),
+                  onPressed: _connecting ? null : _scanQrCode,
+                  icon: const Icon(Icons.qr_code_scanner_rounded, size: 18),
+                  label: const Text('Scan QR'),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: const Color(0xFFFFEAE1),
+                    foregroundColor: const Color(0xFFA53C17),
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                    textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: OutlinedButton.icon(
+                  key: const ValueKey('connection-paste-link'),
+                  onPressed: _connecting ? null : _pastePairingLink,
+                  icon: const Icon(Icons.content_paste_go_rounded, size: 17),
+                  label: const Text('Paste link'),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: kitInk,
+                    side: const BorderSide(color: Color(0xFFDDD2BE)),
+                    backgroundColor: const Color(0xFFF9F5EC),
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                    textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800),
+                  ),
+                ),
+              ),
+            ],
           ),
-          const SizedBox(width: 10),
-          Expanded(
-            flex: 2,
-            child: TextField(
-              key: const ValueKey('connection-port'),
-              controller: _port,
-              keyboardType: TextInputType.number,
-              textInputAction: TextInputAction.done,
-              onSubmitted: (_) => _connect(),
-              decoration: _field('Port', '${CompanionServerConfig.defaultPort}'),
-            ),
+          const SizedBox(height: 12),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                flex: 3,
+                child: TextField(
+                  key: const ValueKey('connection-host'),
+                  controller: _host,
+                  keyboardType: TextInputType.url,
+                  autocorrect: false,
+                  enableSuggestions: false,
+                  textInputAction: TextInputAction.next,
+                  decoration: _field('HTTPS Address', CompanionServerConfig.defaultTailscaleHttps),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                flex: 1,
+                child: TextField(
+                  key: const ValueKey('connection-port'),
+                  controller: _port,
+                  keyboardType: TextInputType.number,
+                  textInputAction: TextInputAction.done,
+                  onSubmitted: (_) => _connect(),
+                  decoration: _field('Port', '${CompanionServerConfig.defaultHttpsPort}'),
+                ),
+              ),
+            ],
           ),
+          if (_hasPairedKey) ...[
+            const SizedBox(height: 10),
+            Container(
+              key: const ValueKey('connection-paired-key-bar'),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+              decoration: BoxDecoration(
+                color: const Color(0xFFE6F6EF),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: const Color(0xFFBEE7D5)),
+              ),
+              child: Row(
+                children: [
+                  const Icon(Icons.vpn_key_rounded, size: 15, color: Color(0xFF1F6951)),
+                  const SizedBox(width: 8),
+                  const Expanded(
+                    child: Text(
+                      'Single-User pairing key saved',
+                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: Color(0xFF1F6951)),
+                    ),
+                  ),
+                  TextButton(
+                    key: const ValueKey('connection-forget-key'),
+                    onPressed: _forgetPairedKey,
+                    style: TextButton.styleFrom(
+                      foregroundColor: const Color(0xFF9E4010),
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                      minimumSize: Size.zero,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    child: const Text('Forget', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
+                  ),
+                ],
+              ),
+            ),
+          ],
+          if (_notice != null) ...[
+            const SizedBox(height: 10),
+            Text(
+              _notice!,
+              key: const ValueKey('connection-paste-notice'),
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: _noticeIsError ? const Color(0xFFD2603A) : const Color(0xFF2B7A5E),
+              ),
+            ),
+          ] else ...[
+            const SizedBox(height: 9),
+            const Text(
+              'Scan the QR code or copy the pairing link from the Pairing tab in Solace Server.',
+              style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: kitMuted, height: 1.35),
+            ),
+          ],
         ],
       ),
     );

@@ -1,41 +1,42 @@
 {
   "format_version": 1,
-  "note": "Only identifiers/checksums; weights and private datasets are not included. Availability records source workstation inspection, not publication permission.",
+  "model_version": "emotion-v1",
+  "note": "Only identifiers/checksums; weights and private datasets are not included. Rebuilt 2026-12-02 with train_v1.py (recipe in model_card.json next to the weights).",
   "artifacts": [
     {
       "path": "heads_s0.pt",
-      "size_bytes": 16420917,
-      "sha256": "e14778d5c158ffa3efdf77f228c078a19b536da92373861cd8bbd7100c0d5c03"
+      "size_bytes": 16420149,
+      "sha256": "614e9d52fe6131272ec1c3eab0c8b3fbfdfc07b00ff671c83a34d5d257ae8d99"
     },
     {
       "path": "heads_s1.pt",
-      "size_bytes": 16420917,
-      "sha256": "44e817d6622f1ad071dff093509f73c16af99fa780078bed77fcd39afd41cb3e"
+      "size_bytes": 16420149,
+      "sha256": "a5fb65a85ebe8da35607e7bf63ac6d2c9c34d189bd7e1b8aeaf5a7f130ad2468"
     },
     {
       "path": "heads_s2.pt",
-      "size_bytes": 16420917,
-      "sha256": "0d60e711e600d57e3b9ea1f83953f7c9b0442dfebb39b7bc0f3d3c7447055530"
+      "size_bytes": 16420149,
+      "sha256": "42fee554bffd40cfa84ce682bd573de0c8a1bee024f75ebdd2e998d4505ea46c"
     },
     {
       "path": "heads_s3.pt",
-      "size_bytes": 16420917,
-      "sha256": "50b38b6ba36362ccf98feae257b92dee4abfdecc865964c6ca3148ec5dff2192"
+      "size_bytes": 16420149,
+      "sha256": "a04a32153b2e7593113a45dbd77b23930429cc5847b96090629ccc62c70fda70"
     },
     {
       "path": "heads_s4.pt",
-      "size_bytes": 16420917,
-      "sha256": "34778a97a286f74cbc82be8ac68fa8a58e9cf7a0eb6fe6ab482b9aa8dc308041"
+      "size_bytes": 16420149,
+      "sha256": "16dbd5a271b8d975990abe938c609b6cbe02218219a5f84a1474d82e5e532a07"
     },
     {
       "path": "temps.json",
-      "size_bytes": 698,
-      "sha256": "d7edafa5a1d1e8932646c669dc903c34bcbb38448fd244bdfb0c0c08b54da882"
+      "size_bytes": 697,
+      "sha256": "4e1a6f2c7a50c5bdfc9a1c49afbaaa9a8a77907b7b12285706873b10039e31e7"
     },
     {
       "path": "ref_stats.npz",
-      "size_bytes": 445394,
-      "sha256": "543e7493ed2adb103840d9e6f12d98bf11f6e690dad2f2cbfb76f2deba85176b"
+      "size_bytes": 123894,
+      "sha256": "3f11ce7a636e246fdbca5f1b473782dc7aec766dc01fa957291449d965922126"
     }
   ]
 }

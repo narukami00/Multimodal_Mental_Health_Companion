@@ -114,6 +114,37 @@ void main() {
       await controller.forgetAll();
       expect(controller.isEmpty, isTrue);
     });
+
+    test('blocks background fact extraction when profileSnippet consent is not granted', () async {
+      var calls = 0;
+      var consented = false;
+      final controller = UserFactsController(
+        consentGranted: () => consented,
+        extractor: (turns, existing) async {
+          calls++;
+          return const UserFactExtractionResult(
+            facts: ['Studies computer science'],
+            identitySummary: 'They study computer science.',
+            method: 'model',
+          );
+        },
+      );
+      await controller.load();
+
+      const twoTurns = [
+        {'role': 'user', 'text': 'I study computer science.'},
+        {'role': 'user', 'text': 'I walk every morning.'},
+      ];
+      await controller.extractFromConversation(conversationId: 'conv_denied', turns: twoTurns);
+      expect(calls, 0);
+      expect(controller.facts, isEmpty);
+
+      // Once consent is granted, extraction runs cleanly.
+      consented = true;
+      await controller.extractFromConversation(conversationId: 'conv_denied', turns: twoTurns);
+      expect(calls, 1);
+      expect(controller.facts.map((f) => f.text), contains('Studies computer science'));
+    });
   });
 
   group('CompanionMemoryContext + WhatSolRemembersPage with UserFacts', () {

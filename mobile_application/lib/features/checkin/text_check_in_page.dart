@@ -37,7 +37,9 @@ class _TextCheckInPageState extends State<TextCheckInPage> {
 
   final _textController = TextEditingController();
   bool _isSaving = false;
-  bool _safetyAcknowledged = false;
+  // The exact text the person already read the support screen for. Only an
+  // unchanged text skips that screen; every save is still screened.
+  String? _acknowledgedSafetyText;
 
   @override
   void dispose() {
@@ -77,12 +79,12 @@ class _TextCheckInPageState extends State<TextCheckInPage> {
     final text = _textController.text.trim().isEmpty
         ? null
         : _textController.text.trim();
-    if (text != null && !_safetyAcknowledged) {
+    if (text != null) {
       final assessment = await widget.safetyController.assessText(
         source: 'text_check_in',
         text: text,
       );
-      if (assessment.level != SafetyLevel.clear) {
+      if (assessment.level != SafetyLevel.clear && text != _acknowledgedSafetyText) {
         if (mounted) {
           await Navigator.of(context).push(
             MaterialPageRoute<void>(
@@ -96,7 +98,7 @@ class _TextCheckInPageState extends State<TextCheckInPage> {
           if (mounted) {
             setState(() {
               _isSaving = false;
-              _safetyAcknowledged = true;
+              _acknowledgedSafetyText = text;
             });
           }
         }
@@ -148,7 +150,6 @@ class _TextCheckInPageState extends State<TextCheckInPage> {
     final text = '$spaced$starter ';
     setState(() {
       _textController.value = TextEditingValue(text: text, selection: TextSelection.collapsed(offset: text.length));
-      _safetyAcknowledged = false;
     });
   }
 
@@ -185,17 +186,8 @@ class _TextCheckInPageState extends State<TextCheckInPage> {
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
-                      Container(
-                        width: 48,
-                        height: 48,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          gradient: const LinearGradient(colors: [_amber, _coral]),
-                          boxShadow: [BoxShadow(color: _coral.withValues(alpha: 0.3), blurRadius: 14, offset: const Offset(0, 6))],
-                        ),
-                        child: const Icon(Icons.edit_rounded, size: 22, color: Colors.white),
-                      ),
-                      const SizedBox(width: 14),
+                      const Icon(Icons.edit_rounded, size: 24, color: Color(0xFFD9822B)),
+                      const SizedBox(width: 12),
                       const Expanded(
                         child: Text(
                           'What feels present right now?',
@@ -217,13 +209,10 @@ class _TextCheckInPageState extends State<TextCheckInPage> {
                   const SizedBox(height: 12),
                   TextField(
                     controller: _textController,
-                    onChanged: (_) {
-                      setState(() {
-                        _safetyAcknowledged = false;
-                      });
-                    },
+                    onChanged: (_) => setState(() {}),
                     minLines: 5,
                     maxLines: 8,
+                    maxLength: 5000,
                     textCapitalization: TextCapitalization.sentences,
                     style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: _ink),
                     decoration: InputDecoration(

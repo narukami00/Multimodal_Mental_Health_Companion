@@ -30,7 +30,9 @@ class UserProfile {
     this.quietEndMinutes = defaultQuietEndMinutes,
     this.emergencyContacts = const [],
     this.restDays = const [],
+    this.activeDays = const [],
     this.welcomeBackShownAt,
+    this.lastActiveAt,
     this.recapSeenWeek,
     this.sleepStartMinutes,
     this.sleepEndMinutes,
@@ -115,8 +117,18 @@ class UserProfile {
   /// rewards it.
   final List<String> restDays;
 
+  /// The days ('yyyy-MM-dd', oldest first) the app was opened, newest kept up to [UserProfile.maxActiveDays]. The
+  /// getting-to-know-you period counts these, so a fortnight away does not use it up.
+  final List<String> activeDays;
+
+  static const maxActiveDays = 90;
+
   /// When the welcome-back line was last shown, so a lapse surfaces it once.
   final DateTime? welcomeBackShownAt;
+
+  /// When the app was last opened or brought back to the front. Together with the last check-in it says how long
+  /// someone has really been away: a person who only talks with Sol is still around.
+  final DateTime? lastActiveAt;
 
   /// The Monday ('yyyy-MM-dd') of the newest week whose recap was opened or dismissed on Today, so it is offered once.
   final String? recapSeenWeek;
@@ -223,7 +235,9 @@ class UserProfile {
     int? quietEndMinutes,
     List<EmergencyContact>? emergencyContacts,
     List<String>? restDays,
+    List<String>? activeDays,
     DateTime? welcomeBackShownAt,
+    DateTime? lastActiveAt,
     String? recapSeenWeek,
     int? sleepStartMinutes,
     int? sleepEndMinutes,
@@ -262,7 +276,9 @@ class UserProfile {
       quietEndMinutes: quietEndMinutes ?? this.quietEndMinutes,
       emergencyContacts: emergencyContacts ?? this.emergencyContacts,
       restDays: restDays ?? this.restDays,
+      activeDays: activeDays ?? this.activeDays,
       welcomeBackShownAt: welcomeBackShownAt ?? this.welcomeBackShownAt,
+      lastActiveAt: lastActiveAt ?? this.lastActiveAt,
       recapSeenWeek: recapSeenWeek ?? this.recapSeenWeek,
       sleepStartMinutes: sleepStartMinutes ?? this.sleepStartMinutes,
       sleepEndMinutes: sleepEndMinutes ?? this.sleepEndMinutes,
@@ -307,7 +323,9 @@ class UserProfile {
           .map((contact) => contact.toMap())
           .toList(),
       'restDays': restDays,
+      'activeDays': activeDays,
       'welcomeBackShownAt': welcomeBackShownAt?.toIso8601String(),
+      'lastActiveAt': lastActiveAt?.toIso8601String(),
       'recapSeenWeek': recapSeenWeek,
       'sleepStartMinutes': sleepStartMinutes,
       'sleepEndMinutes': sleepEndMinutes,
@@ -354,9 +372,11 @@ class UserProfile {
           (map['quietEndMinutes'] as num?)?.toInt() ?? defaultQuietEndMinutes,
       emergencyContacts: _contacts(map['emergencyContacts']),
       restDays: _strings(map['restDays']),
+      activeDays: _strings(map['activeDays']),
       welcomeBackShownAt: DateTime.tryParse(
         map['welcomeBackShownAt'] as String? ?? '',
       ),
+      lastActiveAt: DateTime.tryParse(map['lastActiveAt'] as String? ?? ''),
       recapSeenWeek: map['recapSeenWeek'] as String?,
       sleepStartMinutes: _minuteOfDay(map['sleepStartMinutes']),
       sleepEndMinutes: _minuteOfDay(map['sleepEndMinutes']),

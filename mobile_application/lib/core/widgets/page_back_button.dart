@@ -16,15 +16,14 @@ class PageBackButton extends StatelessWidget {
     return IconButton(
       onPressed: onPressed ?? () => Navigator.of(context).maybePop(),
       tooltip: tooltip,
-      icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
+      // A bare arrow: no tinted tile behind it.
+      icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20),
       style: IconButton.styleFrom(
-        foregroundColor: const Color(0xFF8A6B33),
-        minimumSize: const Size(40, 40),
-        maximumSize: const Size(40, 40),
-        backgroundColor: const Color(0xFFFFF6E0),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
-        ),
+        foregroundColor: const Color(0xFF5E4A2A),
+        minimumSize: const Size(44, 44),
+        maximumSize: const Size(44, 44),
+        padding: EdgeInsets.zero,
+        alignment: Alignment.centerLeft,
       ),
     );
   }

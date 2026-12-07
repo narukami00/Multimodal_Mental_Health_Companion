@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:solace_mobile/core/models/consent.dart';
 import 'package:solace_mobile/core/theme/app_theme.dart';
+import 'package:solace_mobile/data/repositories/in_memory_consent_repository.dart';
+import 'package:solace_mobile/features/consent/consent_controller.dart';
 import 'package:solace_mobile/features/profile/permissions_page.dart';
 import 'package:solace_mobile/services/app_permission_service.dart';
 
@@ -42,6 +45,7 @@ void main() {
     bool microphone = false,
     bool camera = false,
     bool canOpenSettings = true,
+    ConsentController? consent,
   }) async {
     final permissions = _FakePermissions(
       notifications: notifications,
@@ -60,7 +64,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.light(),
-        home: PermissionsPage(permissions: permissions),
+        home: PermissionsPage(permissions: permissions, consent: consent),
       ),
     );
     await tester.pumpAndSettle();
@@ -93,12 +97,11 @@ void main() {
     );
   });
 
-  testWidgets('the camera is reported like the other permissions, and location is never asked', (tester) async {
+  testWidgets('the camera is reported like the other permissions, without a location row', (tester) async {
     await pumpPage(tester, camera: true);
     expect(find.text('Allowed'), findsOneWidget);
     expect(find.textContaining('Frames are read live and never saved'), findsOneWidget);
-    expect(find.byKey(const ValueKey('permission-location')), findsOneWidget);
-    expect(find.text('Never asked'), findsOneWidget);
+    expect(find.byKey(const ValueKey('permission-location')), findsNothing);
   });
 
   testWidgets('says plainly that the app cannot change these itself', (
@@ -107,7 +110,7 @@ void main() {
     await pumpPage(tester);
 
     expect(
-      find.textContaining('Android owns these settings'),
+      find.textContaining('Android owns these.'),
       findsOneWidget,
     );
     expect(
@@ -139,26 +142,26 @@ void main() {
   ) async {
     await pumpPage(tester);
 
-    expect(find.text('WHAT LEAVES THIS DEVICE'), findsOneWidget);
+    expect(find.text('WHERE YOUR DATA GOES'), findsOneWidget);
     expect(
-      find.textContaining('encrypted on this device'),
+      find.textContaining('Encrypted on this device'),
       findsOneWidget,
     );
     // Audio genuinely leaves the device, so the page must not claim otherwise.
     expect(
-      find.textContaining('send audio to your companion server'),
+      find.textContaining('Sends audio to your server'),
       findsOneWidget,
     );
     expect(
-      find.textContaining('sends text to your configured companion server'),
+      find.textContaining('Sends text to your companion server'),
       findsOneWidget,
     );
     expect(
-      find.textContaining('Local-only voice mode'),
+      find.textContaining('Local-only voice skips third-party cloud TTS'),
       findsOneWidget,
     );
     // Live camera frames genuinely leave the device when face reading is on, so it says so too.
-    expect(find.textContaining('live camera frames'), findsOneWidget);
+    expect(find.textContaining('live frames'), findsOneWidget);
   });
 
   testWidgets('names what it deliberately does not collect', (
@@ -166,13 +169,13 @@ void main() {
   ) async {
     await pumpPage(tester);
 
-    expect(find.text('WHAT SOLACE DOES NOT COLLECT'), findsOneWidget);
+    expect(find.text('NEVER COLLECTED'), findsOneWidget);
     expect(
-      find.textContaining('Your location, contacts, messages or call history'),
+      find.textContaining('Location, contacts & call logs'),
       findsOneWidget,
     );
     expect(
-      find.textContaining('Advertising identifiers'),
+      find.textContaining('Ad IDs & third-party analytics'),
       findsOneWidget,
     );
   });
@@ -190,5 +193,45 @@ void main() {
     expect(find.textContaining('Local Enclave'), findsNothing);
     expect(find.textContaining('processed on-device whenever supported'),
         findsNothing);
+  });
+
+  testWidgets('face switch enables parent emotion consent and parent revocation never resurrects face', (
+    tester,
+  ) async {
+    final consent = ConsentController(repository: InMemoryConsentRepository());
+    await consent.load();
+    await pumpPage(tester, consent: consent);
+
+    final emotionSwitch = find.byKey(
+      ValueKey('agree-${ConsentKey.emotionEstimate.key}'),
+    );
+    final faceSwitch = find.byKey(
+      ValueKey('agree-${ConsentKey.faceFeatures.key}'),
+    );
+
+    await tester.scrollUntilVisible(faceSwitch, 200);
+    await tester.pumpAndSettle();
+    await tester.tap(faceSwitch);
+    await tester.pumpAndSettle();
+    expect(consent.isGranted(ConsentKey.emotionEstimate), isTrue);
+    expect(consent.isGranted(ConsentKey.faceFeatures), isTrue);
+    expect(tester.widget<Switch>(emotionSwitch).value, isTrue);
+    expect(tester.widget<Switch>(faceSwitch).value, isTrue);
+
+    // Turning off parent emotion consent also revokes face consent.
+    await tester.ensureVisible(emotionSwitch);
+    await tester.pumpAndSettle();
+    await tester.tap(emotionSwitch);
+    await tester.pumpAndSettle();
+    expect(consent.isGranted(ConsentKey.emotionEstimate), isFalse);
+    expect(consent.isGranted(ConsentKey.faceFeatures), isFalse);
+    expect(tester.widget<Switch>(faceSwitch).value, isFalse);
+
+    // Turning parent emotion consent back on must NOT resurrect face consent.
+    await tester.tap(emotionSwitch);
+    await tester.pumpAndSettle();
+    expect(consent.isGranted(ConsentKey.emotionEstimate), isTrue);
+    expect(consent.isGranted(ConsentKey.faceFeatures), isFalse);
+    expect(tester.widget<Switch>(faceSwitch).value, isFalse);
   });
 }

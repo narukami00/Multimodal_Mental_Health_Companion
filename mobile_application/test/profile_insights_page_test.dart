@@ -83,9 +83,9 @@ void main() {
     await _pump(tester, _profile());
 
     expect(find.text('HOW IDEAS ARE CHOSEN RIGHT NOW'), findsOneWidget);
-    expect(find.textContaining('gentle starter tour'), findsOneWidget);
+    expect(find.textContaining('Starter tour'), findsOneWidget);
     expect(find.textContaining('No type has enough history'), findsOneWidget);
-    expect(find.textContaining('Nothing is hidden'), findsOneWidget);
+    expect(find.textContaining('Nothing hidden'), findsOneWidget);
     expect(find.textContaining('No ideas answered yet'), findsOneWidget);
   });
 
@@ -146,7 +146,7 @@ void main() {
       ),
     );
 
-    expect(find.textContaining('You asked not to see: movement'), findsOneWidget);
+    expect(find.textContaining('Asked not to see: movement'), findsOneWidget);
   });
 
   testWidgets('a recent too-hard explains the gentle cap; the baseline never does', (tester) async {
@@ -298,7 +298,7 @@ void widerPictureTests() {
 
       expect(find.textContaining('Off. Solace reads nothing from your phone'), findsOneWidget);
       expect(find.text('No moments are kept right now.'), findsOneWidget);
-      expect(find.textContaining('not told anything about you beyond'), findsOneWidget);
+      expect(find.textContaining('Sol is told nothing beyond the conversation'), findsOneWidget);
       expect(find.text('Sol is not told your moments.'), findsOneWidget);
       // The short-night line only appears when phone patterns are on.
       expect(find.textContaining('A short night'), findsNothing);
@@ -316,7 +316,7 @@ void widerPictureTests() {
         ),
       );
 
-      expect(find.textContaining('On. Solace reads screen time'), findsOneWidget);
+      expect(find.textContaining('On. Reads screen time'), findsOneWidget);
       expect(find.textContaining('A short night'), findsOneWidget);
       expect(find.text('3 moments are kept, in your own words.'), findsOneWidget);
       expect(find.text('Sol is told a short note about how you like things.'), findsOneWidget);
@@ -333,14 +333,14 @@ void widerPictureTests() {
         ),
       );
 
-      expect(find.textContaining('usage access is off for Solace'), findsOneWidget);
+      expect(find.textContaining('usage access is off'), findsOneWidget);
       expect(find.text('1 moment is kept, in your own words.'), findsOneWidget);
     });
 
     testWidgets('promises nothing about emotion reading, and judges nothing', (tester) async {
       await _pump(tester, _profile());
 
-      expect(find.textContaining('placeholders and shape nothing'), findsOneWidget);
+      expect(find.textContaining('placeholders that shape nothing'), findsOneWidget);
       for (final word in ['too much', 'addict', 'unhealthy', 'diagnose you']) {
         expect(
           find.textContaining(RegExp(word, caseSensitive: false)),

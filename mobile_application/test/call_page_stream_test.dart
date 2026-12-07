@@ -33,6 +33,7 @@ class _CallWs extends CompanionWebSocketService {
   final _transcript = StreamController<Map<String, dynamic>>.broadcast();
   final _safetyAlert = StreamController<Map<String, dynamic>>.broadcast();
   final _emotion = StreamController<Map<String, dynamic>>.broadcast();
+  final _emotionFace = StreamController<Map<String, dynamic>>.broadcast();
 
   @override
   CompanionConnectionStatus get status => _fakeStatus;
@@ -56,6 +57,21 @@ class _CallWs extends CompanionWebSocketService {
   Stream<Map<String, dynamic>> get safetyAlertStream => _safetyAlert.stream;
   @override
   Stream<Map<String, dynamic>> get emotionUpdateStream => _emotion.stream;
+  @override
+  Stream<Map<String, dynamic>> get emotionFaceStream => _emotionFace.stream;
+
+  /// A live face reading (`emotion.face`).
+  void serverFace(Map<String, dynamic> face) => _emotionFace.add({'face': face});
+
+  /// A silent turn read from the face alone (`emotion.update`, pattern V).
+  void serverFaceOnly(Map<String, dynamic> face) => _emotion.add({
+        'pattern': 'V',
+        'source': 'face',
+        'mood': null,
+        'tier': null,
+        'estimate': face,
+        'face': face,
+      });
 
   void setStatus(CompanionConnectionStatus next) {
     _fakeStatus = next;
@@ -137,6 +153,7 @@ class _CallWs extends CompanionWebSocketService {
     _transcript.close();
     _safetyAlert.close();
     _emotion.close();
+    _emotionFace.close();
     super.dispose();
   }
 }
@@ -592,6 +609,49 @@ void main() {
       expect(find.text('VOICE ONLY · CAMERA OFF'), findsOneWidget);
     });
 
+    testWidgets('a live face reading shows a soft hint only while the camera is on', (tester) async {
+      await pumpWith(tester, _FakeVideo());
+      await consent.grant(ConsentKey.emotionEstimate);
+      await consent.grant(ConsentKey.faceFeatures);
+      const face = {
+        'lv': {'negative': 0.7, 'neutral': 0.2, 'positive': 0.1},
+        'la': {'low': 0.6, 'mid': 0.3, 'high': 0.1},
+        'l7': {'sad': 0.5, 'neutral': 0.5},
+        'mood': 'tired or low',
+      };
+
+      ws.serverFace(face);
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(find.byKey(const ValueKey('face-hint')), findsNothing,
+          reason: 'camera off: nothing about the face is shown');
+
+      await tester.tap(find.byIcon(Icons.videocam_outlined).last);
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pump(const Duration(milliseconds: 800));
+      ws.serverFace(face);
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(find.byKey(const ValueKey('face-hint')), findsOneWidget);
+      expect(find.text('Face: a bit tired?'), findsOneWidget);
+    });
+
+    testWidgets('a silent face-only turn shows the hint and no voice mood line', (tester) async {
+      await pumpWith(tester, _FakeVideo());
+      await consent.grant(ConsentKey.emotionEstimate);
+      await consent.grant(ConsentKey.faceFeatures);
+      await tester.tap(find.byIcon(Icons.videocam_outlined).last);
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pump(const Duration(milliseconds: 800));
+
+      ws.serverFaceOnly(const {
+        'lv': {'negative': 0.7, 'neutral': 0.2, 'positive': 0.1},
+        'la': {'low': 0.6, 'mid': 0.3, 'high': 0.1},
+        'l7': {'sad': 0.5, 'neutral': 0.5},
+      });
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(find.text('Face: a bit tired?'), findsOneWidget);
+      expect(find.byKey(const ValueKey('mood-note')), findsNothing);
+    });
+
     testWidgets('a camera that will not open says so and stays off', (tester) async {
       await pumpWith(tester, _FakeVideo(opens: false));
       await consent.grant(ConsentKey.emotionEstimate);
@@ -605,5 +665,164 @@ void main() {
       expect(find.text("Couldn't open the camera."), findsOneWidget);
       expect(find.text('VOICE ONLY · CAMERA OFF'), findsOneWidget);
     });
+
+    testWidgets('fails closed when CallPage.consent is unwired (never opens camera or shows face hint)', (
+      tester,
+    ) async {
+      await pumpWith(tester, _FakeVideo());
+      CallPage.consent = null;
+
+      await tester.tap(find.byIcon(Icons.videocam_outlined).last);
+      await tester.pump(const Duration(milliseconds: 500));
+
+      expect(video.starts, 0);
+      expect(find.text('VOICE ONLY · CAMERA OFF'), findsOneWidget);
+      ws.serverFace(const {
+        'lv': {'negative': 0.7, 'neutral': 0.2, 'positive': 0.1},
+        'la': {'low': 0.6, 'mid': 0.3, 'high': 0.1},
+        'l7': {'sad': 0.5, 'neutral': 0.5},
+        'mood': 'tired or low',
+      });
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.byKey(const ValueKey('face-hint')), findsNothing);
+    });
+
+    testWidgets('revoking face or emotion consent mid-call stops the camera and clears live hints immediately', (
+      tester,
+    ) async {
+      await pumpWith(tester, _FakeVideo());
+      await consent.grant(ConsentKey.emotionEstimate);
+      await consent.grant(ConsentKey.faceFeatures);
+
+      await tester.tap(find.byIcon(Icons.videocam_outlined).last);
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pump(const Duration(milliseconds: 800));
+      expect(find.text('CAMERA ON · ANALYSED LIVE, NEVER SAVED'), findsOneWidget);
+
+      ws.serverFace(const {
+        'lv': {'negative': 0.7, 'neutral': 0.2, 'positive': 0.1},
+        'la': {'low': 0.6, 'mid': 0.3, 'high': 0.1},
+        'l7': {'sad': 0.5, 'neutral': 0.5},
+        'mood': 'tired or low',
+      });
+      ws.serverEmotion('low or tired', 'clear');
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.byKey(const ValueKey('face-hint')), findsOneWidget);
+      expect(find.byKey(const ValueKey('mood-note')), findsOneWidget);
+
+      // Revoking emotionEstimate cascades to faceFeatures, stops the camera, and clears both hints.
+      await consent.revoke(ConsentKey.emotionEstimate);
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(video.stops, greaterThan(0));
+      expect(find.text('VOICE ONLY · CAMERA OFF'), findsOneWidget);
+      expect(find.byKey(const ValueKey('face-hint')), findsNothing);
+      expect(find.byKey(const ValueKey('mood-note')), findsNothing);
+
+      // Late server updates arriving after revocation are ignored.
+      ws.serverEmotion('low or tired', 'clear');
+      ws.serverFace(const {
+        'lv': {'negative': 0.7, 'neutral': 0.2, 'positive': 0.1},
+        'la': {'low': 0.6, 'mid': 0.3, 'high': 0.1},
+        'l7': {'sad': 0.5, 'neutral': 0.5},
+        'mood': 'tired or low',
+      });
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.byKey(const ValueKey('face-hint')), findsNothing);
+      expect(find.byKey(const ValueKey('mood-note')), findsNothing);
+    });
   });
+
+  test('notifyConsentChanged re-sends session.configure on connected sockets with fresh consent providers', () async {
+    final reconfigured = <Map<String, dynamic>>[];
+    final prevEmo = CompanionWebSocketService.emotionProvider;
+    final prevFace = CompanionWebSocketService.faceProvider;
+    final prevMem = CompanionWebSocketService.memoryProvider;
+    var emo = true;
+    var face = true;
+    Map<String, Object?>? mem = {'profile': 'Rafsan'};
+    CompanionWebSocketService.emotionProvider = () => emo;
+    CompanionWebSocketService.faceProvider = () => face;
+    CompanionWebSocketService.memoryProvider = () => mem;
+
+    final ws = _ReconfigWs(reconfigured);
+    addTearDown(() {
+      ws.dispose();
+      CompanionWebSocketService.emotionProvider = prevEmo;
+      CompanionWebSocketService.faceProvider = prevFace;
+      CompanionWebSocketService.memoryProvider = prevMem;
+    });
+
+    await ws.sendSessionConfigure(mode: 'chat_voice_playback');
+    expect(reconfigured, hasLength(1));
+    expect(reconfigured.last['emotion'], {'enabled': true, 'face_features': true});
+    expect(reconfigured.last['memory'], {'profile': 'Rafsan'});
+
+    // Revoke all consents while socket stays connected.
+    emo = false;
+    face = false;
+    mem = null;
+    CompanionWebSocketService.notifyConsentChanged();
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+
+    expect(reconfigured, hasLength(2));
+    expect(reconfigured.last['emotion'], {'enabled': false});
+    expect(reconfigured.last.containsKey('memory'), isFalse);
+  });
+}
+
+class _ReconfigWs extends CompanionWebSocketService {
+  _ReconfigWs(this.payloads);
+  final List<Map<String, dynamic>> payloads;
+
+  @override
+  CompanionConnectionStatus get status => CompanionConnectionStatus.connected;
+
+  @override
+  Future<void> sendSessionConfigure({
+    required String mode,
+    bool ttsEnabled = true,
+    bool localOnlyTts = true,
+    String voiceId = 'af_bella',
+    double speed = 0.96,
+    int micSampleRate = 16000,
+    int playbackSampleRate = 24000,
+    String codec = 'pcm_s16le',
+    Map<String, dynamic>? vad,
+    Map<String, Object?>? resume,
+    String? seedContext,
+  }) async {
+    payloads.add(
+      CompanionWebSocketService.buildSessionConfigurePayload(
+        sessionId: 'sess-reconfig',
+        mode: mode,
+        ttsEnabled: ttsEnabled,
+        localOnlyTts: localOnlyTts,
+        voiceId: voiceId,
+        speed: speed,
+        micSampleRate: micSampleRate,
+        playbackSampleRate: playbackSampleRate,
+        codec: codec,
+        vad: vad,
+        memory: CompanionWebSocketService.memoryProvider?.call(),
+        resume: resume,
+        seedContext: seedContext,
+        country: CompanionWebSocketService.countryProvider?.call(),
+        emotion: CompanionWebSocketService.emotionProvider?.call(),
+        face: CompanionWebSocketService.faceProvider?.call() ?? false,
+      ),
+    );
+    await super.sendSessionConfigure(
+      mode: mode,
+      ttsEnabled: ttsEnabled,
+      localOnlyTts: localOnlyTts,
+      voiceId: voiceId,
+      speed: speed,
+      micSampleRate: micSampleRate,
+      playbackSampleRate: playbackSampleRate,
+      codec: codec,
+      vad: vad,
+      resume: resume,
+      seedContext: seedContext,
+    );
+  }
 }

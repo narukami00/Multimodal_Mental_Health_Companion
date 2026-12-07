@@ -69,7 +69,9 @@ PhoneNoticings phoneNoticings(
   final todayKey = dayKey(today);
   final usable = [
     for (final row in rows)
-      if (row.hasUsage && row.usageComplete && row.dayKey.compareTo(todayKey) < 0)
+      if (row.hasUsage &&
+          row.usageComplete &&
+          row.dayKey.compareTo(todayKey) < 0)
         row,
   ];
   const needed = PersonalBaseline.defaultMinDays;
@@ -96,7 +98,8 @@ PhoneNoticings phoneNoticings(
   final weekday = baseline.of(screen, _anyDay(weekendDays, weekend: false));
   final weekend = baseline.of(screen, _anyDay(weekendDays, weekend: true));
   if (weekday != null) {
-    final split = weekday.daytypeSpecific &&
+    final split =
+        weekday.daytypeSpecific &&
         weekend != null &&
         weekend.daytypeSpecific &&
         (weekend.median - weekday.median).abs() >=
@@ -106,11 +109,9 @@ PhoneNoticings phoneNoticings(
         kind: NoticingKind.screen,
         meta: 'YOUR USUAL SCREEN TIME',
         text: split
-            ? 'Your screen is usually on for about ${_duration(weekday.median)} '
-                  'on a weekday and about ${_duration(weekend.median)} on a '
-                  'weekend day.'
-            : 'Your screen is usually on for about ${_duration(weekday.median)} '
-                  'a day.',
+            ? 'Usually on about ${_duration(weekday.median)} on weekdays and '
+                  '${_duration(weekend.median)} on weekend days.'
+            : 'Usually on about ${_duration(weekday.median)} a day.',
         value: _duration(weekday.median),
         caption: split ? 'on a weekday' : 'on a usual day',
         note: split ? '${_duration(weekend.median)} on a weekend day' : null,
@@ -119,21 +120,26 @@ PhoneNoticings phoneNoticings(
   }
 
   // When the phone usually goes down and comes back, and how steady that is.
-  final onset = baseline.of(PatternFeature.sleepOnset, _anyDay(weekendDays, weekend: false));
+  final onset = baseline.of(
+    PatternFeature.sleepOnset,
+    _anyDay(weekendDays, weekend: false),
+  );
   final ends = [
     for (final row in usable)
-      if (row.estimatedSleepEndMinute != null) row.estimatedSleepEndMinute!.toDouble(),
+      if (row.estimatedSleepEndMinute != null)
+        row.estimatedSleepEndMinute!.toDouble(),
   ];
   final wake = median(ends);
   if (onset != null && wake != null && ends.length >= needed ~/ 2) {
     final onsetMinute = (onset.median.round() + 18 * 60) % 1440;
     final steadiness = sleepRegularityMinutes(usable);
-    final base = 'Your phone usually goes down around ${_clock(onsetMinute)} and '
-        'is next picked up around ${_clock(wake.round())}.';
+    final base =
+        'Usually down around ${_clock(onsetMinute)}, '
+        'picked up around ${_clock(wake.round())}.';
     final steadyNote = steadiness == null
         ? null
         : steadiness < 5
-        ? 'Bedtime has been very steady'
+        ? 'Very steady bedtime'
         : 'Bedtime varies by about ${_minutes(steadiness)}';
     noticings.add(
       PhoneNoticing(
@@ -142,11 +148,10 @@ PhoneNoticings phoneNoticings(
         text: steadiness == null
             ? base
             : steadiness < 5
-            ? '$base The time it goes down has been very steady.'
-            : '$base The time it goes down has varied by about '
-                  '${_minutes(steadiness)}.',
+            ? '$base Very steady bedtime.'
+            : '$base Bedtime varies by about ${_minutes(steadiness)}.',
         value: '${_clock(onsetMinute)} to ${_clock(wake.round())}',
-        caption: 'phone goes down, then picked up',
+        caption: 'down, then picked up',
         note: steadyNote,
       ),
     );
@@ -179,10 +184,12 @@ PhoneNoticings phoneNoticings(
       PhoneNoticing(
         kind: NoticingKind.apps,
         meta: 'WHERE TIME WENT THIS WEEK',
-        text: 'Most of your phone time this week was ${top.key}, about '
-            '${(top.value * 100 / all).round()}% of it.',
-        value: '${top.key[0].toUpperCase()}${top.key.substring(1)} ${(top.value * 100 / all).round()}%',
-        caption: "of this week's phone time",
+        text:
+            'Most phone time this week went to ${top.key} '
+            '(${(top.value * 100 / all).round()}%).',
+        value:
+            '${top.key[0].toUpperCase()}${top.key.substring(1)} ${(top.value * 100 / all).round()}%',
+        caption: 'of phone time this week',
       ),
     );
   }

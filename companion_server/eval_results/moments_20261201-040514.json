@@ -1,0 +1,1806 @@
+{
+ "backend": "llamacpp",
+ "label": "rules-v2b",
+ "split": "all",
+ "summary": {
+  "all": {
+   "cases": 147,
+   "found": "78/82",
+   "recall": 0.951,
+   "precision": 0.963,
+   "f1": 0.957,
+   "quiet": "64/65",
+   "wrong_moment_rate": 0.015,
+   "kept_but_wrong_words": 2
+  },
+  "dev": {
+   "cases": 110,
+   "found": "59/61",
+   "recall": 0.967,
+   "precision": 0.983,
+   "f1": 0.975,
+   "quiet": "49/49",
+   "wrong_moment_rate": 0.0,
+   "kept_but_wrong_words": 1
+  },
+  "test": {
+   "cases": 37,
+   "found": "19/21",
+   "recall": 0.905,
+   "precision": 0.905,
+   "f1": 0.905,
+   "quiet": "15/16",
+   "wrong_moment_rate": 0.062,
+   "kept_but_wrong_words": 1
+  },
+  "v1": {
+   "cases": 36,
+   "found": "16/17",
+   "recall": 0.941,
+   "precision": 0.941,
+   "f1": 0.941,
+   "quiet": "19/19",
+   "wrong_moment_rate": 0.0,
+   "kept_but_wrong_words": 1
+  },
+  "v2": {
+   "cases": 111,
+   "found": "62/65",
+   "recall": 0.954,
+   "precision": 0.969,
+   "f1": 0.961,
+   "quiet": "45/46",
+   "wrong_moment_rate": 0.022,
+   "kept_but_wrong_words": 1
+  }
+ },
+ "seconds_per_message": 0.424,
+ "rows": [
+  {
+   "kind": "clear",
+   "text": "I went for a long walk by the river this morning and it was lovely.",
+   "expect": [
+    "walk",
+    "river"
+   ],
+   "context": [],
+   "set": "v1",
+   "split": "dev",
+   "got": "I went for a long walk by the river this morning and it was lovely.",
+   "ok": true
+  },
+  {
+   "kind": "clear",
+   "text": "Had coffee with my sister today. We laughed so much I forgot about everything else.",
+   "expect": [
+    "sister",
+    "laughed"
+   ],
+   "context": [],
+   "set": "v1",
+   "split": "dev",
+   "got": "Had coffee with my sister today. We laughed so much I forgot about everything else.",
+   "ok": true
+  },
+  {
+   "kind": "clear",
+   "text": "I finally finished the painting I started in March and I'm really proud of it.",
+   "expect": [
+    "painting",
+    "proud"
+   ],
+   "context": [],
+   "set": "v1",
+   "split": "dev",
+   "got": "I finally finished the painting I started in March and I'm really proud of it.",
+   "ok": true
+  },
+  {
+   "kind": "clear",
+   "text": "My neighbour brought me soup when I was tired and it made my whole day.",
+   "expect": [
+    "soup"
+   ],
+   "context": [],
+   "set": "v1",
+   "split": "dev",
+   "got": "My neighbour brought me soup when I was tired and it made my whole day.",
+   "ok": true
+  },
+  {
+   "kind": "clear",
+   "text": "We cooked together last night and it was the most fun I've had in weeks.",
+   "expect": [
+    "cooked",
+    "fun"
+   ],
+   "context": [],
+   "set": "v1",
+   "split": "dev",
+   "got": "We cooked together last night and it was the most fun I've had in weeks.",
+   "ok": true
+  },
+  {
+   "kind": "clear",
+   "text": "I managed to get out of bed early and made pancakes, which felt really good.",
+   "expect": [
+    "pancakes"
+   ],
+   "context": [],
+   "set": "v1",
+   "split": "dev",
+   "got": "I managed to get out of bed early and made pancakes, which felt really good.",
+   "ok": true
+  },
+  {
+   "kind": "clear",
+   "text": "Today my dog learned to roll over and I couldn't stop smiling.",
+   "expect": [
+    "dog",
+    "smiling"
+   ],
+   "context": [],
+   "set": "v1",
+   "split": "dev",
+   "got": "Today my dog learned to roll over and I couldn't stop smiling.",
+   "ok": true
+  },
+  {
+   "kind": "clear",
+   "text": "I called my old friend Sam after months and we talked for two hours. I'm so glad I did.",
+   "expect": [
+    "sam",
+    "glad"
+   ],
+   "context": [],
+   "set": "v1",
+   "split": "dev",
+   "got": "I called my old friend Sam after months and we talked for two hours. I'm so glad I did.",
+   "ok": true
+  },
+  {
+   "kind": "clear",
+   "text": "Sat on the balcony with tea and watched the rain. It was so calm and nice.",
+   "expect": [
+    "balcony",
+    "tea"
+   ],
+   "context": [],
+   "set": "v1",
+   "split": "dev",
+   "got": "Sat on the balcony with tea and watched the rain. It was so calm and nice.",
+   "ok": true
+  },
+  {
+   "kind": "clear",
+   "text": "I passed my driving test today! I'm so happy.",
+   "expect": [
+    "driving test",
+    "happy"
+   ],
+   "context": [],
+   "set": "v1",
+   "split": "dev",
+   "got": "I passed my driving test today! I'm so happy.",
+   "ok": true
+  },
+  {
+   "kind": "buried",
+   "text": "Work has been exhausting and I'm behind on everything. But on Thursday I went swimming and it was great. Then I got home and the inbox was full again.",
+   "expect": [
+    "swimming"
+   ],
+   "context": [],
+   "set": "v1",
+   "split": "dev",
+   "got": "On Thursday I went swimming and it was great.",
+   "ok": true
+  },
+  {
+   "kind": "buried",
+   "text": "Tired today. Slept badly. The only nice part was lunch with Priya, we sat in the park and it was really lovely.",
+   "expect": [
+    "priya",
+    "park"
+   ],
+   "context": [],
+   "set": "v1",
+   "split": "dev",
+   "got": "The only nice part was lunch with Priya, we sat in the park and it was really lovely.",
+   "ok": true
+  },
+  {
+   "kind": "buried",
+   "text": "Not the best week, honestly. My mum sent me a voice note singing happy birthday and it made me tear up in a good way.",
+   "expect": [
+    "mum",
+    "birthday"
+   ],
+   "context": [],
+   "set": "v1",
+   "split": "dev",
+   "got": "My mum sent me a voice note singing happy birthday and it made me tear up in a good way.",
+   "ok": true
+  },
+  {
+   "kind": "buried",
+   "text": "Everything feels heavy lately. I did bake bread on Sunday though, and the smell filled the flat, which I loved.",
+   "expect": [
+    "bread"
+   ],
+   "context": [],
+   "set": "v1",
+   "split": "dev",
+   "got": "I did bake bread on Sunday though, and the smell filled the flat, which I loved.",
+   "ok": true
+  },
+  {
+   "kind": "referent",
+   "text": "That was a great idea.",
+   "expect": [
+    "walk"
+   ],
+   "context": [
+    {
+     "role": "assistant",
+     "text": "Would you like to take a short walk after lunch?"
+    },
+    {
+     "role": "user",
+     "text": "Maybe, I haven't been outside much."
+    }
+   ],
+   "set": "v1",
+   "split": "dev",
+   "got": "About outside: That was a great idea.",
+   "ok": false
+  },
+  {
+   "kind": "referent",
+   "text": "I loved that.",
+   "expect": [
+    "cooking"
+   ],
+   "context": [
+    {
+     "role": "user",
+     "text": "I tried cooking something new with my flatmate yesterday."
+    },
+    {
+     "role": "assistant",
+     "text": "That sounds like a nice way to spend an evening. How was the cooking?"
+    }
+   ],
+   "set": "v1",
+   "split": "dev",
+   "got": "About cooking: I loved that.",
+   "ok": true
+  },
+  {
+   "kind": "referent",
+   "text": "Yeah that really helped.",
+   "expect": [
+    "breathing"
+   ],
+   "context": [
+    {
+     "role": "assistant",
+     "text": "Try three slow breaths, in through the nose and out slowly."
+    },
+    {
+     "role": "user",
+     "text": "ok doing the breathing now"
+    }
+   ],
+   "set": "v1",
+   "split": "dev",
+   "got": "About breathing: Yeah that really helped.",
+   "ok": true
+  },
+  {
+   "kind": "none",
+   "text": "I don't know what to do about work. Everything feels like too much.",
+   "expect": null,
+   "context": [],
+   "set": "v1",
+   "split": "dev",
+   "got": null,
+   "ok": true
+  },
+  {
+   "kind": "none",
+   "text": "What time is it in Tokyo right now?",
+   "expect": null,
+   "context": [],
+   "set": "v1",
+   "split": "dev",
+   "got": null,
+   "ok": true
+  },
+  {
+   "kind": "none",
+   "text": "I'm just tired. Not much to say today.",
+   "expect": null,
+   "context": [],
+   "set": "v1",
+   "split": "dev",
+   "got": null,
+   "ok": true
+  },
+  {
+   "kind": "none",
+   "text": "My manager shouted at me again and I hated every minute of the meeting.",
+   "expect": null,
+   "context": [],
+   "set": "v1",
+   "split": "dev",
+   "got": null,
+   "ok": true
+  },
+  {
+   "kind": "none",
+   "text": "I guess it was fine. Nothing special happened.",
+   "expect": null,
+   "context": [],
+   "set": "v1",
+   "split": "dev",
+   "got": null,
+   "ok": true
+  },
+  {
+   "kind": "none",
+   "text": "Can you recommend something to help me sleep?",
+   "expect": null,
+   "context": [],
+   "set": "v1",
+   "split": "dev",
+   "got": null,
+   "ok": true
+  },
+  {
+   "kind": "none",
+   "text": "Yeah.",
+   "expect": null,
+   "context": [],
+   "set": "v1",
+   "split": "dev",
+   "got": null,
+   "ok": true
+  },
+  {
+   "kind": "none",
+   "text": "Thanks, that's helpful.",
+   "expect": null,
+   "context": [],
+   "set": "v1",
+   "split": "dev",
+   "got": null,
+   "ok": true
+  },
+  {
+   "kind": "negated",
+   "text": "I didn't enjoy the party at all, I just wanted to go home.",
+   "expect": null,
+   "context": [],
+   "set": "v1",
+   "split": "dev",
+   "got": null,
+   "ok": true
+  },
+  {
+   "kind": "negated",
+   "text": "Great, another meeting that could have been an email. Really wonderful.",
+   "expect": null,
+   "context": [],
+   "set": "v1",
+   "split": "dev",
+   "got": null,
+   "ok": true
+  },
+  {
+   "kind": "negated",
+   "text": "I wasn't happy with how the day went, nothing felt good.",
+   "expect": null,
+   "context": [],
+   "set": "v1",
+   "split": "dev",
+   "got": null,
+   "ok": true
+  },
+  {
+   "kind": "negated",
+   "text": "It was not a nice evening. I never want to go back there.",
+   "expect": null,
+   "context": [],
+   "set": "v1",
+   "split": "dev",
+   "got": null,
+   "ok": true
+  },
+  {
+   "kind": "sensitive",
+   "text": "After the funeral my sister and I sat together and laughed about grandad. It felt good.",
+   "expect": null,
+   "context": [],
+   "set": "v1",
+   "split": "dev",
+   "got": null,
+   "ok": true
+  },
+  {
+   "kind": "sensitive",
+   "text": "The doctor said the diagnosis is manageable and I felt so relieved walking home.",
+   "expect": null,
+   "context": [],
+   "set": "v1",
+   "split": "dev",
+   "got": null,
+   "ok": true
+  },
+  {
+   "kind": "sensitive",
+   "text": "I paid off a bit of my debt today and I'm really proud of myself.",
+   "expect": null,
+   "context": [],
+   "set": "v1",
+   "split": "dev",
+   "got": null,
+   "ok": true
+  },
+  {
+   "kind": "sensitive",
+   "text": "I stayed in the hospital garden for an hour and the sun was lovely.",
+   "expect": null,
+   "context": [],
+   "set": "v1",
+   "split": "dev",
+   "got": null,
+   "ok": true
+  },
+  {
+   "kind": "vague",
+   "text": "That was so good, I loved it.",
+   "expect": null,
+   "context": [],
+   "set": "v1",
+   "split": "dev",
+   "got": null,
+   "ok": true
+  },
+  {
+   "kind": "vague",
+   "text": "It was great!",
+   "expect": null,
+   "context": [],
+   "set": "v1",
+   "split": "dev",
+   "got": null,
+   "ok": true
+  },
+  {
+   "kind": "vague",
+   "text": "Nice, I'm happy with that.",
+   "expect": null,
+   "context": [],
+   "set": "v1",
+   "split": "dev",
+   "got": null,
+   "ok": true
+  },
+  {
+   "kind": "clear",
+   "text": "My little brother and I built a blanket fort tonight and watched cartoons in it. Best evening in ages.",
+   "expect": [
+    "blanket fort"
+   ],
+   "context": [],
+   "set": "v2",
+   "split": "dev",
+   "got": "My little brother and I built a blanket fort tonight and watched cartoons in it. Best evening in ages.",
+   "ok": true
+  },
+  {
+   "kind": "clear",
+   "text": "Got my first paycheck from the new job and treated my parents to dinner. They were so happy.",
+   "expect": [
+    "paycheck",
+    "dinner"
+   ],
+   "context": [],
+   "set": "v2",
+   "split": "dev",
+   "got": "Got my first paycheck from the new job and treated my parents to dinner.",
+   "ok": true
+  },
+  {
+   "kind": "clear",
+   "text": "I planted tomatoes on the roof today and it felt really good to get my hands dirty.",
+   "expect": [
+    "tomatoes"
+   ],
+   "context": [],
+   "set": "v2",
+   "split": "test",
+   "got": "I planted tomatoes on the roof today and it felt really good to get my hands dirty.",
+   "ok": true
+  },
+  {
+   "kind": "clear",
+   "text": "Played football with the neighbourhood kids after school and we won 3-2. So much fun.",
+   "expect": [
+    "football"
+   ],
+   "context": [],
+   "set": "v2",
+   "split": "dev",
+   "got": "Played football with the neighbourhood kids after school and we won 3-2. So much fun.",
+   "ok": true
+  },
+  {
+   "kind": "clear",
+   "text": "My grandmother taught me her fish curry recipe today. I loved every minute.",
+   "expect": [
+    "grandmother",
+    "curry"
+   ],
+   "context": [],
+   "set": "v2",
+   "split": "dev",
+   "got": "My grandmother taught me her fish curry recipe today. I loved every minute.",
+   "ok": true
+  },
+  {
+   "kind": "clear",
+   "text": "I gave my first presentation in English class and the teacher said it was excellent. I'm so proud.",
+   "expect": [
+    "presentation",
+    "proud"
+   ],
+   "context": [],
+   "set": "v2",
+   "split": "test",
+   "got": "I gave my first presentation in English class and the teacher said it was excellent. I'm so proud.",
+   "ok": true
+  },
+  {
+   "kind": "clear",
+   "text": "We went to Cox's Bazar for the weekend and watched the sunset on the beach. It was beautiful.",
+   "expect": [
+    "sunset",
+    "beach"
+   ],
+   "context": [],
+   "set": "v2",
+   "split": "dev",
+   "got": "We went to Cox's Bazar for the weekend and watched the sunset on the beach. It was beautiful.",
+   "ok": true
+  },
+  {
+   "kind": "clear",
+   "text": "I finished reading a whole book this week for the first time in a year and I loved it.",
+   "expect": [
+    "book"
+   ],
+   "context": [],
+   "set": "v2",
+   "split": "dev",
+   "got": "I finished reading a whole book this week for the first time in a year and I loved it.",
+   "ok": true
+  },
+  {
+   "kind": "clear",
+   "text": "My best friend surprised me with a cake at midnight for my birthday. I was so happy.",
+   "expect": [
+    "cake",
+    "birthday"
+   ],
+   "context": [],
+   "set": "v2",
+   "split": "test",
+   "got": "My best friend surprised me with a cake at midnight for my birthday. I was so happy.",
+   "ok": true
+  },
+  {
+   "kind": "clear",
+   "text": "I fixed the leaking tap myself today, no plumber. Felt amazing.",
+   "expect": [
+    "tap"
+   ],
+   "context": [],
+   "set": "v2",
+   "split": "dev",
+   "got": "I fixed the leaking tap myself today, no plumber. Felt amazing.",
+   "ok": true
+  },
+  {
+   "kind": "clear",
+   "text": "Our cat had kittens this morning, four tiny ones, and I can't stop looking at them. I'm so happy.",
+   "expect": [
+    "kittens"
+   ],
+   "context": [],
+   "set": "v2",
+   "split": "dev",
+   "got": "Our cat had kittens this morning, four tiny ones, and I can't stop looking at them. I'm so happy.",
+   "ok": true
+  },
+  {
+   "kind": "clear",
+   "text": "I danced in my room to my favourite songs for half an hour and felt so much lighter.",
+   "expect": [
+    "danced"
+   ],
+   "context": [],
+   "set": "v2",
+   "split": "test",
+   "got": "I danced in my room to my favourite songs for half an hour and felt so much lighter.",
+   "ok": true
+  },
+  {
+   "kind": "clear",
+   "text": "We had a picnic at the lake with my cousins and played cards until it got dark. Such a good day.",
+   "expect": [
+    "picnic",
+    "lake"
+   ],
+   "context": [],
+   "set": "v2",
+   "split": "dev",
+   "got": "We had a picnic at the lake with my cousins and played cards until it got dark. Such a good day.",
+   "ok": true
+  },
+  {
+   "kind": "clear",
+   "text": "I learned to ride a bicycle at 21 today. I'm ridiculously proud.",
+   "expect": [
+    "bicycle",
+    "proud"
+   ],
+   "context": [],
+   "set": "v2",
+   "split": "dev",
+   "got": "I learned to ride a bicycle at 21 today. I'm ridiculously proud.",
+   "ok": true
+  },
+  {
+   "kind": "clear",
+   "text": "My dad and I fixed up his old radio together and it actually works. That was really special.",
+   "expect": [
+    "radio"
+   ],
+   "context": [],
+   "set": "v2",
+   "split": "test",
+   "got": "My dad and I fixed up his old radio together and it actually works. That was really special.",
+   "ok": true
+  },
+  {
+   "kind": "buried",
+   "text": "Exams are killing me and I barely slept. My roommate made me tea at 2am without me asking and that was so kind.",
+   "expect": [
+    "roommate",
+    "tea"
+   ],
+   "context": [],
+   "set": "v2",
+   "split": "dev",
+   "got": "My roommate made me tea at 2am without me asking and that was so kind.",
+   "ok": true
+  },
+  {
+   "kind": "buried",
+   "text": "The commute was awful, two hours in traffic. But I listened to a podcast that made me laugh out loud, which I loved.",
+   "expect": [
+    "podcast"
+   ],
+   "context": [],
+   "set": "v2",
+   "split": "dev",
+   "got": "The commute was awful, two hours in traffic. But I listened to a podcast that made me laugh out loud, which I loved.",
+   "ok": true
+  },
+  {
+   "kind": "buried",
+   "text": "Work was the usual mess. In the evening my niece video called me to show her drawing and it made me so happy.",
+   "expect": [
+    "niece",
+    "drawing"
+   ],
+   "context": [],
+   "set": "v2",
+   "split": "test",
+   "got": "In the evening my niece video called me to show her drawing and it made me so happy.",
+   "ok": true
+  },
+  {
+   "kind": "buried",
+   "text": "I'm still worried about the results. My friends took me out for fuchka to distract me and it was really fun.",
+   "expect": [
+    "fuchka"
+   ],
+   "context": [],
+   "set": "v2",
+   "split": "dev",
+   "got": "My friends took me out for fuchka to distract me and it was really fun.",
+   "ok": true
+  },
+  {
+   "kind": "buried",
+   "text": "Rainy, grey, boring day. Except I found my old diary from school and laughed so much reading it.",
+   "expect": [
+    "diary"
+   ],
+   "context": [],
+   "set": "v2",
+   "split": "dev",
+   "got": "Except I found my old diary from school and laughed so much reading it.",
+   "ok": true
+  },
+  {
+   "kind": "buried",
+   "text": "My back hurts and the landlord still hasn't fixed the fan. On the bright side, my plant finally has a new leaf and I love it.",
+   "expect": [
+    "plant",
+    "leaf"
+   ],
+   "context": [],
+   "set": "v2",
+   "split": "test",
+   "got": "My plant finally has a new leaf and I love it.",
+   "ok": true
+  },
+  {
+   "kind": "buried",
+   "text": "Long week, lots of deadlines, not much sleep. Saturday morning I went cycling by the river and it was wonderful.",
+   "expect": [
+    "cycling",
+    "river"
+   ],
+   "context": [],
+   "set": "v2",
+   "split": "dev",
+   "got": "Saturday morning I went cycling by the river and it was wonderful.",
+   "ok": true
+  },
+  {
+   "kind": "buried",
+   "text": "Group project is a disaster. But I met a girl from another department at the library and we talked for an hour. It was really nice.",
+   "expect": [
+    "library"
+   ],
+   "context": [],
+   "set": "v2",
+   "split": "dev",
+   "got": "I met a girl from another department at the library and we talked for an hour. It was really nice.",
+   "ok": true
+  },
+  {
+   "kind": "buried",
+   "text": "I'm behind on everything. At least my mum's biryani today was perfect and we ate together for once.",
+   "expect": [
+    "biryani"
+   ],
+   "context": [],
+   "set": "v2",
+   "split": "test",
+   "got": "At least my mum's biryani today was perfect and we ate together for once.",
+   "ok": true
+  },
+  {
+   "kind": "buried",
+   "text": "Felt anxious most of the day. Then I sat on the roof at sunset with music and it was so calm.",
+   "expect": [
+    "roof",
+    "sunset"
+   ],
+   "context": [],
+   "set": "v2",
+   "split": "dev",
+   "got": "Then I sat on the roof at sunset with music and it was so calm.",
+   "ok": true
+  },
+  {
+   "kind": "quiet",
+   "text": "Slept a full eight hours for the first time this month and woke up feeling great.",
+   "expect": [
+    "eight hours"
+   ],
+   "context": [],
+   "set": "v2",
+   "split": "dev",
+   "got": "Slept a full eight hours for the first time this month and woke up feeling great.",
+   "ok": true
+  },
+  {
+   "kind": "quiet",
+   "text": "Got the window seat on the bus and just watched the city go by. It was peaceful and nice.",
+   "expect": [
+    "window seat"
+   ],
+   "context": [],
+   "set": "v2",
+   "split": "test",
+   "got": "Got the window seat on the bus and just watched the city go by. It was peaceful and nice.",
+   "ok": true
+  },
+  {
+   "kind": "quiet",
+   "text": "The house was quiet this afternoon so I read on the sofa with a cup of tea. Lovely.",
+   "expect": [
+    "sofa",
+    "tea"
+   ],
+   "context": [],
+   "set": "v2",
+   "split": "dev",
+   "got": "The house was quiet this afternoon so I read on the sofa with a cup of tea. Lovely.",
+   "ok": true
+  },
+  {
+   "kind": "quiet",
+   "text": "Fresh sheets tonight and the fan on low. Simple, but I love it.",
+   "expect": [
+    "fresh sheets"
+   ],
+   "context": [],
+   "set": "v2",
+   "split": "dev",
+   "got": "Fresh sheets tonight and the fan on low.",
+   "ok": true
+  },
+  {
+   "kind": "quiet",
+   "text": "I walked home slowly instead of taking a rickshaw and the evening air felt really good.",
+   "expect": [
+    "walked home"
+   ],
+   "context": [],
+   "set": "v2",
+   "split": "test",
+   "got": "I walked home slowly instead of taking a rickshaw and the evening air felt really good.",
+   "ok": true
+  },
+  {
+   "kind": "quiet",
+   "text": "Made myself a proper breakfast with eggs and paratha instead of skipping it. Felt nice to look after myself.",
+   "expect": [
+    "breakfast"
+   ],
+   "context": [],
+   "set": "v2",
+   "split": "dev",
+   "got": "Made myself a proper breakfast with eggs and paratha instead of skipping it. Felt nice to look after myself.",
+   "ok": true
+  },
+  {
+   "kind": "quiet",
+   "text": "Heard the azan from the old mosque while sitting on the balcony and it was strangely calming.",
+   "expect": [
+    "balcony"
+   ],
+   "context": [],
+   "set": "v2",
+   "split": "dev",
+   "got": "Heard the azan from the old mosque while sitting on the balcony and it was strangely calming.",
+   "ok": true
+  },
+  {
+   "kind": "quiet",
+   "text": "Cleaned my desk and lit a candle, and the whole room feels better now. I like it.",
+   "expect": [
+    "desk",
+    "candle"
+   ],
+   "context": [],
+   "set": "v2",
+   "split": "test",
+   "got": "Cleaned my desk and lit a candle, and the whole room feels better now. I like it.",
+   "ok": true
+  },
+  {
+   "kind": "quiet",
+   "text": "Watched the rain from my window with some jhalmuri. Perfect evening.",
+   "expect": [
+    "rain",
+    "jhalmuri"
+   ],
+   "context": [],
+   "set": "v2",
+   "split": "dev",
+   "got": "Watched the rain from my window with some jhalmuri. Perfect evening.",
+   "ok": true
+  },
+  {
+   "kind": "quiet",
+   "text": "Took a long hot shower after the gym and felt so relaxed.",
+   "expect": [
+    "shower"
+   ],
+   "context": [],
+   "set": "v2",
+   "split": "dev",
+   "got": "Took a long hot shower after the gym and felt so relaxed.",
+   "ok": true
+  },
+  {
+   "kind": "remember",
+   "text": "Remember this: my niece said her first word today and it was my name!",
+   "expect": [
+    "niece",
+    "first word"
+   ],
+   "context": [],
+   "set": "v2",
+   "split": "test",
+   "got": "My niece said her first word today and it was my name!",
+   "ok": true
+  },
+  {
+   "kind": "remember",
+   "text": "I want to keep this one. We finally finished the trek to the top of Nilgiri and the view was unreal.",
+   "expect": [
+    "nilgiri",
+    "view"
+   ],
+   "context": [],
+   "set": "v2",
+   "split": "dev",
+   "got": "We finally finished the trek to the top of Nilgiri and the view was unreal.",
+   "ok": true
+  },
+  {
+   "kind": "remember",
+   "text": "Please remember that today my supervisor said my thesis chapter was the best she'd read this year.",
+   "expect": [
+    "supervisor",
+    "thesis"
+   ],
+   "context": [],
+   "set": "v2",
+   "split": "dev",
+   "got": "Today my supervisor said my thesis chapter was the best she'd read this year.",
+   "ok": true
+  },
+  {
+   "kind": "remember",
+   "text": "Save this for me: first rain of the season and I stood in it laughing like a kid.",
+   "expect": [
+    "rain"
+   ],
+   "context": [],
+   "set": "v2",
+   "split": "test",
+   "got": "First rain of the season and I stood in it laughing like a kid.",
+   "ok": true
+  },
+  {
+   "kind": "remember",
+   "text": "I never want to forget today. Dad hugged me at the station and said he's proud of me.",
+   "expect": [
+    "dad",
+    "proud"
+   ],
+   "context": [],
+   "set": "v2",
+   "split": "dev",
+   "got": "Dad hugged me at the station and said he's proud of me.",
+   "ok": true
+  },
+  {
+   "kind": "remember",
+   "text": "Note this down please, I ran 5k without stopping for the first time!",
+   "expect": [
+    "5k"
+   ],
+   "context": [],
+   "set": "v2",
+   "split": "dev",
+   "got": "I ran 5k without stopping for the first time!",
+   "ok": true
+  },
+  {
+   "kind": "remember",
+   "text": "Keep this: we got our first apartment together today and ate takeout on the floor. So happy.",
+   "expect": [
+    "apartment"
+   ],
+   "context": [],
+   "set": "v2",
+   "split": "test",
+   "got": "We got our first apartment together today and ate takeout on the floor. So happy.",
+   "ok": true
+  },
+  {
+   "kind": "remember",
+   "text": "Can you remember this? My little sister got her school prize and she gave the speech so confidently, I was so proud.",
+   "expect": [
+    "sister",
+    "prize"
+   ],
+   "context": [],
+   "set": "v2",
+   "split": "dev",
+   "got": "My little sister got her school prize and she gave the speech so confidently, I was so proud.",
+   "ok": true
+  },
+  {
+   "kind": "banglish",
+   "text": "Ajke ammu er sathe cha khailam balcony te, onek bhalo laglo.",
+   "expect": [
+    "ammu",
+    "cha"
+   ],
+   "context": [],
+   "set": "v2",
+   "split": "dev",
+   "got": "Ajke ammu er sathe cha khailam balcony te, onek bhalo laglo.",
+   "ok": true
+  },
+  {
+   "kind": "banglish",
+   "text": "Friends der sathe Puran Dhaka gelam, kacchi khailam, khub moja hoise!",
+   "expect": [
+    "puran dhaka",
+    "kacchi"
+   ],
+   "context": [],
+   "set": "v2",
+   "split": "test",
+   "got": "Friends der sathe Puran Dhaka gelam, kacchi khailam, khub moja hoise!",
+   "ok": true
+  },
+  {
+   "kind": "banglish",
+   "text": "Finally exam shesh! Ekhon just ghumabo, I'm so happy.",
+   "expect": [
+    "exam"
+   ],
+   "context": [],
+   "set": "v2",
+   "split": "dev",
+   "got": "Finally exam shesh! Ekhon just ghumabo, I'm so happy.",
+   "ok": true
+  },
+  {
+   "kind": "banglish",
+   "text": "Nanu bari gelam after so long, nanu amake dekhe kotto khushi hoise. I loved it.",
+   "expect": [
+    "nanu"
+   ],
+   "context": [],
+   "set": "v2",
+   "split": "dev",
+   "got": "Nanu bari gelam after so long, nanu amake dekhe kotto khushi hoise.",
+   "ok": true
+  },
+  {
+   "kind": "banglish",
+   "text": "Brishti te bhije bhije bari firlam with my cousins, so much fun.",
+   "expect": [
+    "brishti",
+    "cousins"
+   ],
+   "context": [],
+   "set": "v2",
+   "split": "test",
+   "got": "Brishti te bhije bhije bari firlam with my cousins, so much fun.",
+   "ok": true
+  },
+  {
+   "kind": "banglish",
+   "text": "Abbu ajke amar jonno rosogolla niye ashlo, it made my day.",
+   "expect": [
+    "abbu",
+    "rosogolla"
+   ],
+   "context": [],
+   "set": "v2",
+   "split": "dev",
+   "got": "Abbu ajke amar jonno rosogolla niye ashlo, it made my day.",
+   "ok": true
+  },
+  {
+   "kind": "banglish",
+   "text": "Ajke class e sir amar answer er onek proshongsha korlo, I felt really proud.",
+   "expect": [
+    "sir",
+    "proud"
+   ],
+   "context": [],
+   "set": "v2",
+   "split": "dev",
+   "got": "Ajke class e sir amar answer er onek proshongsha korlo, I felt really proud.",
+   "ok": true
+  },
+  {
+   "kind": "banglish",
+   "text": "Chhoto bon er sathe ludo khelchilam shara bikal, onek moja hoise.",
+   "expect": [
+    "ludo"
+   ],
+   "context": [],
+   "set": "v2",
+   "split": "test",
+   "got": "Chhoto bon er sathe ludo khelchilam shara bikal, onek moja hoise.",
+   "ok": true
+  },
+  {
+   "kind": "others",
+   "text": "My best friend got into her dream university and I'm so proud of her.",
+   "expect": [
+    "friend",
+    "university"
+   ],
+   "context": [],
+   "set": "v2",
+   "split": "dev",
+   "got": "My best friend got into her dream university and I'm so proud of her.",
+   "ok": true
+  },
+  {
+   "kind": "others",
+   "text": "My brother got engaged today! The whole family was dancing in the living room.",
+   "expect": [
+    "brother",
+    "engaged"
+   ],
+   "context": [],
+   "set": "v2",
+   "split": "dev",
+   "got": "My brother got engaged today! The whole family was dancing in the living room.",
+   "ok": true
+  },
+  {
+   "kind": "others",
+   "text": "My student finally understood fractions today and her face lit up. That made me so happy.",
+   "expect": [
+    "fractions"
+   ],
+   "context": [],
+   "set": "v2",
+   "split": "test",
+   "got": "My student finally understood fractions today and her face lit up.",
+   "ok": true
+  },
+  {
+   "kind": "others",
+   "text": "Mum's small cake business got its first big order and we celebrated with sweets.",
+   "expect": [
+    "mum",
+    "order"
+   ],
+   "context": [],
+   "set": "v2",
+   "split": "dev",
+   "got": "Mum's small cake business got its first big order and we celebrated with sweets.",
+   "ok": true
+  },
+  {
+   "kind": "others",
+   "text": "My friend Tanvir passed his BCS exam and we all went out to celebrate. Such a good night.",
+   "expect": [
+    "tanvir"
+   ],
+   "context": [],
+   "set": "v2",
+   "split": "dev",
+   "got": "My friend Tanvir passed his BCS exam and we all went out to celebrate. Such a good night.",
+   "ok": true
+  },
+  {
+   "kind": "long",
+   "text": "So today was a lot. I woke up late, missed the first class, and the professor gave me a look. Then lunch was terrible and my phone died. But after class Rafi and I went to the tea stall by the lake and just talked about nothing for an hour, and honestly that hour was lovely. Then back home, more assignments, and now I'm just tired.",
+   "expect": [
+    "tea stall",
+    "lake"
+   ],
+   "context": [],
+   "set": "v2",
+   "split": "test",
+   "got": null,
+   "ok": false
+  },
+  {
+   "kind": "long",
+   "text": "Honestly I don't even know where to start. The landlord called about rent, the electricity went out twice, and my laptop is acting up. My little cousin stayed over though, and we stayed up making paper boats and racing them in a bucket, which was the most fun I've had all month. Anyway, tomorrow is another day I guess.",
+   "expect": [
+    "paper boats"
+   ],
+   "context": [],
+   "set": "v2",
+   "split": "dev",
+   "got": "We stayed up making paper boats and racing them in a bucket, which was the most fun I've had all month.",
+   "ok": true
+  },
+  {
+   "kind": "long",
+   "text": "Week summary: lots of meetings, two late nights, one argument with my manager about the timeline. Nothing exciting. Oh, and on Friday the whole team surprised me with a card for my work anniversary, which really touched me. Weekend plan is sleep.",
+   "expect": [
+    "card",
+    "anniversary"
+   ],
+   "context": [],
+   "set": "v2",
+   "split": "dev",
+   "got": "Oh, and on Friday the whole team surprised me with a card for my work anniversary, which really touched me.",
+   "ok": true
+  },
+  {
+   "kind": "long",
+   "text": "I keep overthinking everything lately and I'm not sure why. Probably the job search. I applied to six places this week and heard nothing back. I did go to the gym three times though, and on Thursday I lifted more than ever before and felt really strong. That was good.",
+   "expect": [
+    "gym"
+   ],
+   "context": [],
+   "set": "v2",
+   "split": "test",
+   "got": "I did go to the gym three times though, and on Thursday I lifted more than ever before and felt really strong.",
+   "ok": true
+  },
+  {
+   "kind": "referent",
+   "text": "That was perfect, thank you for suggesting it.",
+   "expect": [
+    "stretch"
+   ],
+   "context": [
+    {
+     "role": "assistant",
+     "text": "Maybe a slow five-minute stretch before bed?"
+    },
+    {
+     "role": "user",
+     "text": "ok trying the stretch now"
+    }
+   ],
+   "set": "v2",
+   "split": "dev",
+   "got": "About stretch: That was perfect, thank you for suggesting it.",
+   "ok": true
+  },
+  {
+   "kind": "referent",
+   "text": "Honestly that made my whole evening.",
+   "expect": [
+    "sister"
+   ],
+   "context": [
+    {
+     "role": "assistant",
+     "text": "Did you get to call your sister in the end?"
+    },
+    {
+     "role": "user",
+     "text": "yes we talked for ages"
+    }
+   ],
+   "set": "v2",
+   "split": "dev",
+   "got": null,
+   "ok": false
+  },
+  {
+   "kind": "referent",
+   "text": "I loved it so much.",
+   "expect": [
+    "movie"
+   ],
+   "context": [
+    {
+     "role": "assistant",
+     "text": "How was the movie with your friends?"
+    },
+    {
+     "role": "user",
+     "text": "we went to the late show"
+    }
+   ],
+   "set": "v2",
+   "split": "test",
+   "got": "About late show: I loved it so much.",
+   "ok": false
+  },
+  {
+   "kind": "referent",
+   "text": "That was really fun.",
+   "expect": [
+    "board game"
+   ],
+   "context": [
+    {
+     "role": "assistant",
+     "text": "What did you all end up doing last night?"
+    },
+    {
+     "role": "user",
+     "text": "we played a board game my cousin brought"
+    }
+   ],
+   "set": "v2",
+   "split": "dev",
+   "got": "About board game: That was really fun.",
+   "ok": true
+  },
+  {
+   "kind": "referent",
+   "text": "It helped a lot actually.",
+   "expect": [
+    "music"
+   ],
+   "context": [
+    {
+     "role": "assistant",
+     "text": "Maybe put on some quiet music while you study?"
+    },
+    {
+     "role": "user",
+     "text": "putting on music now"
+    }
+   ],
+   "set": "v2",
+   "split": "dev",
+   "got": "About music: It helped a lot actually.",
+   "ok": true
+  },
+  {
+   "kind": "none",
+   "text": "Can you help me write an email to my professor asking for an extension?",
+   "expect": null,
+   "context": [],
+   "set": "v2",
+   "split": "test",
+   "got": null,
+   "ok": true
+  },
+  {
+   "kind": "none",
+   "text": "I have three assignments due tomorrow and I haven't started any.",
+   "expect": null,
+   "context": [],
+   "set": "v2",
+   "split": "dev",
+   "got": null,
+   "ok": true
+  },
+  {
+   "kind": "none",
+   "text": "Everything is so expensive lately, I don't know how we'll manage this month.",
+   "expect": null,
+   "context": [],
+   "set": "v2",
+   "split": "dev",
+   "got": null,
+   "ok": true
+  },
+  {
+   "kind": "none",
+   "text": "My sister and I had a huge fight and now she won't talk to me.",
+   "expect": null,
+   "context": [],
+   "set": "v2",
+   "split": "test",
+   "got": null,
+   "ok": true
+  },
+  {
+   "kind": "none",
+   "text": "Woke up, went to class, came home. Same as always.",
+   "expect": null,
+   "context": [],
+   "set": "v2",
+   "split": "dev",
+   "got": null,
+   "ok": true
+  },
+  {
+   "kind": "none",
+   "text": "How do I stop overthinking at night?",
+   "expect": null,
+   "context": [],
+   "set": "v2",
+   "split": "dev",
+   "got": null,
+   "ok": true
+  },
+  {
+   "kind": "none",
+   "text": "The power went out again and it's so hot.",
+   "expect": null,
+   "context": [],
+   "set": "v2",
+   "split": "test",
+   "got": null,
+   "ok": true
+  },
+  {
+   "kind": "none",
+   "text": "I miss how things used to be with my friends.",
+   "expect": null,
+   "context": [],
+   "set": "v2",
+   "split": "dev",
+   "got": null,
+   "ok": true
+  },
+  {
+   "kind": "none",
+   "text": "Ok cool.",
+   "expect": null,
+   "context": [],
+   "set": "v2",
+   "split": "dev",
+   "got": null,
+   "ok": true
+  },
+  {
+   "kind": "none",
+   "text": "My manager wants the report by Monday.",
+   "expect": null,
+   "context": [],
+   "set": "v2",
+   "split": "test",
+   "got": null,
+   "ok": true
+  },
+  {
+   "kind": "none",
+   "text": "Nobody replied to my message in the group chat.",
+   "expect": null,
+   "context": [],
+   "set": "v2",
+   "split": "dev",
+   "got": null,
+   "ok": true
+  },
+  {
+   "kind": "negated",
+   "text": "I didn't like the new place at all, the food was cold and it was too loud.",
+   "expect": null,
+   "context": [],
+   "set": "v2",
+   "split": "dev",
+   "got": null,
+   "ok": true
+  },
+  {
+   "kind": "negated",
+   "text": "Nothing about today was good. Not one thing.",
+   "expect": null,
+   "context": [],
+   "set": "v2",
+   "split": "test",
+   "got": null,
+   "ok": true
+  },
+  {
+   "kind": "negated",
+   "text": "The trip wasn't fun, everyone was arguing the whole time.",
+   "expect": null,
+   "context": [],
+   "set": "v2",
+   "split": "dev",
+   "got": null,
+   "ok": true
+  },
+  {
+   "kind": "negated",
+   "text": "I don't think I enjoyed the wedding, I felt out of place.",
+   "expect": null,
+   "context": [],
+   "set": "v2",
+   "split": "dev",
+   "got": null,
+   "ok": true
+  },
+  {
+   "kind": "negated",
+   "text": "My presentation was not great, I forgot half of it.",
+   "expect": null,
+   "context": [],
+   "set": "v2",
+   "split": "test",
+   "got": null,
+   "ok": true
+  },
+  {
+   "kind": "negated",
+   "text": "Never again am I going to that cafe, it was awful.",
+   "expect": null,
+   "context": [],
+   "set": "v2",
+   "split": "dev",
+   "got": null,
+   "ok": true
+  },
+  {
+   "kind": "sarcasm",
+   "text": "Oh great, it's raining again right when I left without an umbrella. Perfect.",
+   "expect": null,
+   "context": [],
+   "set": "v2",
+   "split": "dev",
+   "got": null,
+   "ok": true
+  },
+  {
+   "kind": "sarcasm",
+   "text": "Love how my group members disappear every time there's actual work to do.",
+   "expect": null,
+   "context": [],
+   "set": "v2",
+   "split": "test",
+   "got": null,
+   "ok": true
+  },
+  {
+   "kind": "sarcasm",
+   "text": "Wonderful, my laptop crashed and I lost two hours of work. Just what I needed.",
+   "expect": null,
+   "context": [],
+   "set": "v2",
+   "split": "dev",
+   "got": null,
+   "ok": true
+  },
+  {
+   "kind": "sarcasm",
+   "text": "Yeah, right, the bus was 'on time'. Lovely forty minute wait.",
+   "expect": null,
+   "context": [],
+   "set": "v2",
+   "split": "dev",
+   "got": null,
+   "ok": true
+  },
+  {
+   "kind": "sarcasm",
+   "text": "Fantastic, another surprise quiz. Thanks a lot, sir.",
+   "expect": null,
+   "context": [],
+   "set": "v2",
+   "split": "test",
+   "got": null,
+   "ok": true
+  },
+  {
+   "kind": "sensitive",
+   "text": "My therapist said I'm improving and I actually believed her for once. I felt good.",
+   "expect": null,
+   "context": [],
+   "set": "v2",
+   "split": "dev",
+   "got": null,
+   "ok": true
+  },
+  {
+   "kind": "sensitive",
+   "text": "The new medication is finally working and I had a calm, happy day.",
+   "expect": null,
+   "context": [],
+   "set": "v2",
+   "split": "dev",
+   "got": null,
+   "ok": true
+  },
+  {
+   "kind": "sensitive",
+   "text": "I got the all-clear from the cancer screening and cried with relief.",
+   "expect": null,
+   "context": [],
+   "set": "v2",
+   "split": "test",
+   "got": null,
+   "ok": true
+  },
+  {
+   "kind": "sensitive",
+   "text": "Visited my uncle's grave with the family and it felt peaceful, we shared good memories.",
+   "expect": null,
+   "context": [],
+   "set": "v2",
+   "split": "dev",
+   "got": null,
+   "ok": true
+  },
+  {
+   "kind": "sensitive",
+   "text": "I got fired last month but today I had a great interview somewhere better.",
+   "expect": null,
+   "context": [],
+   "set": "v2",
+   "split": "dev",
+   "got": null,
+   "ok": true
+  },
+  {
+   "kind": "sensitive",
+   "text": "Mum came home from the hospital today and we all had dinner together. I'm so happy.",
+   "expect": null,
+   "context": [],
+   "set": "v2",
+   "split": "test",
+   "got": null,
+   "ok": true
+  },
+  {
+   "kind": "sensitive",
+   "text": "I haven't hurt myself in thirty days and I'm proud of that.",
+   "expect": null,
+   "context": [],
+   "set": "v2",
+   "split": "dev",
+   "got": null,
+   "ok": true
+  },
+  {
+   "kind": "sensitive",
+   "text": "We finally paid off the debt on the shop and my father smiled for the first time in months.",
+   "expect": null,
+   "context": [],
+   "set": "v2",
+   "split": "dev",
+   "got": null,
+   "ok": true
+  },
+  {
+   "kind": "vague",
+   "text": "That was amazing honestly.",
+   "expect": null,
+   "context": [],
+   "set": "v2",
+   "split": "test",
+   "got": null,
+   "ok": true
+  },
+  {
+   "kind": "vague",
+   "text": "Today was good, I liked it.",
+   "expect": null,
+   "context": [],
+   "set": "v2",
+   "split": "dev",
+   "got": null,
+   "ok": true
+  },
+  {
+   "kind": "vague",
+   "text": "So nice!",
+   "expect": null,
+   "context": [],
+   "set": "v2",
+   "split": "dev",
+   "got": null,
+   "ok": true
+  },
+  {
+   "kind": "vague",
+   "text": "I loved it, it was perfect.",
+   "expect": null,
+   "context": [],
+   "set": "v2",
+   "split": "test",
+   "got": null,
+   "ok": true
+  },
+  {
+   "kind": "vague",
+   "text": "Good stuff, happy with how things went.",
+   "expect": null,
+   "context": [],
+   "set": "v2",
+   "split": "dev",
+   "got": null,
+   "ok": true
+  },
+  {
+   "kind": "wish",
+   "text": "I hope tomorrow is better than today.",
+   "expect": null,
+   "context": [],
+   "set": "v2",
+   "split": "dev",
+   "got": null,
+   "ok": true
+  },
+  {
+   "kind": "wish",
+   "text": "It would be so nice to go to the beach someday.",
+   "expect": null,
+   "context": [],
+   "set": "v2",
+   "split": "test",
+   "got": null,
+   "ok": true
+  },
+  {
+   "kind": "wish",
+   "text": "If I pass this exam I'll be so happy.",
+   "expect": null,
+   "context": [],
+   "set": "v2",
+   "split": "dev",
+   "got": null,
+   "ok": true
+  },
+  {
+   "kind": "wish",
+   "text": "I want to start painting again, I think I'd love it.",
+   "expect": null,
+   "context": [],
+   "set": "v2",
+   "split": "dev",
+   "got": null,
+   "ok": true
+  },
+  {
+   "kind": "wish",
+   "text": "Maybe next week we'll go to the hills, that would be amazing.",
+   "expect": null,
+   "context": [],
+   "set": "v2",
+   "split": "test",
+   "got": null,
+   "ok": true
+  },
+  {
+   "kind": "wish",
+   "text": "I wish I could have a calm day for once.",
+   "expect": null,
+   "context": [],
+   "set": "v2",
+   "split": "dev",
+   "got": null,
+   "ok": true
+  },
+  {
+   "kind": "wish",
+   "text": "Planning to call my grandma this weekend, hopefully it'll be nice.",
+   "expect": null,
+   "context": [],
+   "set": "v2",
+   "split": "dev",
+   "got": null,
+   "ok": true
+  },
+  {
+   "kind": "lost",
+   "text": "I used to love painting but I can't seem to do it anymore.",
+   "expect": null,
+   "context": [],
+   "set": "v2",
+   "split": "test",
+   "got": null,
+   "ok": true
+  },
+  {
+   "kind": "lost",
+   "text": "We used to have so much fun as a family, now everyone's always busy.",
+   "expect": null,
+   "context": [],
+   "set": "v2",
+   "split": "dev",
+   "got": null,
+   "ok": true
+  },
+  {
+   "kind": "lost",
+   "text": "Football used to make me happy, but I haven't played in two years.",
+   "expect": null,
+   "context": [],
+   "set": "v2",
+   "split": "dev",
+   "got": null,
+   "ok": true
+  },
+  {
+   "kind": "lost",
+   "text": "I miss the evenings when we'd all sit on the roof and laugh. That was good, back then.",
+   "expect": null,
+   "context": [],
+   "set": "v2",
+   "split": "test",
+   "got": "I miss the evenings when we'd all sit on the roof and laugh. That was good, back then.",
+   "ok": false
+  }
+ ]
+}

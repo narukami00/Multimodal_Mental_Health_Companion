@@ -122,29 +122,37 @@ Future<void> main() async {
   final habitController = HabitController(preferences: preferences);
   await habitController.load();
 
-  // Restore the daily reminder in case the OS dropped it (for example after a
-  // reboot or an app update). If the user has been away a long time, stop
-  // nudging them instead: the reminder only ever gets quieter, never louder.
+  // Keep the daily reminder's run of single notifications topped up while the app is in use, and stop it once
+  // someone has been away for the lapse period. "Away" means no check-in *and* no use of the app: someone who only
+  // talks with Sol is still around. The run itself also expires on its own if the app is never opened again, so
+  // nobody is nudged for weeks while away. The reminder only ever gets quieter, never louder.
   await CheckInReminderService.instance.initialize();
-  final daysSinceLastCheckIn = ReminderLapsePolicy.daysSince(
-    sessionController.lastCheckInAt,
-  );
-  if (ReminderLapsePolicy.shouldPauseReminder(daysSinceLastCheckIn)) {
-    if (profileController.profile.reminderEnabled) {
-      await profileController.setReminderEnabled(false);
-    }
-    await CheckInReminderService.instance.cancel();
-  } else if (profileController.profile.reminderEnabled) {
-    final result = await CheckInReminderService.instance.scheduleDaily(
-      minutesPastMidnight: profileController.profile.reminderMinutes,
-      displayName: profileController.profile.displayName,
+  Future<void> refreshReminder() async {
+    final previousActive = await profileController.markActive(
+      seedDays: sessionController.sessions.map((session) => session.createdAt),
     );
-    if (!result.isScheduled) {
-      // Keep the stored preference honest rather than claiming a reminder that
-      // is not actually registered with Android.
-      await profileController.setReminderEnabled(false);
+    final daysAway = ReminderLapsePolicy.daysSince(
+      ReminderLapsePolicy.lastPresence(sessionController.lastCheckInAt, previousActive),
+    );
+    if (ReminderLapsePolicy.shouldPauseReminder(daysAway)) {
+      if (profileController.profile.reminderEnabled) {
+        await profileController.setReminderEnabled(false);
+      }
+      await CheckInReminderService.instance.cancel();
+    } else if (profileController.profile.reminderEnabled) {
+      final result = await CheckInReminderService.instance.scheduleDaily(
+        minutesPastMidnight: profileController.profile.reminderMinutes,
+        displayName: profileController.profile.displayName,
+      );
+      if (!result.isScheduled) {
+        // Keep the stored preference honest rather than claiming a reminder that
+        // is not actually registered with Android.
+        await profileController.setReminderEnabled(false);
+      }
     }
   }
+
+  await refreshReminder();
   final suggestionController = SuggestionController(
     libraryRepository: AssetActivityLibraryRepository(),
     suggestionRepository: SharedPreferencesSuggestionRepository(preferences),
@@ -289,6 +297,7 @@ Future<void> main() async {
   final userFacts = UserFactsController(
     preferences: preferences,
     secureStore: secureStore,
+    consentGranted: () => consentController.isGranted(ConsentKey.profileSnippet),
     extractor: (turns, existing) {
       final run = CompanionWebSocketService.liveUserFactExtractor;
       return run == null ? Future.value(null) : run(turns, existing);
@@ -323,6 +332,10 @@ Future<void> main() async {
   // Deleting an entry deletes the moments that came from it.
   sessionController.onDeleted = (session) =>
       unawaited(moments.deleteForSource(session.id));
+  // A batch delete makes one pass over the moments, not one per entry.
+  sessionController.onDeletedMany = (sessions) => unawaited(
+    moments.deleteForSources([for (final s in sessions) s.id]),
+  );
   chatController.onUserMessage = (message) {
     // The last few lines before this message, so "that was a great idea" is
     // kept as what it was about instead of as a fragment.
@@ -373,6 +386,9 @@ Future<void> main() async {
       consentController.isGranted(ConsentKey.emotionEstimate);
   CompanionWebSocketService.faceProvider = () =>
       consentController.isGranted(ConsentKey.faceFeatures);
+  CompanionWebSocketService.profileConsentProvider = () =>
+      consentController.isGranted(ConsentKey.profileSnippet);
+  consentController.addListener(CompanionWebSocketService.notifyConsentChanged);
   CallPage.consent = consentController;
   CheckInModePage.consent = consentController;
   // Messages the live socket did not read (older chats, a server that was away) are read on request.
@@ -462,10 +478,11 @@ Future<void> main() async {
       isFaceConsentGranted: () => consentController.isGranted(ConsentKey.faceFeatures),
       analyze: (id, pcm, words, faceVector) async {
         // A phone that read the face itself sends only the numbers, first, so the server reads voice, words and face together.
-        if (faceVector != null && consentController.isGranted(ConsentKey.faceFeatures)) {
+        final faceOk = faceVector != null && consentController.isGranted(ConsentKey.faceFeatures);
+        if (faceOk) {
           await journalClient.sendFaceFeatures(id, faceVector);
         }
-        return journalClient.analyzeAudio(id, pcm, words: words);
+        return journalClient.analyzeAudio(id, pcm, words: words, faceRead: faceOk, rejectPermanently: true);
       },
       onSafety: (session, level) async {
         final signal = switch (level) {
@@ -521,6 +538,7 @@ Future<void> main() async {
       chatController.notifyConversationIdle();
     },
     onResume: () {
+      unawaited(refreshReminder());
       unawaited(refreshCheckInWidget());
       unawaited(writeDownWaiting());
       unawaited(quickReplies.run());

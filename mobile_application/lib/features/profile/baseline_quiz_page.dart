@@ -80,7 +80,11 @@ class _BaselineQuizPageState extends State<BaselineQuizPage> {
 
   bool get _anythingAnswered {
     final p = widget.profileController.profile;
-    return p.erqSAnswers.isNotEmpty || p.gad7Answers.isNotEmpty || p.phq9Answers.isNotEmpty || p.skippedBlocks.isNotEmpty || p.preferencesCompleted;
+    return p.erqSAnswers.isNotEmpty ||
+        p.gad7Answers.isNotEmpty ||
+        p.phq9Answers.isNotEmpty ||
+        p.skippedBlocks.isNotEmpty ||
+        p.preferencesCompleted;
   }
 
   @override
@@ -106,9 +110,7 @@ class _BaselineQuizPageState extends State<BaselineQuizPage> {
                     icon: const Icon(Icons.restart_alt_rounded, size: 21),
                     style: IconButton.styleFrom(
                       foregroundColor: const Color(0xFF8A6B33),
-                      backgroundColor: const Color(0xFFFFF6E0),
-                      minimumSize: const Size(40, 40),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                      minimumSize: const Size(44, 44),
                     ),
                   )
                 : null,
@@ -128,7 +130,14 @@ class _BaselineQuizPageState extends State<BaselineQuizPage> {
                   }),
                 ),
                 const SizedBox(height: 16),
-                if (isComplete) _CompletionView(profile: profile, onRedo: _confirmReset, onFits: _editPreferences) else _buildSection(),
+                if (isComplete)
+                  _CompletionView(
+                    profile: profile,
+                    onRedo: _confirmReset,
+                    onFits: _editPreferences,
+                  )
+                else
+                  _buildSection(),
               ],
             ),
           ),
@@ -150,15 +159,36 @@ class _BaselineQuizPageState extends State<BaselineQuizPage> {
       key: ValueKey('baseline-section-$_section'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(_titleFor(block), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, letterSpacing: -0.4, color: kitInk)),
+        Text(
+          _titleFor(block),
+          style: const TextStyle(
+            fontSize: 22,
+            fontWeight: FontWeight.w800,
+            letterSpacing: -0.4,
+            color: kitInk,
+          ),
+        ),
         const SizedBox(height: 6),
-        Text(_descriptionFor(block), style: const TextStyle(fontSize: 13, height: 1.45, fontWeight: FontWeight.w600, color: kitSoft)),
+        Text(
+          _descriptionFor(block),
+          style: const TextStyle(
+            fontSize: 13,
+            height: 1.45,
+            fontWeight: FontWeight.w600,
+            color: kitSoft,
+          ),
+        ),
         const SizedBox(height: 18),
         Row(
           children: [
             Text(
               'Question ${_questionIndex + 1} of ${questions.length}',
-              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, letterSpacing: 1.2, color: AppColors.coral),
+              style: const TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w800,
+                letterSpacing: 1.2,
+                color: AppColors.coral,
+              ),
             ),
             const Spacer(),
             for (var i = 0; i < questions.length; i++)
@@ -168,7 +198,11 @@ class _BaselineQuizPageState extends State<BaselineQuizPage> {
                 margin: const EdgeInsets.only(left: 4),
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(99),
-                  color: answers.containsKey(questions[i].id) || i == _questionIndex ? AppColors.amber : const Color(0xFFEDE4CF),
+                  color:
+                      answers.containsKey(questions[i].id) ||
+                          i == _questionIndex
+                      ? AppColors.amber
+                      : const Color(0xFFEDE4CF),
                 ),
               ),
           ],
@@ -176,7 +210,15 @@ class _BaselineQuizPageState extends State<BaselineQuizPage> {
         const SizedBox(height: 10),
         KitCard(
           padding: const EdgeInsets.all(20),
-          child: Text(question.prompt, style: const TextStyle(fontSize: 18, height: 1.4, fontWeight: FontWeight.w700, color: kitInk)),
+          child: Text(
+            question.prompt,
+            style: const TextStyle(
+              fontSize: 18,
+              height: 1.4,
+              fontWeight: FontWeight.w700,
+              color: kitInk,
+            ),
+          ),
         ),
         const SizedBox(height: 14),
         for (var index = 0; index < question.options.length; index++)
@@ -184,9 +226,13 @@ class _BaselineQuizPageState extends State<BaselineQuizPage> {
             padding: const EdgeInsets.only(bottom: 9),
             child: _OptionTile(
               label: question.options[index],
-              level: question.options.length <= 1 ? 0 : index / (question.options.length - 1),
+              level: question.options.length <= 1
+                  ? 0
+                  : index / (question.options.length - 1),
               selected: selectedValue == index,
-              onTap: _isSaving ? null : () => _chooseOption(block, question, index),
+              onTap: _isSaving
+                  ? null
+                  : () => _chooseOption(block, question, index),
             ),
           ),
         const SizedBox(height: 6),
@@ -197,7 +243,12 @@ class _BaselineQuizPageState extends State<BaselineQuizPage> {
         const Text(
           'Saved as you go. A reflection tool, not a diagnosis.',
           textAlign: TextAlign.center,
-          style: TextStyle(color: AppColors.mutedInk, fontSize: 11, fontWeight: FontWeight.w600, height: 1.4),
+          style: TextStyle(
+            color: AppColors.mutedInk,
+            fontSize: 11,
+            fontWeight: FontWeight.w600,
+            height: 1.4,
+          ),
         ),
       ],
     );
@@ -207,9 +258,25 @@ class _BaselineQuizPageState extends State<BaselineQuizPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Text('What fits you?', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, letterSpacing: -0.4, color: kitInk)),
+        const Text(
+          'What fits you?',
+          style: TextStyle(
+            fontSize: 22,
+            fontWeight: FontWeight.w800,
+            letterSpacing: -0.4,
+            color: kitInk,
+          ),
+        ),
         const SizedBox(height: 6),
-        const Text('Pick what you may enjoy. You can change these later.', style: TextStyle(fontSize: 13, height: 1.45, fontWeight: FontWeight.w600, color: kitSoft)),
+        const Text(
+          'Pick what you may enjoy. Change anytime.',
+          style: TextStyle(
+            fontSize: 13,
+            height: 1.45,
+            fontWeight: FontWeight.w600,
+            color: kitSoft,
+          ),
+        ),
         const SizedBox(height: 16),
         _PreferenceGroup(
           icon: Icons.directions_walk_rounded,
@@ -217,7 +284,8 @@ class _BaselineQuizPageState extends State<BaselineQuizPage> {
           title: 'Activities you might welcome',
           options: _activities,
           selected: _selectedActivities,
-          onChanged: (value) => setState(() => _toggle(_selectedActivities, value)),
+          onChanged: (value) =>
+              setState(() => _toggle(_selectedActivities, value)),
         ),
         const SizedBox(height: 12),
         _PreferenceGroup(
@@ -226,7 +294,8 @@ class _BaselineQuizPageState extends State<BaselineQuizPage> {
           title: 'Helpful constraints',
           options: _constraints,
           selected: _selectedConstraints,
-          onChanged: (value) => setState(() => _toggle(_selectedConstraints, value)),
+          onChanged: (value) =>
+              setState(() => _toggle(_selectedConstraints, value)),
         ),
         const SizedBox(height: 12),
         _PreferenceGroup(
@@ -235,7 +304,8 @@ class _BaselineQuizPageState extends State<BaselineQuizPage> {
           title: 'How should Solace sound?',
           options: _interactionPreferences,
           selected: _selectedInteractionPreferences,
-          onChanged: (value) => setState(() => _toggle(_selectedInteractionPreferences, value)),
+          onChanged: (value) =>
+              setState(() => _toggle(_selectedInteractionPreferences, value)),
         ),
         const SizedBox(height: 12),
         _PreferenceGroup(
@@ -244,7 +314,8 @@ class _BaselineQuizPageState extends State<BaselineQuizPage> {
           title: 'Never suggest',
           options: _neverSuggest,
           selected: _selectedNeverSuggest,
-          onChanged: (value) => setState(() => _toggle(_selectedNeverSuggest, value)),
+          onChanged: (value) =>
+              setState(() => _toggle(_selectedNeverSuggest, value)),
         ),
         const SizedBox(height: 22),
         FilledButton.icon(
@@ -281,9 +352,9 @@ class _BaselineQuizPageState extends State<BaselineQuizPage> {
 
   /// From the finished view: back to the "what fits you" step, keeping every answer.
   void _editPreferences() => setState(() {
-        _section = 0;
-        _questionIndex = 0;
-      });
+    _section = 0;
+    _questionIndex = 0;
+  });
 
   /// Asks, then clears the quiz so it can be taken again. What fits the person stays unless they choose otherwise.
   Future<void> _confirmReset() async {
@@ -297,20 +368,29 @@ class _BaselineQuizPageState extends State<BaselineQuizPage> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('Your answers and totals are cleared from this phone, and you start the questions again.'),
+              const Text(
+                'Answers and scores are cleared from this phone. You start again.',
+              ),
               const SizedBox(height: 8),
               CheckboxListTile(
                 key: const ValueKey('baseline-reset-prefs'),
                 contentPadding: EdgeInsets.zero,
                 controlAffinity: ListTileControlAffinity.leading,
                 value: includePreferences,
-                onChanged: (v) => setLocal(() => includePreferences = v ?? false),
-                title: const Text('Also clear what fits me', style: TextStyle(fontSize: 14)),
+                onChanged: (v) =>
+                    setLocal(() => includePreferences = v ?? false),
+                title: const Text(
+                  'Also clear what fits me',
+                  style: TextStyle(fontSize: 14),
+                ),
               ),
             ],
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('Keep my answers')),
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: const Text('Keep my answers'),
+            ),
             TextButton(
               key: const ValueKey('baseline-reset-confirm'),
               onPressed: () => Navigator.of(context).pop(true),
@@ -322,7 +402,9 @@ class _BaselineQuizPageState extends State<BaselineQuizPage> {
     );
     if (go != true || !mounted) return;
     setState(() => _isSaving = true);
-    await widget.profileController.resetBaseline(includePreferences: includePreferences);
+    await widget.profileController.resetBaseline(
+      includePreferences: includePreferences,
+    );
     if (!mounted) return;
     setState(() {
       _isSaving = false;
@@ -441,12 +523,9 @@ class _BaselineQuizPageState extends State<BaselineQuizPage> {
 
   String _descriptionFor(QuizBlock block) {
     return switch (block) {
-      QuizBlock.erqS =>
-        'There are no right answers. Choose what feels most like you.',
-      QuizBlock.gad7 =>
-        'Over the last two weeks, how often have you been bothered by each experience?',
-      QuizBlock.phq9 =>
-        'Over the last two weeks, how often have you been bothered by each experience?',
+      QuizBlock.erqS => 'No right answers. Pick what feels most like you.',
+      QuizBlock.gad7 => 'Last two weeks: how often has each one bothered you?',
+      QuizBlock.phq9 => 'Last two weeks: how often has each one bothered you?',
     };
   }
 
@@ -458,7 +537,12 @@ class _BaselineQuizPageState extends State<BaselineQuizPage> {
 /// The four parts of the baseline as a strip: done, skipped, the one you are on, and those still ahead.
 /// Tap a part you have already reached to go back to it.
 class _StepStrip extends StatelessWidget {
-  const _StepStrip({required this.section, required this.profile, required this.furthest, required this.onTap});
+  const _StepStrip({
+    required this.section,
+    required this.profile,
+    required this.furthest,
+    required this.onTap,
+  });
 
   final int section;
   final UserProfile profile;
@@ -466,11 +550,21 @@ class _StepStrip extends StatelessWidget {
   final ValueChanged<int> onTap;
 
   static const _labels = ['Fits you', 'Emotions', 'Worry', 'Mood'];
-  static const _icons = [Icons.tune_rounded, Icons.self_improvement_rounded, Icons.cloud_outlined, Icons.wb_twilight_rounded];
+  static const _icons = [
+    Icons.tune_rounded,
+    Icons.self_improvement_rounded,
+    Icons.cloud_outlined,
+    Icons.wb_twilight_rounded,
+  ];
 
   @override
   Widget build(BuildContext context) {
-    final skipped = [false, profile.erqSSkipped, profile.gad7Skipped, profile.phq9Skipped];
+    final skipped = [
+      false,
+      profile.erqSSkipped,
+      profile.gad7Skipped,
+      profile.phq9Skipped,
+    ];
     return Row(
       key: const ValueKey('baseline-steps'),
       children: [
@@ -488,13 +582,30 @@ class _StepStrip extends StatelessWidget {
                     height: 42,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      color: i < furthest ? (skipped[i] ? const Color(0xFFEDE4CF) : AppColors.amber) : (i == section ? Colors.white : const Color(0xFFF4EEDF)),
-                      border: Border.all(color: i == section ? AppColors.amber : Colors.transparent, width: 2.4),
+                      color: i < furthest
+                          ? (skipped[i]
+                                ? const Color(0xFFEDE4CF)
+                                : AppColors.amber)
+                          : (i == section
+                                ? Colors.white
+                                : const Color(0xFFF4EEDF)),
+                      border: Border.all(
+                        color: i == section
+                            ? AppColors.amber
+                            : Colors.transparent,
+                        width: 2.4,
+                      ),
                     ),
                     child: Icon(
-                      i < furthest ? (skipped[i] ? Icons.remove_rounded : Icons.check_rounded) : _icons[i],
+                      i < furthest
+                          ? (skipped[i]
+                                ? Icons.remove_rounded
+                                : Icons.check_rounded)
+                          : _icons[i],
                       size: 20,
-                      color: i < furthest ? (skipped[i] ? kitMuted : Colors.white) : (i == section ? const Color(0xFFB57A12) : kitMuted),
+                      color: i < furthest
+                          ? (skipped[i] ? kitMuted : Colors.white)
+                          : (i == section ? const Color(0xFFB57A12) : kitMuted),
                     ),
                   ),
                   const SizedBox(height: 6),
@@ -502,7 +613,13 @@ class _StepStrip extends StatelessWidget {
                     _labels[i],
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 11, fontWeight: i == section ? FontWeight.w800 : FontWeight.w600, color: i == section ? kitInk : kitMuted),
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: i == section
+                          ? FontWeight.w800
+                          : FontWeight.w600,
+                      color: i == section ? kitInk : kitMuted,
+                    ),
                   ),
                 ],
               ),
@@ -540,7 +657,16 @@ class _PreferenceGroup extends StatelessWidget {
             children: [
               IconTile(icon: icon, color: color, size: 36),
               const SizedBox(width: 12),
-              Expanded(child: Text(title, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: kitInk))),
+              Expanded(
+                child: Text(
+                  title,
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800,
+                    color: kitInk,
+                  ),
+                ),
+              ),
             ],
           ),
           const SizedBox(height: 12),
@@ -555,7 +681,9 @@ class _PreferenceGroup extends StatelessWidget {
                   onSelected: (_) => onChanged(option),
                   selectedColor: color.withValues(alpha: 0.22),
                   checkmarkColor: color,
-                  side: BorderSide(color: selected.contains(option) ? color : kitLine),
+                  side: BorderSide(
+                    color: selected.contains(option) ? color : kitLine,
+                  ),
                 ),
             ],
           ),
@@ -586,9 +714,14 @@ class _OptionTile extends StatelessWidget {
     return AnimatedContainer(
       duration: const Duration(milliseconds: 180),
       decoration: BoxDecoration(
-        color: selected ? AppColors.amber.withValues(alpha: 0.22) : Colors.white,
+        color: selected
+            ? AppColors.amber.withValues(alpha: 0.22)
+            : Colors.white,
         borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: selected ? AppColors.amber : kitLine, width: selected ? 1.8 : 1),
+        border: Border.all(
+          color: selected ? AppColors.amber : kitLine,
+          width: selected ? 1.8 : 1,
+        ),
       ),
       child: Material(
         color: Colors.transparent,
@@ -611,12 +744,26 @@ class _OptionTile extends StatelessWidget {
                         backgroundColor: const Color(0xFFF1E8D3),
                         color: selected ? AppColors.deepAmber : AppColors.amber,
                       ),
-                      if (selected) const Icon(Icons.check_rounded, size: 16, color: AppColors.deepAmber),
+                      if (selected)
+                        const Icon(
+                          Icons.check_rounded,
+                          size: 16,
+                          color: AppColors.deepAmber,
+                        ),
                     ],
                   ),
                 ),
                 const SizedBox(width: 14),
-                Expanded(child: Text(label, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: kitInk))),
+                Expanded(
+                  child: Text(
+                    label,
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                      color: kitInk,
+                    ),
+                  ),
+                ),
               ],
             ),
           ),
@@ -627,7 +774,11 @@ class _OptionTile extends StatelessWidget {
 }
 
 class _CompletionView extends StatelessWidget {
-  const _CompletionView({required this.profile, required this.onRedo, required this.onFits});
+  const _CompletionView({
+    required this.profile,
+    required this.onRedo,
+    required this.onFits,
+  });
 
   final UserProfile profile;
   final VoidCallback onRedo;
@@ -645,13 +796,23 @@ class _CompletionView extends StatelessWidget {
         const Text(
           'A useful starting point',
           textAlign: TextAlign.center,
-          style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800, letterSpacing: -0.5, color: kitInk),
+          style: TextStyle(
+            fontSize: 24,
+            fontWeight: FontWeight.w800,
+            letterSpacing: -0.5,
+            color: kitInk,
+          ),
         ),
         const SizedBox(height: 6),
         const Text(
-          'Saved on this device. It helps personalise things; it does not define you or diagnose anything.',
+          'Saved on this device. It personalises things; it does not diagnose.',
           textAlign: TextAlign.center,
-          style: TextStyle(fontSize: 13, height: 1.45, fontWeight: FontWeight.w600, color: kitSoft),
+          style: TextStyle(
+            fontSize: 13,
+            height: 1.45,
+            fontWeight: FontWeight.w600,
+            color: kitSoft,
+          ),
         ),
         const SizedBox(height: 18),
         KitCard(
@@ -659,9 +820,24 @@ class _CompletionView extends StatelessWidget {
             key: const ValueKey('baseline-scores'),
             mainAxisAlignment: MainAxisAlignment.spaceAround,
             children: [
-              _ScoreRing(label: 'Emotion regulation', score: erqScore, maximum: 42, color: const Color(0xFF4F8A52)),
-              _ScoreRing(label: 'Worry', score: gadScore, maximum: 21, color: const Color(0xFF6E73C8)),
-              _ScoreRing(label: 'Mood', score: phqScore, maximum: 27, color: const Color(0xFFD98A12)),
+              _ScoreRing(
+                label: 'Emotion regulation',
+                score: erqScore,
+                maximum: 36,
+                color: const Color(0xFF4F8A52),
+              ),
+              _ScoreRing(
+                label: 'Worry',
+                score: gadScore,
+                maximum: 21,
+                color: const Color(0xFF6E73C8),
+              ),
+              _ScoreRing(
+                label: 'Mood',
+                score: phqScore,
+                maximum: 27,
+                color: const Color(0xFFD98A12),
+              ),
             ],
           ),
         ),
@@ -681,7 +857,11 @@ class _CompletionView extends StatelessWidget {
         const Text(
           'Private to this phone. Not a clinical result.',
           textAlign: TextAlign.center,
-          style: TextStyle(color: AppColors.mutedInk, fontSize: 11, height: 1.4),
+          style: TextStyle(
+            color: AppColors.mutedInk,
+            fontSize: 11,
+            height: 1.4,
+          ),
         ),
       ],
     );
@@ -689,7 +869,12 @@ class _CompletionView extends StatelessWidget {
 }
 
 class _ScoreRing extends StatelessWidget {
-  const _ScoreRing({required this.label, required this.score, required this.maximum, required this.color});
+  const _ScoreRing({
+    required this.label,
+    required this.score,
+    required this.maximum,
+    required this.color,
+  });
 
   final String label;
   final int? score;
@@ -701,11 +886,26 @@ class _ScoreRing extends StatelessWidget {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        RingGauge(value: (score ?? 0).toDouble(), max: maximum.toDouble(), centre: score == null ? '—' : '$score', caption: score == null ? null : 'of $maximum', size: 84, color: color),
+        RingGauge(
+          value: (score ?? 0).toDouble(),
+          max: maximum.toDouble(),
+          centre: score == null ? '—' : '$score',
+          caption: score == null ? null : 'of $maximum',
+          size: 84,
+          color: color,
+        ),
         const SizedBox(height: 8),
         SizedBox(
           width: 86,
-          child: Text(label, textAlign: TextAlign.center, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: kitSoft)),
+          child: Text(
+            label,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              fontSize: 11.5,
+              fontWeight: FontWeight.w700,
+              color: kitSoft,
+            ),
+          ),
         ),
       ],
     );

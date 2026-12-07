@@ -932,7 +932,7 @@ class ForestWorld {
       canvas.drawOval(Rect.fromCenter(center: Offset.zero, width: (p.blossom ? 2.4 : 3.2) * 2, height: (p.blossom ? 1.6 : 2.0) * 2), ui.Paint()..color = p.col.withValues(alpha: a));
       canvas.restore();
     }
-    _drawWeather(canvas, sk, t);
+    _drawWeather(canvas, sk, t, bottom);
     _drawLight(canvas, sk, top, bottom, t);
     _drawPins(canvas, bottom);
     canvas.restore();
@@ -1539,7 +1539,9 @@ class ForestWorld {
     }
   }
 
-  void _drawWeather(ui.Canvas c, SkyState sk, double t) {
+  /// [bottom] is the lowest visible scene y. On screens taller than the 380 x 680 design ratio the view extends below
+  /// designH (see paint: top/bottom overscan), so screen-wide layers such as the fog must reach it, not stop at designH.
+  void _drawWeather(ui.Canvas c, SkyState sk, double t, double bottom) {
     if (_rain.isNotEmpty) {
       final path = ui.Path();
       final slant = (sk.wind - 0.25) * 0.15;
@@ -1573,9 +1575,10 @@ class ForestWorld {
     }
     if (sk.fog > 0.02) {
       final fc = mixRgb([226, 230, 234], [60, 70, 90], sk.night);
+      final fogBottom = math.max(designH, bottom);
       c.drawRect(
-        const Rect.fromLTWH(-10, 200, designW + 20, designH - 200),
-        ui.Paint()..shader = ui.Gradient.linear(const Offset(0, 200), const Offset(0, designH), [_col(fc, 0.15 * sk.fog), _col(fc, 0.72 * sk.fog), _col(fc, 0.22 * sk.fog)], [0, 0.28, 1]),
+        Rect.fromLTRB(-10, 200, designW + 10, fogBottom),
+        ui.Paint()..shader = ui.Gradient.linear(const Offset(0, 200), Offset(0, fogBottom), [_col(fc, 0.15 * sk.fog), _col(fc, 0.72 * sk.fog), _col(fc, 0.22 * sk.fog)], [0, 0.28, 1]),
       );
       for (var i = 0; i < 5; i++) {
         const span = designW + 400;

@@ -112,7 +112,11 @@ _VAGUE = frozenset(
     "good great nice lovely wonderful amazing awesome happy glad fun enjoy enjoyed enjoying "
     "proud relieved calm better lighter love loved like liked fine okay ok perfect "
     "idea ideas thing things day days time times stuff something anything everything one "
-    "sound sounds sounded seem seems helped helps help".split()
+    "sound sounds sounded seem seems helped helps help "
+    # Filler and thanks (added December 2026 from the larger evaluation): none of these says what happened.
+    "lot lots bit much loads honestly actually literally totally super kinda thank thanks thankyou "
+    "suggest suggesting suggested suggestion try trying tried made make makes whole "
+    "today tonight yesterday morning evening night week weekend went go going way how".split()
 )
 
 # Mirrors lib/domain/memory/moment_extractor.dart (momentIsSensitive). Whole
@@ -129,6 +133,9 @@ _SENSITIVE_WORDS = [
     r"dead",
     r"death",
     r"funeral",
+    r"grave\w*",
+    r"burial",
+    r"janaza",
     r"passed away",
     r"grie[fv]\w*",
     r"miscarriage",
@@ -147,6 +154,66 @@ _SENSITIVE_WORDS = [
     r"fired",
 ]
 _SENSITIVE = [re.compile(r"\b" + w + r"\b") for w in _SENSITIVE_WORDS]
+
+
+# Something that has not happened yet: a hope, a plan, a wish or an "if". Keeping it as a good moment would record a
+# thing that never took place.
+_NOT_YET = re.compile(
+    r"\b(?:if (?:i|we|it|they|she|he)|i'll|i will|we'll|we will|it'll|would be|would love|i'd love|i'd like|"
+    r"hope|hoping|hopefully|i wish|wish i|want to|wanna|planning|plan to|going to|gonna|someday|some day|"
+    r"next (?:week|month|year|time)|tomorrow)\b"
+)
+
+# "Remember this:", "Save this for me:", "I want to keep this one." -- the request, not the moment. Dropped before the
+# moment is checked and kept, so the memory reads as what happened.
+_REMEMBER_PREFACE = re.compile(
+    r"^\s*(?:(?:please|can you|could you|pls)\s+)?(?:remember|save|keep|note)\s+(?:this|that)"
+    r"(?:\s+(?:one|down|for me))*(?:\s+please)?\s*[:,.!?-]*\s*"
+    r"|^\s*i\s+(?:want to keep this(?: one)?|never want to forget (?:this|today))\s*[:,.!?-]*\s*",
+    re.IGNORECASE,
+)
+
+
+# A question or a request ("Any ideas for winding down before bed?", "Can you help me...") asks for something; it does
+# not record something good that happened. Found in live testing, where the model quoted one as a moment.
+_QUESTION = re.compile(
+    r"^(?:any (?:ideas?|tips?|advice|suggestions?)|how (?:do|can|should|would|to)|what (?:should|can|do|would)|"
+    r"can you|could you|would you|will you|should i|is it|are there|do you|does it|why)\b"
+)
+
+
+def is_question(line: str) -> bool:
+    """True when the line asks rather than tells."""
+    return line.rstrip().endswith("?") or bool(_QUESTION.match(line.strip().lower()))
+
+
+def drop_remember_preface(line: str) -> str:
+    """The line without a leading "Remember this:" style request, or unchanged when nothing would be left."""
+    rest = _REMEMBER_PREFACE.sub("", line, count=1).strip()
+    return rest[:1].upper() + rest[1:] if len(rest) >= 12 else line
+
+
+def whole_sentence(original: str, line: str) -> str:
+    """[line] widened to the start of the sentence it was cut from, when the model began mid-sentence.
+
+    "the smell filled the flat, which I loved." from "I did bake bread on Sunday though, and the smell filled the flat,
+    which I loved." loses what was baked; the whole sentence keeps it. Unchanged when the line is not found as it is
+    in the message, already starts a sentence, or the whole sentence would be too long.
+    """
+    text = " ".join(original.split())
+    at = text.find(line)
+    if at <= 0:
+        return line
+    before = text[:at].rstrip()
+    if not before or before[-1] in ".!?":
+        return line
+    start = max(before.rfind(". "), before.rfind("! "), before.rfind("? "))
+    start = 0 if start < 0 else start + 2
+    widened = text[start : at + len(line)].strip()
+    # "But on Thursday I went swimming..." reads as a fragment once it stands alone; the conjunction goes.
+    widened = re.sub(r"^(?:but|and|so|then|though|although)\b[,\s]*", "", widened, flags=re.IGNORECASE)
+    widened = widened[:1].upper() + widened[1:]
+    return widened if len(widened) <= MAX_MOMENT_CHARS else line
 
 
 def is_sensitive(text: str) -> bool:
@@ -324,7 +391,12 @@ def validate_moment(
     line = " ".join(candidate.split()).strip(" \"'“”")
     if not line or line.upper().rstrip(".") == "NONE":
         return None
+    line = drop_remember_preface(whole_sentence(original, line))
     if len(line) > MAX_MOMENT_CHARS:
+        return None
+    if _NOT_YET.search(line.lower()):
+        return None
+    if is_question(line):
         return None
     turns = clean_context(context)
     if is_sensitive(line) or is_sensitive(original):

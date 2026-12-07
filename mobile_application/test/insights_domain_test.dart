@@ -78,7 +78,7 @@ void main() {
       final text = moodStripSummary(
         moodStrip([_s(0, 'Steady'), _s(1, 'Steady'), _s(2, 'Bright')], _now),
       )!;
-      expect(text, 'You checked in on 3 of the last 30 days. Calm came up most, on 2.');
+      expect(text, 'Checked in on 3 of the last 30 days. Calm most often, on 2 days.');
     });
   });
 
@@ -102,7 +102,7 @@ void main() {
         _r('4', 'walk', 'Tender', 'Bright'),
       ];
       final result = whatHelped(history, library);
-      expect(result.single.text, 'After moving your body, you said you felt lighter 3 of 4 times.');
+      expect(result.single.text, 'Lighter 3 of 4 times after moving your body.');
     });
 
     test('unanswered and not-done records are not counted as no change', () {
@@ -146,7 +146,7 @@ void main() {
       expect(result.laterNightsLow, 10);
       expect(result.usualNights, 10);
       expect(result.usualNightsLow, 0);
-      expect(result.text, contains('does not mean one caused'));
+      expect(result.text, contains('lower mood after 10'));
     });
 
     test('says nothing without enough days in each group', () {
@@ -206,8 +206,7 @@ void dayPartTests() {
 
       expect(
         result.noticing,
-        'In the evening, 5 of your 8 check-ins used Low or Tense. In the '
-        'rest of the day, 0 of 10 did.',
+        'In the evening: 5 of 8 were Low or Tense. Rest of day: 0 of 10.',
       );
     });
 

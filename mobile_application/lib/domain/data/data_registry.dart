@@ -138,7 +138,12 @@ const dataRegistry = <DataEntry>[
     id: 'server',
     label: 'Your companion server address',
     kind: DataKind.device,
-    keys: ['companion_server_host', 'companion_server_port', 'tailscale_migrated_v1'],
+    keys: [
+      'companion_server_host',
+      'companion_server_port',
+      'tailscale_migrated_v1',
+      'companion_pairing_keys_v1',
+    ],
   ),
   DataEntry(
     id: 'widget_cache',

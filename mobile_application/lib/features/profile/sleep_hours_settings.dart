@@ -137,8 +137,7 @@ class SleepHoursSettings extends StatelessWidget {
                   ),
                   SizedBox(height: 1),
                   Text(
-                    'Helps Solace pitch ideas to how much energy you probably '
-                    'have. Only ever kept on this phone.',
+                    'Helps pitch ideas to your likely energy. Kept only on this phone.',
                     style: TextStyle(
                       fontSize: 11.5,
                       height: 1.3,

@@ -186,46 +186,48 @@ class _SupportResourcesPageState extends State<SupportResourcesPage>
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                // For an acute flag, the emergency number comes before anything.
+                if (_isUrgent) ...[
+                  _DangerRow(
+                    number: _country.emergencyNumber,
+                    emphasised: true,
+                    onTap: _dialEmergency,
+                  ),
+                  const SizedBox(height: 14),
+                ],
 
-            // For an acute flag, the emergency number comes before anything.
-            if (_isUrgent) ...[
-              _DangerRow(
-                number: _country.emergencyNumber,
-                emphasised: true,
-                onTap: _dialEmergency,
-              ),
-              const SizedBox(height: 14),
-            ],
+                _buildPersonBlock(),
+                const SizedBox(height: 14),
 
-            _buildPersonBlock(),
-            const SizedBox(height: 14),
+                for (final line in _country.helplines) ...[
+                  _HelplineCard(
+                    helpline: line,
+                    onCall: () => _dial(line.phone),
+                  ),
+                  const SizedBox(height: 14),
+                ],
 
-            for (final line in _country.helplines) ...[
-              _HelplineCard(helpline: line, onCall: () => _dial(line.phone)),
-              const SizedBox(height: 14),
-            ],
+                _buildBreathCard(colors),
 
-            _buildBreathCard(colors),
+                if (!_isUrgent) ...[
+                  const SizedBox(height: 16),
+                  _DangerRow(
+                    number: _country.emergencyNumber,
+                    emphasised: false,
+                    onTap: _dialEmergency,
+                  ),
+                ],
 
-            if (!_isUrgent) ...[
-              const SizedBox(height: 16),
-              _DangerRow(
-                number: _country.emergencyNumber,
-                emphasised: false,
-                onTap: _dialEmergency,
-              ),
-            ],
-
-            const SizedBox(height: 22),
-            const Text(
-              'Solace is not an emergency service.',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 11.5,
-                fontWeight: FontWeight.w600,
-                color: Color(0xFFA2988A),
-              ),
-            ),
+                const SizedBox(height: 22),
+                const Text(
+                  'Solace is not an emergency service.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w600,
+                    color: Color(0xFFA2988A),
+                  ),
+                ),
               ],
             ),
           ),
@@ -416,12 +418,28 @@ class _PersonCard extends StatelessWidget {
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  gradient: const LinearGradient(colors: [Color(0xFFFFC85A), Color(0xFFFF9A6A)], begin: Alignment.topLeft, end: Alignment.bottomRight),
-                  boxShadow: [BoxShadow(color: const Color(0xFFFF9A6A).withValues(alpha: 0.4), blurRadius: 12, offset: const Offset(0, 5))],
+                  gradient: const LinearGradient(
+                    colors: [Color(0xFFFFC85A), Color(0xFFFF9A6A)],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: const Color(0xFFFF9A6A).withValues(alpha: 0.4),
+                      blurRadius: 12,
+                      offset: const Offset(0, 5),
+                    ),
+                  ],
                 ),
                 child: Text(
-                  contact.name.trim().isEmpty ? '?' : contact.name.trim()[0].toUpperCase(),
-                  style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: Colors.white),
+                  contact.name.trim().isEmpty
+                      ? '?'
+                      : contact.name.trim()[0].toUpperCase(),
+                  style: const TextStyle(
+                    fontSize: 24,
+                    fontWeight: FontWeight.w800,
+                    color: Colors.white,
+                  ),
                 ),
               ),
               const SizedBox(width: 14),
@@ -431,18 +449,32 @@ class _PersonCard extends StatelessWidget {
                   children: [
                     Text(
                       contact.isIce ? 'YOUR CALL-FIRST PERSON' : 'YOUR PERSON',
-                      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1.3, color: Color(0xFFB58A4C)),
+                      style: const TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 1.3,
+                        color: Color(0xFFB58A4C),
+                      ),
                     ),
                     const SizedBox(height: 4),
                     Text(
                       contact.name,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, letterSpacing: -0.3, color: Color(0xFF3A3125)),
+                      style: const TextStyle(
+                        fontSize: 22,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -0.3,
+                        color: Color(0xFF3A3125),
+                      ),
                     ),
                     Text(
                       contact.phone,
-                      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF8A7A62)),
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: Color(0xFF8A7A62),
+                      ),
                     ),
                   ],
                 ),
@@ -529,8 +561,8 @@ class _AddPersonCard extends StatelessWidget {
           ),
           const SizedBox(height: 6),
           const Text(
-            'Pick one person you trust and save their number. It stays on this '
-            'device, and you can change it whenever you want.',
+            'Save the number of one person you trust. It stays on this '
+            'device and can be changed anytime.',
             style: TextStyle(
               fontSize: 12.5,
               fontWeight: FontWeight.w600,
@@ -604,23 +636,10 @@ class _DangerRow extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
           child: Row(
             children: [
-              // The emergency glyph sits in its own sunken disc, like a call
-              // button that happens to say "911".
-              Container(
-                width: 42,
-                height: 42,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: emphasised
-                      ? const Color(0xFFFFD9C8)
-                      : const Color(0xFFFFF1EA),
-                  border: Border.all(color: const Color(0x33D2603A)),
-                ),
-                child: const Icon(
-                  Icons.emergency_outlined,
-                  size: 21,
-                  color: Color(0xFFD2603A),
-                ),
+              const Icon(
+                Icons.emergency_outlined,
+                size: 24,
+                color: Color(0xFFD2603A),
               ),
               const SizedBox(width: 13),
               Expanded(
@@ -714,19 +733,10 @@ class _HelplineCard extends StatelessWidget {
               children: [
                 // A quiet dial disc at the left: the whole card is tappable,
                 // and the disc says so at a glance.
-                Container(
-                  width: 46,
-                  height: 46,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: const Color(0xFFFFF3DC),
-                    border: Border.all(color: const Color(0x33FFB534)),
-                  ),
-                  child: const Icon(
-                    Icons.headset_mic_rounded,
-                    size: 21,
-                    color: Color(0xFFB57A12),
-                  ),
+                const Icon(
+                  Icons.headset_mic_rounded,
+                  size: 24,
+                  color: Color(0xFFB57A12),
                 ),
                 const SizedBox(width: 14),
                 Expanded(

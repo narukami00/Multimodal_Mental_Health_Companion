@@ -31,7 +31,8 @@ class WeekRecap {
   /// The Monday this week began (date only).
   final DateTime weekStart;
 
-  DateTime get weekEnd => DateTime(weekStart.year, weekStart.month, weekStart.day + 6);
+  DateTime get weekEnd =>
+      DateTime(weekStart.year, weekStart.month, weekStart.day + 6);
 
   /// Days of the week with at least one entry (0 to 7).
   final int activeDays;
@@ -57,21 +58,31 @@ class WeekRecap {
   /// The recap in a few plain sentences.
   List<String> get lines {
     final out = <String>[];
-    out.add(activeDays == 1 ? 'You checked in on 1 day.' : 'You checked in on $activeDays of 7 days.');
+    out.add(
+      activeDays == 1
+          ? 'You checked in on 1 day.'
+          : 'You checked in on $activeDays of 7 days.',
+    );
     if (entries > activeDays || voiceOrVideo > 0) {
-      final voice = voiceOrVideo == 0 ? '' : ' ($voiceOrVideo by voice or video)';
+      final voice = voiceOrVideo == 0
+          ? ''
+          : ' ($voiceOrVideo by voice or video)';
       out.add('You made $entries ${entries == 1 ? 'entry' : 'entries'}$voice.');
     }
     if (topMood != null) out.add('${Moods.display(topMood)} came up most.');
-    if (tasksDone > 0) out.add('You tried $tasksDone small ${tasksDone == 1 ? 'thing' : 'things'}.');
+    if (tasksDone > 0) {
+      out.add(
+        'You tried $tasksDone small ${tasksDone == 1 ? 'thing' : 'things'}.',
+      );
+    }
     if (goalDaysJudged > 0) {
       out.add(
         goalDaysMet == 0
-            ? 'Your phone goals did not line up this week, and that is okay.'
+            ? 'No phone goals met this week, and that is okay.'
             : 'You met a phone goal on $goalDaysMet of $goalDaysJudged ${goalDaysJudged == 1 ? 'day' : 'days'}.',
       );
     }
-    if (activeDays <= 1) out.add('A quieter week, and that is fine. One check-in is still a check-in.');
+    if (activeDays <= 1) out.add('A quiet week, and that is fine.');
     return out;
   }
 }
@@ -107,19 +118,30 @@ List<WeekRecap> weeklyRecaps(
   }
 
   final weeks = byWeek.keys.toList()..sort((a, b) => b.compareTo(a));
-  return [for (final monday in weeks) _recap(monday, byWeek[monday]!, tasksByWeek[monday] ?? 0, goalDays)];
+  return [
+    for (final monday in weeks)
+      _recap(monday, byWeek[monday]!, tasksByWeek[monday] ?? 0, goalDays),
+  ];
 }
 
-WeekRecap _recap(DateTime monday, List<SessionRecord> entries, int tasks, List<GoalDay> goalDays) {
+WeekRecap _recap(
+  DateTime monday,
+  List<SessionRecord> entries,
+  int tasks,
+  List<GoalDay> goalDays,
+) {
   final mondayKey = dayKey(monday);
   final sundayKey = dayKey(DateTime(monday.year, monday.month, monday.day + 6));
   final goalsThisWeek = [
     for (final g in goalDays)
-      if (g.day.compareTo(mondayKey) >= 0 && g.day.compareTo(sundayKey) <= 0 && g.judged) g,
+      if (g.day.compareTo(mondayKey) >= 0 &&
+          g.day.compareTo(sundayKey) <= 0 &&
+          g.judged)
+        g,
   ];
   final perDay = List.generate(7, (_) => <SessionRecord>[]);
   for (final e in entries) {
-    final index = dateOnly(e.createdAt).difference(monday).inDays;
+    final index = calendarDaysBetween(monday, e.createdAt);
     if (index >= 0 && index < 7) perDay[index].add(e);
   }
   final moodCounts = <String, int>{};
@@ -168,24 +190,42 @@ List<String>? overallSummary(List<WeekRecap> recaps) {
   final moodCounts = <String, int>{};
   final weekdayCounts = List.filled(7, 0);
   for (final r in recaps) {
-    if (r.topMood != null) moodCounts[r.topMood!] = (moodCounts[r.topMood!] ?? 0) + 1;
+    if (r.topMood != null) {
+      moodCounts[r.topMood!] = (moodCounts[r.topMood!] ?? 0) + 1;
+    }
     for (var i = 0; i < 7; i++) {
       if (r.dayHasEntry[i]) weekdayCounts[i]++;
     }
   }
   final out = <String>[
-    weeks == 1 ? 'Over 1 week, you showed up on $days ${days == 1 ? 'day' : 'days'}.' : 'Over $weeks weeks, you showed up on $days days.',
+    'Showed up on $days ${days == 1 ? 'day' : 'days'} over $weeks ${weeks == 1 ? 'week' : 'weeks'}.',
   ];
   final topMood = _top(moodCounts);
-  if (topMood != null) out.add('${Moods.display(topMood)} was the word that came up most.');
-  if (tasks > 0) out.add('You tried $tasks small ${tasks == 1 ? 'thing' : 'things'} along the way.');
+  if (topMood != null) out.add('${Moods.display(topMood)} came up most.');
+  if (tasks > 0) {
+    out.add(
+      'You tried $tasks small ${tasks == 1 ? 'thing' : 'things'} along the way.',
+    );
+  }
   final goalJudged = recaps.fold<int>(0, (n, r) => n + r.goalDaysJudged);
   final goalMet = recaps.fold<int>(0, (n, r) => n + r.goalDaysMet);
-  if (goalJudged > 0 && goalMet > 0) out.add('You met a phone goal on $goalMet of $goalJudged days.');
+  if (goalJudged > 0 && goalMet > 0) {
+    out.add('You met a phone goal on $goalMet of $goalJudged days.');
+  }
   final best = weekdayCounts.reduce((a, b) => a > b ? a : b);
   if (best >= 2 && weeks >= 3) {
-    const names = ['Mondays', 'Tuesdays', 'Wednesdays', 'Thursdays', 'Fridays', 'Saturdays', 'Sundays'];
-    out.add('${names[weekdayCounts.indexOf(best)]} are when you most often check in.');
+    const names = [
+      'Mondays',
+      'Tuesdays',
+      'Wednesdays',
+      'Thursdays',
+      'Fridays',
+      'Saturdays',
+      'Sundays',
+    ];
+    out.add(
+      '${names[weekdayCounts.indexOf(best)]} are when you most often check in.',
+    );
   }
   return out;
 }
@@ -198,11 +238,15 @@ abstract final class RecapNudge {
   static const visibleDays = 3;
 
   /// The week to offer today, or null. [seenWeek] is the Monday key of the newest week already opened or dismissed.
-  static WeekRecap? forToday(List<WeekRecap> recaps, DateTime now, String? seenWeek) {
+  static WeekRecap? forToday(
+    List<WeekRecap> recaps,
+    DateTime now,
+    String? seenWeek,
+  ) {
     final lastMonday = mondayOf(now).subtract(const Duration(days: 7));
     for (final recap in recaps) {
       if (recap.weekStart != lastMonday) continue;
-      final since = dateOnly(now).difference(recap.weekEnd).inDays;
+      final since = calendarDaysBetween(recap.weekEnd, now);
       if (since < 1 || since > visibleDays) return null;
       if (weekKey(recap.weekStart) == seenWeek) return null;
       return recap;
@@ -213,5 +257,6 @@ abstract final class RecapNudge {
   static String weekKey(DateTime monday) => dayKey(monday);
 
   /// Which of three looks the week's card wears, so it feels a little different each week.
-  static int variantFor(DateTime monday) => (monday.difference(DateTime(2024)).inDays ~/ 7) % 3;
+  static int variantFor(DateTime monday) =>
+      (calendarDaysBetween(DateTime(2024), monday) ~/ 7) % 3;
 }

@@ -12,7 +12,9 @@ import '../../core/constants/companion_server_config.dart';
 import '../../core/models/chat_message_record.dart';
 import '../../core/models/consent.dart';
 import '../../core/models/emotion_result.dart';
+import '../../core/models/face_now.dart';
 import '../../core/models/safety_assessment.dart';
+import '../../services/app_permission_service.dart';
 import '../../services/audio_processor.dart';
 import '../../services/companion_websocket_service.dart';
 import '../../services/journal_analysis_client.dart';
@@ -20,6 +22,7 @@ import '../../services/pcm_audio_recorder_service.dart';
 import '../../services/platform_frame_source.dart';
 import '../../services/tts_playback_service.dart';
 import '../../services/video_frame_service.dart';
+import '../camera/face_hint.dart';
 import '../camera/self_view.dart';
 import '../chat/chat_controller.dart';
 import '../consent/consent_controller.dart';
@@ -88,11 +91,20 @@ class _CallPageState extends State<CallPage> with WidgetsBindingObserver {
   static const _script = <(bool, String)>[
     (true, "Hi, it's Sol. I'm really glad you came back today."),
     (false, "Hey… honestly, it's been a heavy week."),
-    (true, 'That sounds like a lot to carry. Where would feel easiest to begin?'),
+    (
+      true,
+      'That sounds like a lot to carry. Where would feel easiest to begin?',
+    ),
     (false, "I keep feeling like I'm behind on everything."),
-    (true, "Behind is such an exhausting place to sit. Let's slow it down for a moment — just you and me."),
+    (
+      true,
+      "Behind is such an exhausting place to sit. Let's slow it down for a moment — just you and me.",
+    ),
     (false, 'Okay. That already helps a little.'),
-    (true, "It does, doesn't it? One breath at a time. I'm not going anywhere."),
+    (
+      true,
+      "It does, doesn't it? One breath at a time. I'm not going anywhere.",
+    ),
     (false, 'Can we just stay here for a bit?'),
     (true, "Of course. However long you need — I'll keep the light on."),
   ];
@@ -135,6 +147,12 @@ class _CallPageState extends State<CallPage> with WidgetsBindingObserver {
   /// may flow. Cleared while disconnected: a frame sent then is lost, and the
   /// server starts a fresh listener after a reconnect.
   bool _listening = false;
+
+  /// The phone refused the microphone, so Sol cannot hear the person. Shown until a call starts with it.
+  bool _micBlocked = false;
+
+  /// The server could not be reached, so the canned lines are playing. Said on screen.
+  bool _offlineDemo = false;
   CompanionConnectionStatus _wsStatus = CompanionConnectionStatus.disconnected;
 
   /// True on headphones: the microphone can stay open while Sol talks. Through a
@@ -168,6 +186,8 @@ class _CallPageState extends State<CallPage> with WidgetsBindingObserver {
     _ownsWsService = widget.webSocketService == null;
     _audioRecorder = widget.audioRecorderService;
     _ttsPlayback = widget.ttsPlaybackService;
+    _boundConsent = CallPage.consent;
+    _boundConsent?.addListener(_onConsentChanged);
 
     _wsStatus = _wsService!.status;
     _wsStatusSub = _wsService!.statusStream.listen(_onWsStatus);
@@ -214,7 +234,10 @@ class _CallPageState extends State<CallPage> with WidgetsBindingObserver {
   /// scripted loop.
   void _onWsStatus(CompanionConnectionStatus status) {
     if (!mounted || _ended) return;
-    setState(() => _wsStatus = status);
+    setState(() {
+      _wsStatus = status;
+      if (status == CompanionConnectionStatus.connected) _offlineDemo = false;
+    });
     if (status == CompanionConnectionStatus.connected) {
       if (_isLiveCall) {
         _resumeListening();
@@ -226,6 +249,7 @@ class _CallPageState extends State<CallPage> with WidgetsBindingObserver {
     _listening = false;
     if (status == CompanionConnectionStatus.error && !_isLiveCall) {
       debugPrint('[CallPage] WebSocket connect failed, running scripted demo');
+      setState(() => _offlineDemo = true);
       _runConversation(++_generation);
     }
   }
@@ -248,10 +272,7 @@ class _CallPageState extends State<CallPage> with WidgetsBindingObserver {
     _turnId = null;
     _handRaised = false;
 
-    _wsService?.sendSessionConfigure(
-      mode: 'duplex_call',
-      ttsEnabled: true,
-    );
+    _wsService?.sendSessionConfigure(mode: 'duplex_call', ttsEnabled: true);
 
     if (_ttsPlayback == null && _wsService != null) {
       _ttsPlayback = TtsPlaybackService(webSocketService: _wsService!);
@@ -263,16 +284,24 @@ class _CallPageState extends State<CallPage> with WidgetsBindingObserver {
     }
     _listenToCall();
 
-    final started =
-        await _audioRecorder!.startRecording(sampleRate: 16000, frameMs: 20);
-    if (!started && mounted) {
+    final started = await _audioRecorder!.startRecording(
+      sampleRate: 16000,
+      frameMs: 20,
+    );
+    if (!mounted || _ended) return;
+    if (!started) {
+      // Nothing is heard without the microphone, so do not say Sol is listening.
+      _listening = false;
+      setState(() => _micBlocked = true);
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Microphone permission required for call mode.'),
+          content: Text('Microphone permission needed to record.'),
           behavior: SnackBarBehavior.floating,
         ),
       );
+      return;
     }
+    setState(() => _micBlocked = false);
     _bargeInAllowed = await _audioRecorder!.isHeadsetConnected();
     if (!mounted || _ended) return;
     _announceListening();
@@ -333,8 +362,10 @@ class _CallPageState extends State<CallPage> with WidgetsBindingObserver {
 
     _on(_wsService?.turnEndpointedStream, (Map<String, dynamic> data) {
       _endHandRaise();
-      _turn.onEndpointed(data['turn_id'] as String?,
-          speechMs: data['speech_ms'] as int? ?? 0);
+      _turn.onEndpointed(
+        data['turn_id'] as String?,
+        speechMs: data['speech_ms'] as int? ?? 0,
+      );
     });
 
     _on(_wsService?.turnProcessingStream, (Map<String, dynamic> data) {
@@ -431,10 +462,34 @@ class _CallPageState extends State<CallPage> with WidgetsBindingObserver {
     // Two independent safety nets for spoken words: the app's own screener on
     // every final transcript, and the server's gate (which also answers with a
     // fixed supportive reply). Either one opens Support; it opens only once.
+    // The live face reading while the camera is on: a soft hint, never a mood line.
+    _on(_wsService?.emotionFaceStream, (Map<String, dynamic> data) {
+      if (!(CallPage.consent?.isGranted(ConsentKey.faceFeatures) ?? false)) {
+        return;
+      }
+      final face = FaceNow.fromJson(data['face']);
+      if (face != null && mounted) setState(() => _face = face);
+    });
+
     _on(_wsService?.emotionUpdateStream, (Map<String, dynamic> data) {
-      _showMoodNote(
-        moodNoteFor(data['mood'] as String?, data['tier'] as String?),
-      );
+      final consent = CallPage.consent;
+      // A silent turn read from the face alone (pattern V) has no voice mood to say: its face reading goes to the hint.
+      final faceOnly = data['pattern'] == 'V';
+      if (faceOnly) {
+        if (!(consent?.isGranted(ConsentKey.faceFeatures) ?? false)) return;
+        final face = FaceNow.fromJson(data['face'] ?? data['estimate']);
+        if (face != null && mounted) setState(() => _face = face);
+      } else {
+        if (consent != null && !consent.isGranted(ConsentKey.emotionEstimate)) {
+          return;
+        }
+        _showMoodNote(
+          moodNoteFor(data['mood'] as String?, data['tier'] as String?),
+        );
+      }
+      if (consent != null && !consent.isGranted(ConsentKey.emotionEstimate)) {
+        return;
+      }
       // The full reading of this turn (voice, words and, with consent, face) goes onto the person's
       // message, so its long-press card and the conversation breakdown can show it.
       final reading = JournalAnalysis(transcript: '', emotion: data)
@@ -442,7 +497,9 @@ class _CallPageState extends State<CallPage> with WidgetsBindingObserver {
           .firstOrNull
           ?.copyWith(origin: EmotionOrigin.chat, inContext: true);
       final chat = widget.chatController;
-      if (reading != null && chat != null) unawaited(chat.attachToLatestUserMessage(reading));
+      if (reading != null && chat != null) {
+        unawaited(chat.attachToLatestUserMessage(reading));
+      }
     });
 
     _on(_wsService?.safetyAlertStream, (Map<String, dynamic> data) {
@@ -495,7 +552,10 @@ class _CallPageState extends State<CallPage> with WidgetsBindingObserver {
     if (!_solSpeaking && _echoTailMsLeft > 0) {
       _echoTailMsLeft -= chunk.length * 1000 ~/ (16000 * 2); // 16 kHz pcm16
     }
-    _wsService?.sendAudioChunk(gated ? _silenceLike(chunk) : chunk, framed: true);
+    _wsService?.sendAudioChunk(
+      gated ? _silenceLike(chunk) : chunk,
+      framed: true,
+    );
   }
 
   /// Silence keeps the audio timeline unbroken: the server counts samples.
@@ -517,7 +577,9 @@ class _CallPageState extends State<CallPage> with WidgetsBindingObserver {
     setState(() => _solSpeaking = playing);
     if (playing) {
       _endHandRaise();
-      if (!_ended && !_muted && _turn.currentPhase != CallPhase.assistantSpeaking) {
+      if (!_ended &&
+          !_muted &&
+          _turn.currentPhase != CallPhase.assistantSpeaking) {
         _turn.onProcessing(null, TurnStage.ttsFirstFrame);
       }
     } else if (wasSpeaking) {
@@ -568,9 +630,11 @@ class _CallPageState extends State<CallPage> with WidgetsBindingObserver {
 
   void _on<T>(Stream<T>? stream, void Function(T) handler) {
     if (stream == null) return;
-    _subs.add(stream.listen((event) {
-      if (mounted) handler(event);
-    }));
+    _subs.add(
+      stream.listen((event) {
+        if (mounted) handler(event);
+      }),
+    );
   }
 
   void _endHandRaise() {
@@ -579,24 +643,24 @@ class _CallPageState extends State<CallPage> with WidgetsBindingObserver {
   }
 
   static TurnStage? _stageOf(String? stage) => switch (stage) {
-        'vad' => TurnStage.vad,
-        'stt' => TurnStage.stt,
-        'llm_first_token' => TurnStage.llmFirstToken,
-        'tts_first_frame' => TurnStage.ttsFirstFrame,
-        'llm_timeout' => TurnStage.llmTimeout,
-        'tool' => TurnStage.tool,
-        'complete' => TurnStage.complete,
-        _ => null,
-      };
+    'vad' => TurnStage.vad,
+    'stt' => TurnStage.stt,
+    'llm_first_token' => TurnStage.llmFirstToken,
+    'tts_first_frame' => TurnStage.ttsFirstFrame,
+    'llm_timeout' => TurnStage.llmTimeout,
+    'tool' => TurnStage.tool,
+    'complete' => TurnStage.complete,
+    _ => null,
+  };
 
   static DiscardReason _reasonOf(String? reason) => switch (reason) {
-        'silence' => DiscardReason.silence,
-        'unintelligible' => DiscardReason.unintelligible,
-        'too_short' => DiscardReason.tooShort,
-        'no_speech' => DiscardReason.noSpeechProb,
-        'echo' => DiscardReason.echo,
-        _ => DiscardReason.cancelled,
-      };
+    'silence' => DiscardReason.silence,
+    'unintelligible' => DiscardReason.unintelligible,
+    'too_short' => DiscardReason.tooShort,
+    'no_speech' => DiscardReason.noSpeechProb,
+    'echo' => DiscardReason.echo,
+    _ => DiscardReason.cancelled,
+  };
 
   @override
   void dispose() {
@@ -606,6 +670,8 @@ class _CallPageState extends State<CallPage> with WidgetsBindingObserver {
     _handTimer?.cancel();
     _moodTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
+    _boundConsent?.removeListener(_onConsentChanged);
+    _boundConsent = null;
     _video?.removeListener(_onVideoChanged);
     _video?.dispose();
     _commitAssistantTurn();
@@ -647,13 +713,13 @@ class _CallPageState extends State<CallPage> with WidgetsBindingObserver {
   /// Header copy and dot colour, one per phase: the operator's five states,
   /// readable at a glance.
   (Color, String) _statusFor(CallPhase phase) => switch (phase) {
-        CallPhase.userSpeaking => (const Color(0xFF10B981), 'Listening to you...'),
-        CallPhase.thinking => (_amber, 'Thinking...'),
-        CallPhase.assistantSpeaking => (_coral, 'Sol speaking'),
-        CallPhase.muted => (_softInk, 'Microphone muted'),
-        CallPhase.ended => (_softInk, 'Call ended'),
-        _ => (_amber, 'Listening · take your time'),
-      };
+    CallPhase.userSpeaking => (const Color(0xFF10B981), 'Listening to you...'),
+    CallPhase.thinking => (_amber, 'Thinking...'),
+    CallPhase.assistantSpeaking => (_coral, 'Sol speaking'),
+    CallPhase.muted => (_softInk, 'Microphone muted'),
+    CallPhase.ended => (_softInk, 'Call ended'),
+    _ => (_amber, 'Listening · take your time'),
+  };
 
   static String _fmt(int total) {
     final m = (total ~/ 60).toString().padLeft(2, '0');
@@ -756,12 +822,15 @@ class _CallPageState extends State<CallPage> with WidgetsBindingObserver {
 
   /// Raising a hand interrupts Sol, so it only makes sense while Sol is speaking.
   bool get _canRaiseHand =>
-      !_ended && (_solSpeaking || _turn.currentPhase == CallPhase.assistantSpeaking);
+      !_ended &&
+      (_solSpeaking || _turn.currentPhase == CallPhase.assistantSpeaking);
 
   void _onRaiseHand() {
     if (_ended || !_canRaiseHand) return;
     HapticFeedback.heavyImpact();
-    debugPrint('[CallPage] Raise hand: silencing Sol and giving the floor to you');
+    debugPrint(
+      '[CallPage] Raise hand: silencing Sol and giving the floor to you',
+    );
 
     if (_muted) {
       setState(() => _muted = false);
@@ -787,6 +856,26 @@ class _CallPageState extends State<CallPage> with WidgetsBindingObserver {
   }
 
   VideoFrameService? _video;
+
+  /// The latest live face reading, shown as a soft hint only while the camera is on and face reading is agreed to.
+  FaceNow? _face;
+  ConsentController? _boundConsent;
+
+  void _onConsentChanged() {
+    final consent = _boundConsent;
+    if (!mounted || consent == null) return;
+    final faceOk = consent.isGranted(ConsentKey.faceFeatures);
+    final emoOk = consent.isGranted(ConsentKey.emotionEstimate);
+    if (!faceOk && _camera) {
+      unawaited(_stopCamera());
+    }
+    if ((!faceOk && _face != null) || (!emoOk && _moodNote != null)) {
+      setState(() {
+        if (!faceOk) _face = null;
+        if (!emoOk) _moodNote = null;
+      });
+    }
+  }
 
   /// The camera pipeline, or null when nothing is wired (then the button is only an on-screen toggle).
   VideoFrameService? _videoService() {
@@ -845,7 +934,9 @@ class _CallPageState extends State<CallPage> with WidgetsBindingObserver {
           : "The server isn't set up to read the camera yet.";
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(why), behavior: SnackBarBehavior.floating));
+        ..showSnackBar(
+          SnackBar(content: Text(why), behavior: SnackBarBehavior.floating),
+        );
     }
   }
 
@@ -857,7 +948,7 @@ class _CallPageState extends State<CallPage> with WidgetsBindingObserver {
   /// The camera is a separate, explicit yes. Asked once here; the same switch lives in "What Sol remembers".
   Future<bool> _ensureFaceConsent() async {
     final consent = CallPage.consent;
-    if (consent == null) return true;
+    if (consent == null) return false;
     return askFaceConsent(context, consent);
   }
 
@@ -1026,6 +1117,7 @@ class _CallPageState extends State<CallPage> with WidgetsBindingObserver {
                     child: Column(
                       children: [
                         _buildHeader(),
+                        if (_micBlocked || _offlineDemo) _buildStatusBanner(),
                         Expanded(child: _buildStage()),
                         _buildCaptions(),
                         _buildModeChip(),
@@ -1061,6 +1153,37 @@ class _CallPageState extends State<CallPage> with WidgetsBindingObserver {
     );
   }
 
+  /// Persistent notice: the microphone is blocked, or the canned demo is playing instead of Sol.
+  Widget _buildStatusBanner() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(14, 6, 6, 6),
+        decoration: BoxDecoration(
+          color: const Color(0xFFFFF1CC),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                _micBlocked
+                    ? "Microphone is blocked, so Sol can't hear you."
+                    : "Offline demo: Sol isn't connected.",
+                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: _ink),
+              ),
+            ),
+            if (_micBlocked)
+              TextButton(
+                onPressed: () => AppPermissionService.instance.openSystemSettings(),
+                child: const Text('Open settings'),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildHeader() {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
@@ -1071,7 +1194,11 @@ class _CallPageState extends State<CallPage> with WidgetsBindingObserver {
             radius: 14,
             onTap: _confirmLeave,
             tooltip: 'Minimize',
-            child: const Icon(Icons.chevron_left_rounded, size: 22, color: _ink),
+            child: const Icon(
+              Icons.chevron_left_rounded,
+              size: 22,
+              color: _ink,
+            ),
           ),
           const SizedBox(width: 10),
           Expanded(
@@ -1158,7 +1285,11 @@ class _CallPageState extends State<CallPage> with WidgetsBindingObserver {
             radius: 14,
             onTap: _openSupport,
             tooltip: 'Support resources',
-            child: const Icon(Icons.health_and_safety_outlined, size: 21, color: _coral),
+            child: const Icon(
+              Icons.health_and_safety_outlined,
+              size: 21,
+              color: _coral,
+            ),
           ),
         ],
       ),
@@ -1181,7 +1312,8 @@ class _CallPageState extends State<CallPage> with WidgetsBindingObserver {
                   builder: (context, _) => _AcousticWaveform(
                     // Real gated level, not a free-running sine (spec 8.6).
                     level: _turn.modulation,
-                    active: _turn.currentPhase == CallPhase.userSpeaking ||
+                    active:
+                        _turn.currentPhase == CallPhase.userSpeaking ||
                         _turn.currentPhase == CallPhase.assistantSpeaking,
                   ),
                 ),
@@ -1212,8 +1344,22 @@ class _CallPageState extends State<CallPage> with WidgetsBindingObserver {
             opacity: _camera ? 1 : 0,
             child: IgnorePointer(
               ignoring: !_camera,
-              child: _SelfView(preview: _video?.preview, source: _video?.source, active: _camera),
+              child: _SelfView(
+                preview: _video?.preview,
+                source: _video?.source,
+                active: _camera,
+              ),
             ),
+          ),
+        ),
+        Positioned(
+          top: 128,
+          right: 12,
+          child: FaceHint(
+            face: _face,
+            consented:
+                _camera &&
+                (CallPage.consent?.isGranted(ConsentKey.faceFeatures) ?? false),
           ),
         ),
       ],
@@ -1293,7 +1439,9 @@ class _CallPageState extends State<CallPage> with WidgetsBindingObserver {
             Icon(
               Icons.videocam_outlined,
               size: 13,
-              color: _camera ? const Color(0xC7966014) : _ink.withValues(alpha: 0.5),
+              color: _camera
+                  ? const Color(0xC7966014)
+                  : _ink.withValues(alpha: 0.5),
             ),
             const SizedBox(width: 7),
             Flexible(
@@ -1305,7 +1453,9 @@ class _CallPageState extends State<CallPage> with WidgetsBindingObserver {
                   fontSize: 10,
                   fontWeight: FontWeight.w700,
                   letterSpacing: 1,
-                  color: _camera ? const Color(0xC7966014) : _ink.withValues(alpha: 0.5),
+                  color: _camera
+                      ? const Color(0xC7966014)
+                      : _ink.withValues(alpha: 0.5),
                 ),
               ),
             ),
@@ -1474,10 +1624,7 @@ class _AcousticWaveform extends StatelessWidget {
                   gradient: const LinearGradient(
                     begin: Alignment.topCenter,
                     end: Alignment.bottomCenter,
-                    colors: [
-                      _CallPageState._amber,
-                      _CallPageState._coral,
-                    ],
+                    colors: [_CallPageState._amber, _CallPageState._coral],
                   ),
                 ),
               );
@@ -1490,10 +1637,7 @@ class _AcousticWaveform extends StatelessWidget {
 }
 
 class _FluidRipple {
-  _FluidRipple({
-    required this.angle,
-    required this.maxAmp,
-  });
+  _FluidRipple({required this.angle, required this.maxAmp});
 
   final double angle;
   final double maxAmp;
@@ -1553,8 +1697,10 @@ class _BreathingOrbState extends State<_BreathingOrb>
   void _onTick(Duration elapsed) {
     if (!mounted) return;
     if (_lastElapsed != null) {
-      final dt =
-          ((elapsed - _lastElapsed!).inMicroseconds / 1000000.0).clamp(0.001, 0.05);
+      final dt = ((elapsed - _lastElapsed!).inMicroseconds / 1000000.0).clamp(
+        0.001,
+        0.05,
+      );
       widget.controller.tick(dt);
       _updatePhysics(dt);
     }
@@ -1593,7 +1739,8 @@ class _BreathingOrbState extends State<_BreathingOrb>
     // 4. Mute contracts the orb; the desaturation is the same parameter row,
     //    applied as a colour matrix in build.
     final muted = phase == CallPhase.muted || phase == CallPhase.ended;
-    _muteFactor += ((muted ? 1.0 : 0.0) - _muteFactor) * (1.0 - math.exp(-4.5 * dt));
+    _muteFactor +=
+        ((muted ? 1.0 : 0.0) - _muteFactor) * (1.0 - math.exp(-4.5 * dt));
 
     // 5. Elastic spring rebound for drag offset
     if (!_isDragging && _dragOffset != Offset.zero) {
@@ -1630,12 +1777,7 @@ class _BreathingOrbState extends State<_BreathingOrb>
     final delta = localPos - center;
     final angle = math.atan2(delta.dy, delta.dx);
     if (_ripples.length < 6) {
-      _ripples.add(
-        _FluidRipple(
-          angle: angle,
-          maxAmp: isTap ? 0.085 : 0.045,
-        ),
-      );
+      _ripples.add(_FluidRipple(angle: angle, maxAmp: isTap ? 0.085 : 0.045));
     }
     if (isTap) {
       _touchSquish = 0.94;
@@ -1651,7 +1793,8 @@ class _BreathingOrbState extends State<_BreathingOrb>
     // Breath straight from the state row: 6.4 s resting, 3.1 s radiant.
     final breathRate = 2 * math.pi / math.max(p.breathPeriodS, 0.5);
     final breathAmp = p.breathAmp * (1.0 + 1.2 * _smoothedAmplitude);
-    final breathScale = (1.0 + breathAmp * math.sin(_time * breathRate)) *
+    final breathScale =
+        (1.0 + breathAmp * math.sin(_time * breathRate)) *
         _touchSquish *
         p.baseScale;
 
@@ -1727,27 +1870,27 @@ class _BreathingOrbState extends State<_BreathingOrb>
 
   /// Standard saturation matrix: 1.0 leaves the colours alone, 0 is grey.
   static List<double> _saturationMatrix(double s) => <double>[
-        0.213 + 0.787 * s,
-        0.715 - 0.715 * s,
-        0.072 - 0.072 * s,
-        0,
-        0,
-        0.213 - 0.213 * s,
-        0.715 + 0.285 * s,
-        0.072 - 0.072 * s,
-        0,
-        0,
-        0.213 - 0.213 * s,
-        0.715 - 0.715 * s,
-        0.072 + 0.928 * s,
-        0,
-        0,
-        0,
-        0,
-        0,
-        1,
-        0,
-      ];
+    0.213 + 0.787 * s,
+    0.715 - 0.715 * s,
+    0.072 - 0.072 * s,
+    0,
+    0,
+    0.213 - 0.213 * s,
+    0.715 + 0.285 * s,
+    0.072 - 0.072 * s,
+    0,
+    0,
+    0.213 - 0.213 * s,
+    0.715 - 0.715 * s,
+    0.072 + 0.928 * s,
+    0,
+    0,
+    0,
+    0,
+    0,
+    1,
+    0,
+  ];
 }
 
 class _ContinuousRing extends StatelessWidget {
@@ -1878,15 +2021,17 @@ class _LivingFluidOrbPainter extends CustomPainter {
       final points = <Offset>[];
 
       final stretchDist = stretchOffset.distance;
-      final stretchAngle =
-          stretchDist > 0.01 ? math.atan2(stretchOffset.dy, stretchOffset.dx) : 0.0;
+      final stretchAngle = stretchDist > 0.01
+          ? math.atan2(stretchOffset.dy, stretchOffset.dx)
+          : 0.0;
       final stretchNorm = (stretchDist / 45.0).clamp(0.0, 1.0);
 
       for (var i = 0; i < numPoints; i++) {
         final theta = (i / numPoints) * 2 * math.pi;
 
         // 1. Multi-harmonic organic fluid displacement (coprime harmonics 2θ, 3θ, 5θ, 7θ)
-        var harmR = 1.0 +
+        var harmR =
+            1.0 +
             amp1 * math.sin(2 * theta + phase1) +
             amp2 * math.cos(3 * theta + phase2) +
             amp3 * math.sin(5 * theta + phase3) +
@@ -1905,7 +2050,8 @@ class _LivingFluidOrbPainter extends CustomPainter {
           final cosDiff = math.cos(theta - stretchAngle);
           final sinDiff = math.sin(theta - stretchAngle);
           // Volume-preserving teardrop elongation: extends along drag, pinches perpendicularly
-          final stretchEffect = stretchNorm * 0.28 * (cosDiff - 0.45 * sinDiff * sinDiff);
+          final stretchEffect =
+              stretchNorm * 0.28 * (cosDiff - 0.45 * sinDiff * sinDiff);
           harmR += stretchEffect;
         }
 
@@ -1936,19 +2082,20 @@ class _LivingFluidOrbPainter extends CustomPainter {
     final auraAlpha1 = lerp3(0.40, 0.58, 0.18);
     final auraAlpha2 = lerp3(0.20, 0.34, 0.07);
     final auraPaint = Paint()
-      ..shader = RadialGradient(
-        colors: [
-          _CallPageState._amber.withValues(alpha: auraAlpha1),
-          _CallPageState._coral.withValues(alpha: auraAlpha2),
-          _CallPageState._coral.withValues(alpha: 0.0),
-        ],
-        stops: const [0.0, 0.46, 1.0],
-      ).createShader(
-        Rect.fromCircle(
-          center: center + dragOffset * 0.2,
-          radius: baseRadius * 1.58,
-        ),
-      );
+      ..shader =
+          RadialGradient(
+            colors: [
+              _CallPageState._amber.withValues(alpha: auraAlpha1),
+              _CallPageState._coral.withValues(alpha: auraAlpha2),
+              _CallPageState._coral.withValues(alpha: 0.0),
+            ],
+            stops: const [0.0, 0.46, 1.0],
+          ).createShader(
+            Rect.fromCircle(
+              center: center + dragOffset * 0.2,
+              radius: baseRadius * 1.58,
+            ),
+          );
     canvas.drawCircle(center + dragOffset * 0.2, baseRadius * 1.58, auraPaint);
 
     // Save layer for optical compositing
@@ -1956,8 +2103,8 @@ class _LivingFluidOrbPainter extends CustomPainter {
 
     // 2. Layer 1: Golden Amber Primary Fluid Blob
     final path1 = generateFluidBlob(
-      radius: baseRadius *
-          (1.0 + lerp3(0.04, 0.07, 0.02) * math.sin(time * 1.4)),
+      radius:
+          baseRadius * (1.0 + lerp3(0.04, 0.07, 0.02) * math.sin(time * 1.4)),
       phase1: time * 0.95,
       phase2: time * 1.54 + 0.8,
       phase3: time * 2.31 + 1.6,
@@ -1971,27 +2118,29 @@ class _LivingFluidOrbPainter extends CustomPainter {
     );
 
     final paint1 = Paint()
-      ..shader = const LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: [
-          Color(0xFFFFE8B5),
-          Color(0xFFFFB534),
-          Color(0xFFFF954E),
-          Color(0xFFFF7F50),
-        ],
-        stops: [0.0, 0.36, 0.70, 1.0],
-      ).createShader(
-        Rect.fromCircle(
-          center: center + dragOffset * 0.3,
-          radius: baseRadius,
-        ),
-      );
+      ..shader =
+          const LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [
+              Color(0xFFFFE8B5),
+              Color(0xFFFFB534),
+              Color(0xFFFF954E),
+              Color(0xFFFF7F50),
+            ],
+            stops: [0.0, 0.36, 0.70, 1.0],
+          ).createShader(
+            Rect.fromCircle(
+              center: center + dragOffset * 0.3,
+              radius: baseRadius,
+            ),
+          );
     canvas.drawPath(path1, paint1);
 
     // 3. Layer 2: Coral Harmonic Counter-Fluid Blob with BlendMode.multiply
     final path2 = generateFluidBlob(
-      radius: baseRadius *
+      radius:
+          baseRadius *
           (0.95 + lerp3(0.025, 0.042, 0.015) * math.cos(time * 1.25)),
       phase1: -time * 1.15 + 1.2,
       phase2: time * 1.76 + 2.4,
@@ -2007,21 +2156,26 @@ class _LivingFluidOrbPainter extends CustomPainter {
 
     final paint2 = Paint()
       ..blendMode = BlendMode.multiply
-      ..shader = RadialGradient(
-        center: const Alignment(0.25, 0.28),
-        radius: 0.95,
-        colors: [
-          const Color(0xFFFF8E6B).withValues(alpha: lerp3(0.80, 0.90, 0.45)),
-          const Color(0xFFFF7F50).withValues(alpha: lerp3(0.88, 0.96, 0.55)),
-          const Color(0xFFFFB534).withValues(alpha: 0.35),
-        ],
-        stops: const [0.0, 0.60, 1.0],
-      ).createShader(
-        Rect.fromCircle(
-          center: center + dragOffset * 0.25,
-          radius: baseRadius,
-        ),
-      );
+      ..shader =
+          RadialGradient(
+            center: const Alignment(0.25, 0.28),
+            radius: 0.95,
+            colors: [
+              const Color(
+                0xFFFF8E6B,
+              ).withValues(alpha: lerp3(0.80, 0.90, 0.45)),
+              const Color(
+                0xFFFF7F50,
+              ).withValues(alpha: lerp3(0.88, 0.96, 0.55)),
+              const Color(0xFFFFB534).withValues(alpha: 0.35),
+            ],
+            stops: const [0.0, 0.60, 1.0],
+          ).createShader(
+            Rect.fromCircle(
+              center: center + dragOffset * 0.25,
+              radius: baseRadius,
+            ),
+          );
     canvas.drawPath(path2, paint2);
 
     // 4. Layer 3: Organic Upper-Left Specular Sheen with BlendMode.screen
@@ -2044,16 +2198,17 @@ class _LivingFluidOrbPainter extends CustomPainter {
     );
     final sheenPaint = Paint()
       ..blendMode = BlendMode.screen
-      ..shader = RadialGradient(
-        colors: [
-          Colors.white.withValues(alpha: lerp3(0.90, 0.98, 0.55)),
-          Colors.white.withValues(alpha: 0.35),
-          Colors.white.withValues(alpha: 0.0),
-        ],
-        stops: const [0.0, 0.40, 1.0],
-      ).createShader(
-        Rect.fromCircle(center: sheenCenter, radius: baseRadius * 0.55),
-      );
+      ..shader =
+          RadialGradient(
+            colors: [
+              Colors.white.withValues(alpha: lerp3(0.90, 0.98, 0.55)),
+              Colors.white.withValues(alpha: 0.35),
+              Colors.white.withValues(alpha: 0.0),
+            ],
+            stops: const [0.0, 0.40, 1.0],
+          ).createShader(
+            Rect.fromCircle(center: sheenCenter, radius: baseRadius * 0.55),
+          );
 
     canvas.save();
     canvas.translate(-baseRadius * 0.10, -baseRadius * 0.12);
@@ -2061,8 +2216,7 @@ class _LivingFluidOrbPainter extends CustomPainter {
     canvas.restore();
 
     // 5. Layer 4: Luminous Inner Pulsing Energy Core with BlendMode.plus
-    final corePulse = 1.0 +
-        lerp3(0.09, 0.18, 0.04) * math.sin(time * 1.7);
+    final corePulse = 1.0 + lerp3(0.09, 0.18, 0.04) * math.sin(time * 1.7);
     final coreRadius = baseRadius * 0.28 * corePulse;
     final coreCenter = center + dragOffset * 0.25;
     final corePaint = Paint()
@@ -2085,7 +2239,6 @@ class _LivingFluidOrbPainter extends CustomPainter {
     return true; // Continuously animated at 60fps
   }
 }
-
 
 class _CaptionText extends StatelessWidget {
   const _CaptionText({required this.line, required this.past});
@@ -2155,7 +2308,10 @@ class _SelfView extends StatelessWidget {
           end: Alignment.bottomRight,
           colors: [Color(0xFFFFE0B2), Color(0xFFFFC79B), Color(0xFFFFB08A)],
         ),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.6), width: 1.5),
+        border: Border.all(
+          color: Colors.white.withValues(alpha: 0.6),
+          width: 1.5,
+        ),
         boxShadow: const [
           BoxShadow(
             color: Color(0x99965A28),
@@ -2186,7 +2342,10 @@ class _SelfView extends StatelessWidget {
                 shape: BoxShape.circle,
                 color: Colors.white,
                 boxShadow: [
-                  BoxShadow(color: Colors.white.withValues(alpha: 0.9), blurRadius: 8),
+                  BoxShadow(
+                    color: Colors.white.withValues(alpha: 0.9),
+                    blurRadius: 8,
+                  ),
                 ],
               ),
             ),
@@ -2239,10 +2398,7 @@ class _Ctrl extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final fg = active ? _CallPageState._ink : const Color(0xFF8A5A1E);
-    return Opacity(
-      opacity: enabled ? 1 : 0.38,
-      child: _body(fg),
-    );
+    return Opacity(opacity: enabled ? 1 : 0.38, child: _body(fg));
   }
 
   Widget _body(Color fg) {
@@ -2343,7 +2499,9 @@ class _EndCtrl extends StatelessWidget {
                   height: 66,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    border: Border.all(color: _CallPageState._coral.withValues(alpha: 0.28)),
+                    border: Border.all(
+                      color: _CallPageState._coral.withValues(alpha: 0.28),
+                    ),
                   ),
                 ),
                 Container(
@@ -2365,7 +2523,11 @@ class _EndCtrl extends StatelessWidget {
                       ),
                     ],
                   ),
-                  child: const Icon(Icons.call_end_rounded, size: 26, color: Colors.white),
+                  child: const Icon(
+                    Icons.call_end_rounded,
+                    size: 26,
+                    color: Colors.white,
+                  ),
                 ),
               ],
             ),
@@ -2427,7 +2589,7 @@ class _LeaveSheet extends StatelessWidget {
           ),
           const SizedBox(height: 6),
           const Text(
-            'You can end now or keep talking. Your reflections stay saved either way.',
+            'Your reflections stay saved either way.',
             textAlign: TextAlign.center,
             style: TextStyle(
               fontSize: 13.5,
@@ -2486,7 +2648,9 @@ class _LeaveSheet extends StatelessWidget {
                   decoration: BoxDecoration(
                     color: _CallPageState._coral.withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(18),
-                    border: Border.all(color: _CallPageState._coral.withValues(alpha: 0.28)),
+                    border: Border.all(
+                      color: _CallPageState._coral.withValues(alpha: 0.28),
+                    ),
                   ),
                   child: const Text(
                     'End session',
@@ -2563,7 +2727,10 @@ class _EndOverlay extends StatelessWidget {
                     borderRadius: BorderRadius.circular(46),
                     gradient: RadialGradient(
                       center: const Alignment(-0.25, -0.35),
-                      colors: [Colors.white.withValues(alpha: 0.9), Colors.white.withValues(alpha: 0)],
+                      colors: [
+                        Colors.white.withValues(alpha: 0.9),
+                        Colors.white.withValues(alpha: 0),
+                      ],
                       stops: const [0, 0.68],
                     ),
                   ),
@@ -2592,7 +2759,10 @@ class _EndOverlay extends StatelessWidget {
               ),
               const SizedBox(height: 18),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 7,
+                ),
                 decoration: BoxDecoration(
                   color: Colors.white.withValues(alpha: 0.6),
                   borderRadius: BorderRadius.circular(999),

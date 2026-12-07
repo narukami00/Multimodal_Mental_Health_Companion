@@ -40,6 +40,10 @@ class ServerMomentExtractor implements MomentExtractor {
     final quoted = await asked()
         .timeout(timeout, onTimeout: () => null)
         .catchError((Object _) => null);
+    // An empty answer means the server read the message and found nothing to keep. That decision is final: the
+    // offline reader is only for when the server could not answer, because it is less careful than the server and
+    // would otherwise keep exactly what the server chose to leave out.
+    if (quoted != null && quoted.trim().isEmpty) return null;
     final checked = acceptQuotedMoment(candidate.text, quoted, context: candidate.context);
     if (checked == null) return fallback.extract(candidate);
     return MomentProposal(
@@ -81,6 +85,8 @@ String? acceptQuotedMoment(
 
   // "About working: That was a great idea." is put together by the server from
   // a topic and the person's own sentence; its lead word is not theirs.
+  // A question or a request asks for something; it is not a good thing that happened.
+  if (momentIsQuestion(line)) return null;
   final mine = _words(line.replaceFirst(RegExp(r'^about\b', caseSensitive: false), ''));
   if (mine.length < 4) return null;
   // Starting mid-sentence ("which felt really good.") is a fragment that cannot be read back later.

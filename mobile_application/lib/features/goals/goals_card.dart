@@ -27,9 +27,17 @@ class GoalsCard extends StatelessWidget {
                   const IconTile(icon: Icons.flag_rounded, color: kitAmber),
                   const SizedBox(width: 12),
                   const Expanded(
-                    child: Text('Your goals', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: kitInk)),
+                    child: Text(
+                      'Your goals',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w800,
+                        color: kitInk,
+                      ),
+                    ),
                   ),
-                  if (goals.hasGoals && goals.goals.length < GoalMeasure.values.length)
+                  if (goals.hasGoals &&
+                      goals.goals.length < GoalMeasure.values.length)
                     TextButton(
                       key: const ValueKey('goal-add'),
                       onPressed: () => showGoalSheet(context, goals),
@@ -48,9 +56,14 @@ class GoalsCard extends StatelessWidget {
 
   List<Widget> _empty(BuildContext context) => [
     const Text(
-      'Pick something gentle to aim for, like fewer pickups or less late-night screen time. It is looked at the '
-      'morning after. Meeting any goal on a day waters your tree once. Missing one takes nothing away.',
-      style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, height: 1.5, color: kitSoft),
+      'Pick something gentle, like fewer pickups. Checked the morning after. '
+      'Meeting a goal waters your tree once; missing one takes nothing away.',
+      style: TextStyle(
+        fontSize: 12.5,
+        fontWeight: FontWeight.w600,
+        height: 1.5,
+        color: kitSoft,
+      ),
     ),
     const SizedBox(height: 12),
     SizedBox(
@@ -65,14 +78,21 @@ class GoalsCard extends StatelessWidget {
 
   List<Widget> _filled(BuildContext context) {
     final week = goals.lastWeek;
-    final recent = goals.days.length <= 7 ? goals.days : goals.days.sublist(goals.days.length - 7);
+    final recent = goals.days.length <= 7
+        ? goals.days
+        : goals.days.sublist(goals.days.length - 7);
     return [
       Text(
         week.judged == 0
-            ? 'Nothing to look at yet. Yesterday\'s numbers arrive in the morning.'
+            ? 'No data yet. Yesterday\'s numbers arrive in the morning.'
             : 'You met a goal on ${week.met} of the last ${week.judged} ${week.judged == 1 ? 'day' : 'days'}.',
         key: const ValueKey('goals-summary'),
-        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, height: 1.4, color: kitInk),
+        style: const TextStyle(
+          fontSize: 13,
+          fontWeight: FontWeight.w700,
+          height: 1.4,
+          color: kitInk,
+        ),
       ),
       if (recent.isNotEmpty) ...[
         const SizedBox(height: 10),
@@ -102,9 +122,14 @@ class _DayDot extends StatelessWidget {
           decoration: BoxDecoration(
             shape: BoxShape.circle,
             color: met ? kitAmber : Colors.transparent,
-            border: Border.all(color: met ? kitAmber : (judged ? kitMuted : kitLine), width: 1.6),
+            border: Border.all(
+              color: met ? kitAmber : (judged ? kitMuted : kitLine),
+              width: 1.6,
+            ),
           ),
-          child: met ? const Icon(Icons.check_rounded, size: 14, color: Colors.white) : null,
+          child: met
+              ? const Icon(Icons.check_rounded, size: 14, color: Colors.white)
+              : null,
         ),
       ),
     );
@@ -119,12 +144,16 @@ class _GoalTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final yesterday = goals.days.isEmpty ? null : goals.days.last.results[goal.id];
+    final yesterday = goals.days.isEmpty
+        ? null
+        : goals.days.last.results[goal.id];
     final offer = goals.adjustmentOffer(goal);
     final line = switch (yesterday?.outcome) {
-      GoalOutcome.met => 'Yesterday: ${describeGoalValue(goal.measure, yesterday!.value!)}. Met.',
-      GoalOutcome.notThisTime => 'Yesterday: ${describeGoalValue(goal.measure, yesterday!.value!)}. Not this time.',
-      GoalOutcome.skipped => 'Yesterday was not counted for this goal.',
+      GoalOutcome.met =>
+        'Yesterday: ${describeGoalValue(goal.measure, yesterday!.value!)}. Met.',
+      GoalOutcome.notThisTime =>
+        'Yesterday: ${describeGoalValue(goal.measure, yesterday!.value!)}. Not this time.',
+      GoalOutcome.skipped => 'Yesterday does not count for this goal.',
       _ => 'Waiting for yesterday\'s numbers.',
     };
     final tone = switch (yesterday?.outcome) {
@@ -154,14 +183,26 @@ class _GoalTile extends StatelessWidget {
                     child: Text(
                       '${goal.measure.title}: ${goal.measure.stem.toLowerCase()} ${describeGoalValue(goal.measure, goal.target)}'
                       '${goal.weekdaysOnly ? ' (weekdays)' : ''}',
-                      style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: kitInk),
+                      style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w800,
+                        color: kitInk,
+                      ),
                     ),
                   ),
                   const Icon(Icons.chevron_right_rounded, color: kitMuted),
                 ],
               ),
               const SizedBox(height: 3),
-              Text(line, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, height: 1.4, color: tone)),
+              Text(
+                line,
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                  height: 1.4,
+                  color: tone,
+                ),
+              ),
               if (offer != null) ...[
                 const SizedBox(height: 8),
                 Row(
@@ -171,13 +212,21 @@ class _GoalTile extends StatelessWidget {
                         offer.kind == GoalAdjustmentKind.ease
                             ? 'This one has been hard lately. Want an easier number?'
                             : 'You have kept this one steadily. Want to nudge it a little?',
-                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, height: 1.4, color: kitSoft),
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          height: 1.4,
+                          color: kitSoft,
+                        ),
                       ),
                     ),
                     TextButton(
                       key: ValueKey('goal-offer-${goal.id}'),
-                      onPressed: () => goals.update(goal.id, target: offer.newTarget),
-                      child: Text('Set ${describeGoalValue(goal.measure, offer.newTarget)}'),
+                      onPressed: () =>
+                          goals.update(goal.id, target: offer.newTarget),
+                      child: Text(
+                        'Set ${describeGoalValue(goal.measure, offer.newTarget)}',
+                      ),
                     ),
                   ],
                 ),
@@ -191,7 +240,11 @@ class _GoalTile extends StatelessWidget {
 }
 
 /// Adds a goal, or edits (and can remove) [existing].
-Future<void> showGoalSheet(BuildContext context, GoalsController goals, {Goal? existing}) {
+Future<void> showGoalSheet(
+  BuildContext context,
+  GoalsController goals, {
+  Goal? existing,
+}) {
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
@@ -220,7 +273,9 @@ class _GoalSheetState extends State<_GoalSheet> {
   /// Measures not already used by another goal (one goal per measure keeps things clear).
   List<GoalMeasure> get _choices => [
     for (final m in GoalMeasure.values)
-      if (m == widget.existing?.measure || !widget.goals.goals.any((g) => g.measure == m)) m,
+      if (m == widget.existing?.measure ||
+          !widget.goals.goals.any((g) => g.measure == m))
+        m,
   ];
 
   @override
@@ -228,7 +283,9 @@ class _GoalSheetState extends State<_GoalSheet> {
     super.initState();
     final existing = widget.existing;
     _measure = existing?.measure ?? _choices.first;
-    _target = existing?.target ?? (widget.goals.suggestionFor(_measure) ?? _measure.defaultTarget);
+    _target =
+        existing?.target ??
+        (widget.goals.suggestionFor(_measure) ?? _measure.defaultTarget);
     _weekdays = existing?.weekdaysOnly ?? false;
   }
 
@@ -238,12 +295,19 @@ class _GoalSheetState extends State<_GoalSheet> {
   });
 
   void _nudge(int direction) => setState(() {
-    _target = (_target + direction * _measure.step).clamp(_measure.minTarget, _measure.maxTarget);
+    _target = (_target + direction * _measure.step).clamp(
+      _measure.minTarget,
+      _measure.maxTarget,
+    );
   });
 
   Future<void> _save() async {
     if (_editing) {
-      await widget.goals.update(widget.existing!.id, target: _target, weekdaysOnly: _weekdays);
+      await widget.goals.update(
+        widget.existing!.id,
+        target: _target,
+        weekdaysOnly: _weekdays,
+      );
     } else {
       await widget.goals.add(_measure, _target, weekdaysOnly: _weekdays);
     }
@@ -260,13 +324,25 @@ class _GoalSheetState extends State<_GoalSheet> {
     final suggestion = _editing ? null : widget.goals.suggestionFor(_measure);
     return SafeArea(
       child: Padding(
-        padding: EdgeInsets.fromLTRB(22, 4, 22, 20 + MediaQuery.of(context).viewInsets.bottom),
+        padding: EdgeInsets.fromLTRB(
+          22,
+          4,
+          22,
+          20 + MediaQuery.of(context).viewInsets.bottom,
+        ),
         child: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(_editing ? 'Change this goal' : 'A gentle goal', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: kitInk)),
+              Text(
+                _editing ? 'Change this goal' : 'A gentle goal',
+                style: const TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w800,
+                  color: kitInk,
+                ),
+              ),
               const SizedBox(height: 12),
               if (!_editing)
                 Wrap(
@@ -283,27 +359,62 @@ class _GoalSheetState extends State<_GoalSheet> {
                   ],
                 )
               else
-                Text(_measure.title, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: kitInk)),
+                Text(
+                  _measure.title,
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800,
+                    color: kitInk,
+                  ),
+                ),
               const SizedBox(height: 8),
-              Text(_measure.explanation, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, height: 1.4, color: kitSoft)),
+              Text(
+                _measure.explanation,
+                style: const TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                  height: 1.4,
+                  color: kitSoft,
+                ),
+              ),
               const SizedBox(height: 16),
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  IconButton.filledTonal(key: const ValueKey('goal-less'), onPressed: () => _nudge(-1), icon: const Icon(Icons.remove_rounded)),
+                  IconButton.filledTonal(
+                    key: const ValueKey('goal-less'),
+                    onPressed: () => _nudge(-1),
+                    icon: const Icon(Icons.remove_rounded),
+                  ),
                   Expanded(
                     child: Column(
                       children: [
-                        Text(_measure.stem, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1.1, color: kitMuted)),
+                        Text(
+                          _measure.stem,
+                          style: const TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 1.1,
+                            color: kitMuted,
+                          ),
+                        ),
                         Text(
                           describeGoalValue(_measure, _target),
                           key: const ValueKey('goal-value'),
-                          style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: kitInk),
+                          style: const TextStyle(
+                            fontSize: 24,
+                            fontWeight: FontWeight.w800,
+                            color: kitInk,
+                          ),
                         ),
                       ],
                     ),
                   ),
-                  IconButton.filledTonal(key: const ValueKey('goal-more'), onPressed: () => _nudge(1), icon: const Icon(Icons.add_rounded)),
+                  IconButton.filledTonal(
+                    key: const ValueKey('goal-more'),
+                    onPressed: () => _nudge(1),
+                    icon: const Icon(Icons.add_rounded),
+                  ),
                 ],
               ),
               if (suggestion != null && suggestion != _target)
@@ -312,24 +423,37 @@ class _GoalSheetState extends State<_GoalSheet> {
                   child: TextButton(
                     key: const ValueKey('goal-use-suggestion'),
                     onPressed: () => setState(() => _target = suggestion),
-                    child: Text('A little below your usual: ${describeGoalValue(_measure, suggestion)}'),
+                    child: Text(
+                      'A little below your usual: ${describeGoalValue(_measure, suggestion)}',
+                    ),
                   ),
                 ),
               SwitchListTile(
                 key: const ValueKey('goal-weekdays'),
                 contentPadding: EdgeInsets.zero,
-                title: const Text('Weekdays only', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
+                title: const Text(
+                  'Weekdays only',
+                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+                ),
                 value: _weekdays,
                 onChanged: (v) => setState(() => _weekdays = v),
               ),
               const SizedBox(height: 8),
               SizedBox(
                 width: double.infinity,
-                child: FilledButton(key: const ValueKey('goal-save'), onPressed: _save, child: Text(_editing ? 'Save' : 'Set this goal')),
+                child: FilledButton(
+                  key: const ValueKey('goal-save'),
+                  onPressed: _save,
+                  child: Text(_editing ? 'Save' : 'Set this goal'),
+                ),
               ),
               if (_editing)
                 Center(
-                  child: TextButton(key: const ValueKey('goal-remove'), onPressed: _remove, child: const Text('Remove this goal')),
+                  child: TextButton(
+                    key: const ValueKey('goal-remove'),
+                    onPressed: _remove,
+                    child: const Text('Remove this goal'),
+                  ),
                 ),
             ],
           ),

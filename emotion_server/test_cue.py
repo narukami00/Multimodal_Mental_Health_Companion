@@ -29,8 +29,17 @@ def test_hint_tier_is_marked_very_weak():
     out = build_cue(est(neg=0.55, neu=0.3, pos=0.15, low=0.5, high=0.2), EmotionState())
     assert out['cue'] and out['tier'] == 'hint' and ('very weak' in out['cue'])
 
-def test_text_only_needs_a_higher_bar():
-    assert build_cue(est(neg=0.52, neu=0.3, pos=0.18, pattern='T'), EmotionState())['cue'] is None
+def test_bangla_crisis_language_suppresses_the_cue():
+    for text in ("আমি আর বাঁচতে চাই না", "ami ar bachte chai na", "আমি মরে যেতে চাই"):
+        out = build_cue(est(neg=0.8, neu=0.1, pos=0.1), EmotionState(), text=text)
+        assert out['safety'] == 'self_harm_language' and out['cue'] is None, text
+    assert safety_category("আজ খুব ক্লান্ত লাগছে") is None
+
+
+def test_text_only_uses_the_measured_hint_floor():
+    # same floor as voice (measured: a separate 0.55 floor left a quarter of typed messages 'Unsure')
+    assert build_cue(est(neg=0.52, neu=0.3, pos=0.18, pattern='T'), EmotionState())['tier'] == 'hint'
+    assert build_cue(est(neg=0.42, neu=0.3, pos=0.28, pattern='T'), EmotionState())['cue'] is None
     assert build_cue(est(neg=0.7, neu=0.2, pos=0.1, pattern='T'), EmotionState())['cue'] is not None
 
 def test_one_positive_turn_does_not_flip_a_negative_run():
@@ -133,6 +142,20 @@ def test_face_only_never_gives_a_cue_and_never_moves_the_state():
     d = build_cue(est, state, '')
     assert d['cue'] is None and d['tier'] is None and ('face only' in d['suppressed'])
     assert state.turns == 0 and state.v is None
+
+def test_non_finite_estimate_gives_no_cue_and_leaves_the_state_alone():
+    state = EmotionState()
+    bad = est(neg=float('nan'), neu=0.1, pos=0.1, low=0.7, high=0.1)
+    d = build_cue(bad, state, '')
+    assert d['cue'] is None and d['suppressed'] == 'non-finite estimate'
+    assert state.turns == 0 and state.v is None
+    ok = build_cue(est(neg=0.8, neu=0.1, pos=0.1, low=0.7, high=0.1), state, '')
+    assert ok['cue'] is not None  # the next normal turn is unaffected
+
+def test_hidden_characters_cannot_split_a_crisis_phrase():
+    for text in ('suic​ide', 'su­icidal thoughts', 'ｋｉｌｌ myself',
+                 'I donʼt want to live', 'I don`t want to live', 'I want to end my li‌fe'):
+        assert safety_category(text) == 'self_harm_language', ascii(text)
 
 class CueTests(unittest.TestCase):
 

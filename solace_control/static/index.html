@@ -1,0 +1,648 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Solace Server</title>
+  <link rel="icon" type="image/png" href="/static/solace-mark.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <canvas id="atmosphere-canvas" aria-hidden="true"></canvas>
+
+  <div class="app-frame">
+    <!-- Floating Glass Top Bar -->
+    <header class="topbar">
+      <a class="brand" href="#core" id="brand-home">
+        <img class="brand-emblem" src="/static/solace-mark.png" alt="Solace emblem" />
+        <div>
+          <div class="brand-name">Solace</div>
+          <div class="brand-sub" id="top-org-name">Local Server Control</div>
+        </div>
+      </a>
+
+      <nav class="nav-rail" aria-label="Primary Navigation">
+        <button class="nav-item active" data-tab="core">
+          <span class="nav-dot" id="nav-dot-core"></span>
+          Core
+          <span class="nav-count" id="nav-count-core">0/3</span>
+        </button>
+        <button class="nav-item" data-tab="pairing">
+          <span class="nav-dot" id="nav-dot-pairing"></span>
+          Pairing
+        </button>
+        <button class="nav-item" data-tab="privacy">
+          <span class="nav-dot" id="nav-dot-privacy"></span>
+          Privacy
+          <span class="nav-count" id="nav-count-privacy">0</span>
+        </button>
+        <button class="nav-item" data-tab="config">
+          Configure
+        </button>
+        <button class="nav-item" data-tab="guide">
+          Guide
+          <span class="nav-count" id="nav-count-guide">0/7</span>
+        </button>
+      </nav>
+
+      <div class="topbar-right">
+        <div class="live-indicator" title="Strictly bound to 127.0.0.1:8787">
+          <span class="led" id="ws-led"></span>
+          <span id="ws-label">127.0.0.1</span>
+        </div>
+        <button class="icon-btn" id="btn-theme-toggle" title="Toggle Dark / Light theme" aria-label="Toggle theme">
+          <svg id="theme-icon-sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+          <svg id="theme-icon-moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:none;"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- TAB 1: CORE (LIVING SOL BLOB + INTEGRATED TOPOLOGY + TELEMETRY + CONSOLE) -->
+    <section class="panel active" id="tab-core">
+      <div class="glass hero-stage" id="hero-stage">
+        <canvas id="hero-canvas"></canvas>
+
+        <!-- Center Status HUD -->
+        <div class="blob-hud-top">
+          <div class="blob-state-kicker" id="blob-kicker">SOLACE CORE · DORMANT</div>
+          <h1 class="blob-state-title" id="blob-title">Server Standing By</h1>
+        </div>
+
+        <div class="blob-hud-bottom">
+          <div class="blob-actions">
+            <button class="btn btn-jelly" id="btn-start-all">Wake Solace</button>
+            <button class="btn btn-danger" id="btn-stop-all">Sleep All</button>
+          </div>
+          <div class="blob-hint" id="blob-hint">Drag or tap Sol · Click any orbital engine to inspect logs</div>
+        </div>
+
+        <!-- TOP-LEFT NODE: Phone / Tailscale Link -->
+        <div class="topo-node node-tl" data-node="phone" id="node-phone">
+          <div class="node-head">
+            <div class="node-title-wrap">
+              <span class="led" id="led-phone"></span>
+              <span class="node-title">Phone Link</span>
+            </div>
+            <span class="node-status-text" id="st-phone">Checking</span>
+          </div>
+          <div class="spec-list">
+            <div class="spec-row"><span class="spec-k">ADDRESS</span><span class="spec-v" id="sp-phone-route">--</span></div>
+            <div class="spec-row"><span class="spec-k">ACCESS</span><span class="spec-v" id="sp-phone-port">Encrypted HTTPS</span></div>
+            <div class="spec-row"><span class="spec-k">PHONES</span><span class="spec-v" id="sp-phone-sess">0 connected</span></div>
+          </div>
+          <div class="node-controls">
+            <button class="btn btn-xs" id="btn-node-pair">Pair Phone &amp; QR</button>
+          </div>
+        </div>
+
+        <!-- TOP-RIGHT NODE: Companion Gateway -->
+        <div class="topo-node node-tr selected" data-node="companion" id="node-companion">
+          <div class="node-head">
+            <div class="node-title-wrap">
+              <span class="led" id="led-companion"></span>
+              <span class="node-title">Companion Gateway</span>
+            </div>
+            <span class="node-status-text" id="st-companion">Stopped</span>
+          </div>
+          <div class="spec-list">
+            <div class="spec-row"><span class="spec-k">ENDPOINT</span><span class="spec-v" id="sp-comp-port">:8000</span></div>
+            <div class="spec-row"><span class="spec-k">SPEECH</span><span class="spec-v" id="sp-comp-stt">base.en · auto</span></div>
+            <div class="spec-row"><span class="spec-k">AUTH</span><span class="spec-v" id="sp-comp-auth">Firebase</span></div>
+          </div>
+          <div class="node-restart-flag" id="rf-companion">● Restart required to apply config</div>
+          <div class="node-controls">
+            <button class="btn btn-sage btn-xs" data-svc="companion" data-act="start">Start</button>
+            <button class="btn btn-xs" data-svc="companion" data-act="restart">Restart</button>
+            <button class="btn btn-danger btn-xs" data-svc="companion" data-act="stop">Stop</button>
+          </div>
+        </div>
+
+        <!-- BOTTOM-LEFT NODE: Language Model (llama.cpp) -->
+        <div class="topo-node node-bl" data-node="llm" id="node-llm">
+          <div class="node-head">
+            <div class="node-title-wrap">
+              <span class="led" id="led-llm"></span>
+              <span class="node-title">Language Model</span>
+            </div>
+            <span class="node-status-text" id="st-llm">Stopped</span>
+          </div>
+          <div class="spec-list">
+            <div class="spec-row"><span class="spec-k">WEIGHTS</span><span class="spec-v" id="sp-llm-model">--</span></div>
+            <div class="spec-row"><span class="spec-k">OFFLOAD</span><span class="spec-v" id="sp-llm-ngl">-ngl 99 · 4096 ctx</span></div>
+            <div class="spec-row"><span class="spec-k">PORT</span><span class="spec-v" id="sp-llm-port">127.0.0.1:8081</span></div>
+          </div>
+          <div class="node-restart-flag" id="rf-llm">● Restart required to apply config</div>
+          <div class="node-controls">
+            <button class="btn btn-sage btn-xs" data-svc="llm" data-act="start">Start</button>
+            <button class="btn btn-xs" data-svc="llm" data-act="restart">Restart</button>
+            <button class="btn btn-danger btn-xs" data-svc="llm" data-act="stop">Stop</button>
+          </div>
+        </div>
+
+        <!-- BOTTOM-RIGHT NODE: Emotion Engine -->
+        <div class="topo-node node-br" data-node="emotion" id="node-emotion">
+          <div class="node-head">
+            <div class="node-title-wrap">
+              <span class="led" id="led-emotion"></span>
+              <span class="node-title">Emotion Engine</span>
+            </div>
+            <span class="node-status-text" id="st-emotion">Stopped</span>
+          </div>
+          <div class="spec-list">
+            <div class="spec-row"><span class="spec-k">CAMERA FACE</span><span class="spec-v" id="sp-emo-face">Enabled</span></div>
+            <div class="spec-row"><span class="spec-k">COMPUTE</span><span class="spec-v" id="sp-emo-dev">Local GPU</span></div>
+            <div class="spec-row"><span class="spec-k">PORT</span><span class="spec-v" id="sp-emo-port">127.0.0.1:8766</span></div>
+          </div>
+          <div class="node-restart-flag" id="rf-emotion">● Restart required to apply config</div>
+          <div class="node-controls">
+            <button class="btn btn-sage btn-xs" data-svc="emotion" data-act="start">Start</button>
+            <button class="btn btn-xs" data-svc="emotion" data-act="restart">Restart</button>
+            <button class="btn btn-danger btn-xs" data-svc="emotion" data-act="stop">Stop</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bottom Deck: Radial Telemetry + Live Console -->
+      <div class="core-deck">
+        <div class="telemetry-stack">
+          <!-- GPU VRAM Radial + Sparkline -->
+          <div class="glass gauge-card">
+            <div class="radial-wrap">
+              <svg viewBox="0 0 92 92">
+                <defs>
+                  <linearGradient id="grad-gpu" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stop-color="#ffb534" />
+                    <stop offset="100%" stop-color="#ff6b42" />
+                  </linearGradient>
+                </defs>
+                <circle class="radial-track" cx="46" cy="46" r="38" />
+                <circle class="radial-fill" id="arc-gpu" cx="46" cy="46" r="38" stroke="url(#grad-gpu)" stroke-dasharray="238.76" stroke-dashoffset="238.76" />
+              </svg>
+              <div class="radial-center">
+                <span class="radial-pct" id="pct-gpu">--%</span>
+                <span class="radial-unit">VRAM</span>
+              </div>
+            </div>
+            <div class="gauge-info">
+              <div class="gauge-head">
+                <span class="gauge-label">GPU Memory</span>
+                <span class="gauge-stat" id="val-gpu">-- / -- GB</span>
+              </div>
+              <svg class="sparkline" viewBox="0 0 180 38" preserveAspectRatio="none">
+                <defs>
+                  <linearGradient id="spark-gpu-fill" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="#ff8f52" stop-opacity="0.34" />
+                    <stop offset="100%" stop-color="#ff8f52" stop-opacity="0" />
+                  </linearGradient>
+                </defs>
+                <path id="spark-gpu-area" fill="url(#spark-gpu-fill)" d="" />
+                <path id="spark-gpu-line" fill="none" stroke="#ff8f52" stroke-width="1.8" d="" />
+              </svg>
+              <div class="gauge-foot" id="sub-gpu">Detecting GPU…</div>
+            </div>
+          </div>
+
+          <!-- RAM Radial + Sparkline -->
+          <div class="glass gauge-card">
+            <div class="radial-wrap">
+              <svg viewBox="0 0 92 92">
+                <defs>
+                  <linearGradient id="grad-ram" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stop-color="#5cd6ad" />
+                    <stop offset="100%" stop-color="#2f8f6f" />
+                  </linearGradient>
+                </defs>
+                <circle class="radial-track" cx="46" cy="46" r="38" />
+                <circle class="radial-fill" id="arc-ram" cx="46" cy="46" r="38" stroke="url(#grad-ram)" stroke-dasharray="238.76" stroke-dashoffset="238.76" />
+              </svg>
+              <div class="radial-center">
+                <span class="radial-pct" id="pct-ram">--%</span>
+                <span class="radial-unit">RAM</span>
+              </div>
+            </div>
+            <div class="gauge-info">
+              <div class="gauge-head">
+                <span class="gauge-label">System Memory</span>
+                <span class="gauge-stat" id="val-ram">-- / -- GB</span>
+              </div>
+              <svg class="sparkline" viewBox="0 0 180 38" preserveAspectRatio="none">
+                <defs>
+                  <linearGradient id="spark-ram-fill" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="#44c496" stop-opacity="0.32" />
+                    <stop offset="100%" stop-color="#44c496" stop-opacity="0" />
+                  </linearGradient>
+                </defs>
+                <path id="spark-ram-area" fill="url(#spark-ram-fill)" d="" />
+                <path id="spark-ram-line" fill="none" stroke="#44c496" stroke-width="1.8" d="" />
+              </svg>
+              <div class="gauge-foot" id="sub-ram">Python runtime</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Live Console -->
+        <div class="glass console-card">
+          <div class="console-top">
+            <div>
+              <div class="group-title" style="margin:0;">Live Engine Stream</div>
+              <div style="font-size:11.5px; color:var(--ink-muted); margin-top:2px;">User speech and chat messages are never written to logs.</div>
+            </div>
+            <div class="console-tabs" id="log-tabs">
+              <button class="console-tab active" data-log="companion">companion</button>
+              <button class="console-tab" data-log="llm">llm</button>
+              <button class="console-tab" data-log="emotion">emotion</button>
+              <button class="console-tab" data-log="control">control</button>
+            </div>
+          </div>
+          <div class="log-box" id="log-box">Waiting for service output…</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: PAIRING -->
+    <section class="panel" id="tab-pairing">
+      <div class="section-head">
+        <div>
+          <h1 class="section-title">Pair Your Phone</h1>
+          <p class="section-sub">Connect the Solace app securely from any Wi-Fi or mobile network using Tailscale.</p>
+        </div>
+        <div style="display:flex; align-items:center; gap:8px;">
+          <span class="led" id="ts-led"></span>
+          <span class="node-status-text" id="ts-status-text">Checking</span>
+        </div>
+      </div>
+
+      <div class="pairing-grid">
+        <div class="glass glass-pad" style="display:flex; flex-direction:column; gap:18px; justify-content:space-between;">
+          <!-- Dynamic state view: either calm Ready-to-Pair instructions OR guided first-time Tailscale setup -->
+          <div id="pairing-ready-box" style="display:flex; flex-direction:column; gap:16px;">
+            <div>
+              <div class="group-title" style="margin:0 0 8px;">How to Connect</div>
+              <ol style="margin:0; padding-left:18px; display:flex; flex-direction:column; gap:8px; font-size:13.5px; color:var(--ink-soft); line-height:1.45;">
+                <li>Make sure <strong style="color:var(--ink);">Tailscale</strong> is turned on in your phone.</li>
+                <li>Open <strong style="color:var(--ink);">Solace &rarr; Chat &rarr; Connection</strong>.</li>
+                <li>Tap <strong style="color:var(--ink);">Scan QR</strong> and point at the code on the right &mdash; or copy the link below.</li>
+              </ol>
+            </div>
+
+            <div>
+              <div class="spec-k" style="margin-bottom:6px;">SERVER ADDRESS</div>
+              <div class="copy-bar">
+                <span class="copy-val" id="ts-https-url">Waiting for Tailscale…</span>
+                <button class="btn btn-xs" id="btn-copy-https">Copy Link</button>
+              </div>
+            </div>
+
+            <div style="font-size:12px; color:var(--ink-muted); line-height:1.45;" id="pairing-mode-note">
+              Your server runs privately inside your Tailscale network &mdash; never exposed to the public internet. Use <strong>Wake Solace / Sleep All</strong> on the <strong>Core</strong> tab to turn the server on or off.
+            </div>
+          </div>
+
+          <!-- Shown ONLY to new users whose Tailscale isn't ready yet -->
+          <div id="pairing-setup-box" style="display:none; flex-direction:column; gap:14px;">
+            <div>
+              <div class="group-title" style="margin:0 0 6px; color:var(--amber);" id="ts-setup-kicker">FIRST-TIME SETUP</div>
+              <div style="font-size:16px; font-weight:800;" id="ts-setup-title">Set up Tailscale for private phone access</div>
+              <p style="margin:6px 0 0; font-size:13px; color:var(--ink-soft); line-height:1.5;" id="ts-setup-intro">
+                Solace uses <strong>Tailscale</strong> (a free, private VPN) so your phone can securely reach this PC from any network without opening router ports.
+              </p>
+            </div>
+
+            <ol id="ts-setup-steps" style="margin:0; padding-left:18px; display:flex; flex-direction:column; gap:9px; font-size:13px; color:var(--ink-soft); line-height:1.5;"></ol>
+
+            <div id="ts-setup-action-wrap" style="display:none; gap:10px; align-items:center;">
+              <button class="btn btn-jelly" id="btn-ts-enable">Finish HTTPS Setup</button>
+              <span style="font-size:12px; color:var(--ink-muted);">One-time setup &mdash; remembered automatically after this.</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="glass glass-pad qr-stage">
+          <div class="group-title" style="margin:0;">Scan in Solace App</div>
+          <div class="qr-scanner-frame" id="qr-frame">
+            <span class="qr-corner tl"></span>
+            <span class="qr-corner tr"></span>
+            <span class="qr-corner bl"></span>
+            <span class="qr-corner br"></span>
+            <span class="qr-scan-beam"></span>
+            <div id="qr-slot" style="width:100%; height:100%; display:grid; place-items:center; font-size:12px; color:#776c5d; font-weight:700; padding:16px;">
+              QR appears once Tailscale is ready
+            </div>
+          </div>
+          <div style="font-size:12.5px; color:var(--ink-soft); max-width:270px; line-height:1.45;" id="qr-caption">
+            Open <strong>Solace &rarr; Chat &rarr; Connection &rarr; Scan QR</strong> to connect automatically.
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: LIVE PRIVACY -->
+    <section class="panel" id="tab-privacy">
+      <div class="section-head">
+        <div>
+          <h1 class="section-title">Live Privacy &amp; Consent</h1>
+          <p class="section-sub">Real-time consent rings and memory-flush verification. Zero text, audio, or PII ever displayed.</p>
+        </div>
+        <div style="display:flex; align-items:center; gap:8px;">
+          <span class="led" id="priv-led"></span>
+          <span class="node-status-text" id="priv-status-text">Companion Offline</span>
+        </div>
+      </div>
+
+      <div class="glass privacy-strip">
+        <div style="font-size:13px; color:var(--ink-soft); line-height:1.45;">
+          <strong style="color:var(--ink);">Loopback-Only Telemetry:</strong>
+          Reads strictly from <code style="font-family:var(--font-mono);">127.0.0.1/internal/consent_monitor</code>. Tailscale and proxy requests are hard-refused with HTTP 403.
+        </div>
+        <div style="font-family:var(--font-mono); font-size:12px; font-weight:700; color:var(--sage); white-space:nowrap;" id="priv-active-count">0 ACTIVE SESSIONS</div>
+      </div>
+
+      <div class="privacy-grid">
+        <div class="glass glass-pad" style="display:flex; flex-direction:column; gap:14px;">
+          <div class="group-title" style="margin:0;">Active Consent Rings</div>
+          <div id="consent-rings-box" style="display:flex; flex-direction:column; gap:12px;">
+            <div style="font-size:13px; color:var(--ink-muted); padding:16px 0;">No phone connected. Connect Solace to see live 4-arc consent telemetry.</div>
+          </div>
+        </div>
+
+        <div class="glass glass-pad" style="display:flex; flex-direction:column; gap:12px;">
+          <div class="group-title" style="margin:0;">Enforcement Stream</div>
+          <div class="event-stream" id="consent-events-list">
+            <div style="font-size:13px; color:var(--ink-muted); padding:16px 0;">Toggle permissions in the mobile app to watch real-time enforcement and RAM flushes here.</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: CONFIGURE -->
+    <section class="panel" id="tab-config">
+      <div class="section-head">
+        <div>
+          <h1 class="section-title">Models &amp; Configuration</h1>
+          <p class="section-sub">Swap weights, voices, or hosting mode. Running engines prompt before restarting.</p>
+        </div>
+        <div style="display:flex; gap:10px;">
+          <button class="btn" id="btn-export-cfg">Export JSON</button>
+          <button class="btn" id="btn-reset-cfg">Auto-Detect</button>
+          <button class="btn btn-jelly" id="btn-save-cfg">Save Changes</button>
+        </div>
+      </div>
+
+      <form id="config-form" class="config-columns">
+        <!-- LLM -->
+        <div class="glass glass-pad">
+          <div class="group-title">Language Model (llama.cpp)</div>
+          <div class="form-rows">
+            <div class="field full">
+              <div class="switch-row">
+                <div>
+                  <div class="switch-title">Use Local llama.cpp Server</div>
+                  <div class="switch-sub">Serves local GGUF weights over 127.0.0.1</div>
+                </div>
+                <input type="checkbox" class="jelly-switch" name="llm_use_llamacpp" />
+              </div>
+            </div>
+            <div class="field full">
+              <label>GGUF Weights</label>
+              <select name="llm_model_file" id="cfg-gguf-select"></select>
+            </div>
+            <div class="field full">
+              <label>llama-server Backend</label>
+              <select name="llama_server_exe" id="cfg-llama-select"></select>
+            </div>
+            <div class="field full">
+              <label>LLM Models Directory</label>
+              <input type="text" name="llm_models_dir" />
+            </div>
+            <div class="field">
+              <label>GPU Layers (-ngl)</label>
+              <input type="number" name="llama_ngl" min="0" max="999" />
+            </div>
+            <div class="field">
+              <label>Context Window (-c)</label>
+              <input type="number" name="llama_ctx" min="512" max="32768" step="512" />
+            </div>
+            <div class="field">
+              <label>LLM Port</label>
+              <input type="number" name="llm_port" min="1024" max="65535" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Speech & Voice -->
+        <div class="glass glass-pad">
+          <div class="group-title">Speech &amp; Voice (STT / TTS)</div>
+          <div class="form-rows">
+            <div class="field">
+              <label>Whisper STT Model</label>
+              <select name="stt_model" id="cfg-stt-select"></select>
+            </div>
+            <div class="field">
+              <label>TTS Voice Engine</label>
+              <select name="tts_engine" id="cfg-tts-select"></select>
+            </div>
+            <div class="field full">
+              <div class="switch-row">
+                <div>
+                  <div class="switch-title">Strict Local-Only TTS</div>
+                  <div class="switch-sub">Blocks any cloud voice fallback</div>
+                </div>
+                <input type="checkbox" class="jelly-switch" name="tts_local_only" />
+              </div>
+            </div>
+            <div class="field full">
+              <label>Kokoro TTS Directory</label>
+              <input type="text" name="kokoro_dir" />
+            </div>
+            <div class="field">
+              <label>Phone Offline Whisper Dir</label>
+              <input type="text" name="phone_stt_dir" />
+            </div>
+            <div class="field">
+              <label>Phone Offline Face Dir</label>
+              <input type="text" name="phone_face_dir" />
+            </div>
+            <div class="field">
+              <label>TTS Threads</label>
+              <input type="number" name="tts_threads" min="1" max="32" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Emotion -->
+        <div class="glass glass-pad">
+          <div class="group-title">Emotion Engine</div>
+          <div class="form-rows">
+            <div class="field full">
+              <div class="switch-row">
+                <div>
+                  <div class="switch-title">Enable Emotion Service</div>
+                  <div class="switch-sub">Voice &amp; text affect cues for opted-in users</div>
+                </div>
+                <input type="checkbox" class="jelly-switch" name="emotion_enabled" />
+              </div>
+            </div>
+            <div class="field full">
+              <div class="switch-row">
+                <div>
+                  <div class="switch-title">Enable Server Face Model</div>
+                  <div class="switch-sub">Switch off to save ~1.2 GB VRAM</div>
+                </div>
+                <input type="checkbox" class="jelly-switch" name="emotion_face_enabled" />
+              </div>
+            </div>
+            <div class="field full">
+              <label>Emotion Python Executable</label>
+              <input type="text" name="emotion_python" />
+            </div>
+            <div class="field">
+              <label>Emotion Models Dir</label>
+              <input type="text" name="emotion_models_dir" />
+            </div>
+            <div class="field">
+              <label>Emotion Port</label>
+              <input type="number" name="emotion_port" min="1024" max="65535" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Hosting & Auth -->
+        <div class="glass glass-pad">
+          <div class="group-title">Hosting &amp; Access</div>
+          <div class="form-rows">
+            <div class="field">
+              <label>Deployment Mode</label>
+              <select name="deployment_mode">
+                <option value="personal">Personal Self-Hosted</option>
+                <option value="organization">Organization / Clinic Group</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Display Name (Live — no restart)</label>
+              <input type="text" name="organization_name" />
+            </div>
+            <div class="field full">
+              <label>Authentication Mode</label>
+              <select name="auth_mode" id="cfg-auth-select"></select>
+            </div>
+            <!-- Shown in Single-User Personal mode -->
+            <div class="field full" id="cfg-single-user-wrap" style="display:none;">
+              <div class="switch-row">
+                <div>
+                  <div class="switch-title">256-Bit QR Pairing Key</div>
+                  <div class="switch-sub" id="cfg-key-hint">Auto-generated · no Firebase account required</div>
+                </div>
+                <button type="button" class="btn btn-xs" id="btn-rotate-key">Rotate Key</button>
+              </div>
+            </div>
+            <!-- Shown in Multi-User Firebase / Emulator modes -->
+            <div class="field" id="cfg-fb-project-wrap">
+              <label>Firebase Project ID</label>
+              <input type="text" name="firebase_project_id" />
+            </div>
+            <div class="field">
+              <label>Companion Port</label>
+              <input type="number" name="companion_port" min="1024" max="65535" />
+            </div>
+            <div class="field full" id="cfg-fb-revoked-wrap">
+              <div class="switch-row">
+                <div>
+                  <div class="switch-title">Firebase Token Revocation Check</div>
+                  <div class="switch-sub">Requires GCP service account (GOOGLE_APPLICATION_CREDENTIALS). Leave off for self-hosting.</div>
+                </div>
+                <input type="checkbox" class="jelly-switch" name="firebase_check_revoked" />
+              </div>
+            </div>
+            <div class="field full" id="cfg-fb-emu-wrap">
+              <label>Emulator Host (Dev Mode Only)</label>
+              <input type="text" name="firebase_emulator_host" />
+            </div>
+          </div>
+        </div>
+      </form>
+    </section>
+
+    <!-- TAB 5: INTERACTIVE VISUAL GUIDE -->
+    <section class="panel" id="tab-guide">
+      <div class="section-head">
+        <div>
+          <h1 class="section-title">Interactive Setup Walkthrough</h1>
+          <p class="section-sub">Click each step to preview the exact action on your phone.</p>
+        </div>
+        <div class="console-tabs" id="guide-mode-tabs">
+          <button class="console-tab active" data-audience="personal">Personal Host</button>
+          <button class="console-tab" data-audience="organization">Organization Host</button>
+        </div>
+      </div>
+
+      <!-- Live Host Readiness Progress Panel -->
+      <div class="glass glass-pad" style="display:flex; flex-direction:column; gap:14px;">
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:12px;">
+          <div class="group-title" style="margin:0;">Live Host Readiness</div>
+          <span class="node-status-text ok" id="guide-ready-summary">Checking…</span>
+        </div>
+        <div class="readiness-bar-track">
+          <div class="readiness-bar-fill" id="guide-ready-bar" style="width:0%"></div>
+        </div>
+        <div class="checks-strip" id="setup-checks-grid"></div>
+      </div>
+
+      <!-- Split Interactive Walkthrough + Live Mini Phone Preview (dynamically tailored per mode) -->
+      <div class="walkthrough-split">
+        <div class="step-nav-list" id="walkthrough-steps"></div>
+
+        <div class="glass phone-stage">
+          <div class="group-title" style="margin:0;" id="phone-preview-caption">STEP 01</div>
+          <div class="phone-bezel">
+            <div class="phone-notch"></div>
+            <div class="phone-screen" id="phone-screen"></div>
+          </div>
+          <div style="font-size:12px; color:var(--ink-soft); text-align:center; max-width:290px;" id="guide-audience-tip"></div>
+        </div>
+      </div>
+
+      <!-- Compact Troubleshooting -->
+      <div class="faq-grid">
+        <details class="faq">
+          <summary>Phone blocks Tailscale IP or non-HTTPS address</summary>
+          <p>Solace requires TLS for all remote connections. Enable MagicDNS &amp; HTTPS Certificates in Tailscale Admin, then use <code style="font-family:var(--font-mono);">https://&lt;machine&gt;.ts.net</code> on port <strong>443</strong> via Tailscale Serve.</p>
+        </details>
+        <details class="faq">
+          <summary>HTTP 503 ("Firebase project ID not configured")</summary>
+          <p>Set <strong>Firebase Project ID</strong> in Configure (auto-read when <code style="font-family:var(--font-mono);">google-services.json</code> exists), save, and restart Companion Gateway.</p>
+        </details>
+        <details class="faq">
+          <summary>Tight GPU VRAM when running all 3 engines</summary>
+          <p>Disable <strong>Server Face Model</strong> in Configure (saves ~1.2 GB VRAM) or lower LLM GPU offload layers (<code style="font-family:var(--font-mono);">-ngl</code>) from 99 to 24.</p>
+        </details>
+        <details class="faq">
+          <summary>Hosting for a clinic, lab, or wellness group</summary>
+          <p>Switch to <strong>Organization / Clinic Group</strong>, share only this node via Tailscale ACLs, and distribute the HTTPS URL or QR. Each user signs into their own Firebase account with private on-device journals.</p>
+        </details>
+      </div>
+    </section>
+  </div>
+
+  <!-- Smart Restart Confirmation Modal -->
+  <div class="modal-backdrop" id="restart-modal" role="dialog" aria-modal="true" aria-labelledby="restart-modal-title">
+    <div class="glass modal-card">
+      <div class="group-title" style="margin:0; color:var(--amber);">Restart Required</div>
+      <h2 style="margin:0; font-size:19px; font-weight:800; letter-spacing:-0.02em;" id="restart-modal-title">Apply changes to running engines?</h2>
+      <p style="margin:0; font-size:13px; color:var(--ink-soft); line-height:1.5;" id="restart-modal-body"></p>
+      <div class="modal-targets" id="restart-modal-services"></div>
+      <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:4px;">
+        <button class="btn" id="btn-modal-later">Save Only (Restart Later)</button>
+        <button class="btn btn-jelly" id="btn-modal-restart">Restart Affected Now</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="/static/solace-canvas.js"></script>
+  <script src="/static/app.js"></script>
+</body>
+</html>

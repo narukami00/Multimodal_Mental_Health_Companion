@@ -29,6 +29,8 @@ android/**/GeneratedPluginRegistrant.java
 .env.*
 !.env.example
 firebase_options.dart
+mobile_application/android/app/google-services.json
+solace_control/config.json
 
 # Test and tool output
 *.log
@@ -45,6 +47,7 @@ dataset_samples/
 !mobile_application/android/app/src/main/res/mipmap*/**
 !mobile_application/web/icons/**
 !mobile_application/web/favicon.png
+!solace_control/static/solace-mark.png
 
 # Feature specifications
 docs/specifications/
@@ -75,6 +78,13 @@ html_refs/
 # Working notes: no markdown in the repo except README files
 *.md
 !README.md
+
+# This machine's map of data, models and backups (paths are machine-specific)
+/LOCAL_MAP.txt
+
+# JVM crash dumps that Gradle leaves in the working directory
+hs_err_pid*.log
+replay_pid*.log
 
 # Literature-review working corpus and the local spec document
 /data/

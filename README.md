@@ -1,6 +1,6 @@
 # Solace
 
-**A local-first self-care journal for Android, with an optional voice companion and consent-gated emotion estimation.**
+**A privacy-aware self-care companion for Android, with multimodal emotion estimation.**
 
 [![Solace CI](https://github.com/narukami00/Multimodal_Mental_Health_Companion/actions/workflows/ci.yml/badge.svg)](https://github.com/narukami00/Multimodal_Mental_Health_Companion/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
@@ -72,9 +72,10 @@ it.
 
 | Component | Path | Role |
 |---|---|---|
-| Mobile app | [`mobile_application/`](mobile_application) | Flutter app with a Kotlin layer for audio, CameraX, Android Keystore, usage access and the widget. Local-first and encrypted at rest (AES-GCM, key in the Keystore). |
+| Mobile app | [`mobile_application/`](mobile_application) | Flutter app with a Kotlin layer for audio, CameraX, Android Keystore, usage access and the widget. Works offline and is encrypted at rest (AES-GCM, key in the Keystore). |
 | Companion server | [`companion_server/`](companion_server) | FastAPI and WebSockets. Firebase ID-token verification with owner-bound session leases, the voice pipeline, memory, priority LLM gate, safety gate. |
-| Emotion server | [`emotion_server/`](emotion_server) | Loopback-only FastAPI sidecar. Audio, text and face features, fusion heads, per-pattern calibration, per-user baseline and cue builder. Model artefacts are verified by SHA-256. |
+| Emotion server | [`emotion_server/`](emotion_server) | Loopback-only FastAPI sidecar. Audio, text and face features, fusion heads, per-pattern calibration and cue builder. Model artefacts are verified by SHA-256 and described by a model card. |
+| Emotion training | [`emotion_training/`](emotion_training) | Everything that produces the emotion model: dataset build, feature extraction, training, evaluation, export to the server. Data and weights stay outside git. |
 | Release tooling | [`scripts/`](scripts) | One-command, model-free verification of all suites (`verify_release.py`) and data validation scripts. |
 
 The app never depends on the servers. The companion talks to the emotion server only over loopback, with a 0.8 s
@@ -82,33 +83,40 @@ budget per turn and a circuit breaker, so any failure there simply means "no cue
 
 ## The emotion engine
 
-The deployed model is deliberately small: frozen pretrained encoders and a light fusion network trained on top.
+The deployed model, **emotion-v1**, is deliberately small: frozen pretrained encoders and a light fusion network
+trained on top.
 
 - **Data.** A frozen, checksummed release of 55,485 clips from CMU-MOSEI, IEMOCAP, CREMA-D, RAVDESS and MELD, with media
   QC, a corrected MOSEI label alignment, a leakage audit (person- and video-disjoint splits, duplicate removal) and a
-  datasheet. MELD is held out as a test set that no training step reads.
+  datasheet. Training uses 44,148 clips: the train/validation rows of all five corpora, with MELD at half loss weight
+  and MOSEI's soft emotion labels. The test splits (including MELD test) are never trained or tuned on.
 - **Features.** WavLM-Large and the Whisper-small encoder for audio (10,752-d), the EmbeddingGemma 2 text tower
   (3,072-d), and YuNet + EfficientNet-B0 + MediaPipe for the face (1,400-d).
 - **Model.** Modality-masked projections and a fusion layer with three heads: 7 emotion classes, valence and arousal.
-  Trained with modality dropout on 33,066 labelled clips, 5 seeds averaged.
-- **Calibration.** One temperature per available-modality pattern; ECE falls from 0.11–0.31 to 0.04–0.10. The engine
-  abstains on neutral, uncertain and face-only turns, and the companion only ever receives a valence-based mood word.
+  Trained with modality dropout, 5 seeds averaged. Normalisation is learned both with and without each speaker's
+  average, so the model is served without a per-user baseline (which, in testing, also absorbed lasting moods).
+- **Calibration.** One temperature per available-modality pattern. The engine abstains on neutral, uncertain and
+  face-only turns, and the companion only ever receives a valence-based mood word.
 
-| Evaluation | Setting | 7-class macro-F1 |
-|---|---|---|
-| Person-grouped out-of-fold | RAVDESS (audio + face) | 0.85 |
-| | CREMA-D (audio + face) | 0.73 |
-| | IEMOCAP (audio + text + face) | 0.59 |
-| | CMU-MOSEI (audio + text + face) | 0.31 |
-| Pre-registered held-out test | MELD, default normalisation | 0.27 |
-| | MELD, label-free domain normalisation | 0.32 |
+Test splits, scored exactly as served (7-class macro-F1 unless noted):
 
-The model works well on the clean, single-speaker speech it was trained on and much less well on sitcom dialogue with a
-laughter track, overlapping speakers and off-speaker faces (MELD). We report that result as it is; the MELD metrics
-per modality pattern, with confidence intervals and the evaluation notes, are in
-[`emotion_server/evaluation/`](emotion_server/evaluation). Trained weights and datasets are not distributed: several
-corpora are research-only, so the heads are research artefacts. See [`emotion_server/README.md`](emotion_server/README.md)
-for the asset list and checksums.
+| Test set | Macro-F1 |
+|---|---|
+| RAVDESS, audio + face | 0.91 |
+| CREMA-D, audio + face | 0.84 |
+| IEMOCAP session 5, audio + text + face | 0.55 |
+| CMU-MOSEI, audio + text + face | 0.30 |
+| MELD, audio + text + face | 0.42 |
+| CMU-MOSEI valence (3 classes) | 0.68 |
+| MELD valence (3 classes) | 0.67 |
+
+Person-grouped out-of-fold scores agree (0.89 RAVDESS, 0.84 CREMA-D, 0.61 IEMOCAP, 0.32 MOSEI, with face). The model
+works well on clean, single-speaker speech and much less well on sitcom dialogue (MELD) and in-the-wild monologues
+(MOSEI), so the app treats its output as a hedged hint the person can correct. The training code is in
+[`emotion_training/`](emotion_training); MELD details are in [`emotion_server/evaluation/`](emotion_server/evaluation).
+Trained weights and datasets are not in git: several corpora are research-only, so the heads are non-commercial
+research artefacts. See [`emotion_server/README.md`](emotion_server/README.md) for the asset list, checksums and model
+card.
 
 ## Repository layout
 
@@ -117,6 +125,7 @@ for the asset list and checksums.
 ├── mobile_application/     Flutter app (lib/features, lib/domain, lib/core) and Android/Kotlin layer
 ├── companion_server/       FastAPI companion: auth, sessions, VAD, STT, LLM gate, memory, safety, TTS
 ├── emotion_server/         Emotion API, engine, fusion heads, cue builder, asset checker, MELD results
+├── emotion_training/       dataset_build/ (frozen release) and pipeline/ (features, training, evaluation, export)
 ├── scripts/                verify_release.py and data validation tools
 ├── publication/            Release notes and evaluation planning
 ├── docker-compose.yml      Hardened two-service stack (mock models by default)
@@ -183,9 +192,9 @@ python scripts/verify_release.py
 | Suite | Result |
 |---|---|
 | `flutter analyze` | 0 issues |
-| Flutter unit and widget tests | 1,657 passed, 2 skipped |
-| Companion server (auth, sessions, memory, safety, turn detection, journal API, LLM streaming) | 151 passed |
-| Emotion server cue rules | 23 passed |
+| Flutter unit and widget tests | 1,743 passed, 2 skipped |
+| Companion server, every model-free suite (auth, sessions, memory, safety, turn detection, journal API, LLM, TTS text, video socket) | 363 passed |
+| Emotion server (cue rules, pooling, face read, API bounds; mock engine) | 55 passed |
 
 GitHub Actions runs four jobs on every push to `main`: the companion tests and memory benchmark, the emotion tests with
 a mock API boot, Flutter analysis and tests, and a Docker Compose smoke test that waits for both health checks.
@@ -205,7 +214,7 @@ a mock API boot, Flutter analysis and tests, and a Docker Compose smoke test tha
 ## Status and roadmap
 
 Solace has been developed over the 2026 autumn semester as a system development project. It currently stands at more
-than 350 commits, with a working app, both servers, a frozen dataset release and a full test and CI setup.
+than 380 commits, with a working app, both servers, a frozen dataset release and a full test and CI setup.
 
 Next steps:
 
@@ -213,7 +222,7 @@ Next steps:
 - Naturalistic and Bangla speech data, so the emotion model can be evaluated and adapted for local users.
 - A Bangla interface.
 - Smaller audio and text emotion models that can run on mid-range phones.
-- An omni-model research track (code in progress) that could replace the current engine behind the same API.
+- An omni model (audio, video and text in one network) that could replace the current engine behind the same API.
 - Shared session state and rate limiting for multi-replica deployment.
 
 ## Team

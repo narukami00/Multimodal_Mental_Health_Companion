@@ -12,8 +12,15 @@ abstract final class ReminderLapsePolicy {
   /// Whole days since [lastCheckIn], or null when there has never been one.
   static int? daysSince(DateTime? lastCheckIn, {DateTime? now}) {
     if (lastCheckIn == null) return null;
-    final today = dateOnly(now ?? DateTime.now());
-    return today.difference(dateOnly(lastCheckIn)).inDays;
+    return calendarDaysBetween(lastCheckIn, now ?? DateTime.now());
+  }
+
+  /// The last sign that someone was around: the later of their last check-in and the last time the app was in use.
+  /// Null only when there is neither.
+  static DateTime? lastPresence(DateTime? lastCheckIn, DateTime? lastActive) {
+    if (lastCheckIn == null) return lastActive;
+    if (lastActive == null) return lastCheckIn;
+    return lastActive.isAfter(lastCheckIn) ? lastActive : lastCheckIn;
   }
 
   /// Whether the reminder should be paused.
@@ -29,8 +36,7 @@ abstract final class ReminderLapsePolicy {
   /// chose would be dishonest.
   static String? lapseMessage(int? daysSinceLastCheckIn) {
     if (!shouldPauseReminder(daysSinceLastCheckIn)) return null;
-    return 'No catch-up needed. One word is enough. '
-        'Your reminder is paused until you turn it back on.';
+    return 'No catch-up needed. Reminder paused until you turn it back on.';
   }
 
   /// Whether to show that line now.

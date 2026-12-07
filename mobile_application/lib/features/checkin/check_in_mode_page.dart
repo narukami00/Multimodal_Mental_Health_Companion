@@ -32,162 +32,162 @@ class CheckInModePage extends StatelessWidget {
       backgroundColor: Colors.transparent,
       body: ClipRect(
         child: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [
-              Color(0xFFFDF8EC),
-              Color(0xFFFBF3E4),
-              Color(0xFFFBEFE3),
-            ],
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [Color(0xFFFDF8EC), Color(0xFFFBF3E4), Color(0xFFFBEFE3)],
+            ),
           ),
-        ),
-        child: Stack(
-          clipBehavior: Clip.hardEdge,
-          children: [
-            Positioned(
-              top: -90,
-              right: -80,
-              child: IgnorePointer(
-                child: Container(
-                  width: 280,
-                  height: 280,
-                  decoration: const BoxDecoration(
-                    shape: BoxShape.circle,
-                    gradient: RadialGradient(
-                      colors: [
-                        Color(0x56FFB534),
-                        Color(0x00FFB534),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            Positioned(
-              bottom: -100,
-              left: -90,
-              child: IgnorePointer(
-                child: Container(
-                  width: 300,
-                  height: 300,
-                  decoration: const BoxDecoration(
-                    shape: BoxShape.circle,
-                    gradient: RadialGradient(
-                      colors: [
-                        Color(0x42FF7F50),
-                        Color(0x00FF7F50),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 368),
-                child: SafeArea(
-                  child: ListView(
-                padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
-                children: [
-                  const Align(alignment: Alignment.centerLeft, child: PageBackButton()),
-                  const SizedBox(height: 14),
-                  const Text(
-                    'How would you like\nto check in?',
-                    style: TextStyle(
-                      fontSize: 30,
-                      height: 1.12,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: -0.8,
-                      color: Color(0xFF3A3125),
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  const Text(
-                    'Whatever feels easiest right now is the right one.',
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                      color: Color(0xFF8A7A61),
-                      height: 1.45,
-                    ),
-                  ),
-                  const SizedBox(height: 22),
-                  _Enter(
-                    index: 0,
-                    child: _ModeTile(
-                      kind: CheckInKind.text,
-                      title: 'Text',
-                      description: "Type how you're feeling",
-                      onTap: () => _openText(context),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  _Enter(
-                    index: 1,
-                    child: _ModeTile(
-                      kind: CheckInKind.voice,
-                      title: 'Voice',
-                      description: 'Say it out loud',
-                      onTap: () => _openJournal(context, CaptureMode.voice),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  _Enter(
-                    index: 2,
-                    child: _ModeTile(
-                      kind: CheckInKind.video,
-                      title: 'Video',
-                      description: 'See yourself as you speak',
-                      onTap: () => _openJournal(context, CaptureMode.video),
-                    ),
-                  ),
-                  const SizedBox(height: 26),
-                  Center(
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Text(
-                            'You can switch anytime',
-                            style: TextStyle(
-                              color: Color(0xFFA2947F),
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          Container(
-                            margin: const EdgeInsets.symmetric(horizontal: 8),
-                            width: 4,
-                            height: 4,
-                            decoration: const BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: Color(0xBFFFB534),
-                            ),
-                          ),
-                          const Text(
-                            'nothing is saved until you start',
-                            style: TextStyle(
-                              color: Color(0xFFA2947F),
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ],
+          child: Stack(
+            clipBehavior: Clip.hardEdge,
+            children: [
+              Positioned(
+                top: -90,
+                right: -80,
+                child: IgnorePointer(
+                  child: Container(
+                    width: 280,
+                    height: 280,
+                    decoration: const BoxDecoration(
+                      shape: BoxShape.circle,
+                      gradient: RadialGradient(
+                        colors: [Color(0x56FFB534), Color(0x00FFB534)],
                       ),
                     ),
                   ),
-                  const SizedBox(height: 16),
-                ],
-              ),
-            ),
                 ),
               ),
-          ],
+              Positioned(
+                bottom: -100,
+                left: -90,
+                child: IgnorePointer(
+                  child: Container(
+                    width: 300,
+                    height: 300,
+                    decoration: const BoxDecoration(
+                      shape: BoxShape.circle,
+                      gradient: RadialGradient(
+                        colors: [Color(0x42FF7F50), Color(0x00FF7F50)],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 368),
+                  child: SafeArea(
+                    child: ListView(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 22,
+                        vertical: 12,
+                      ),
+                      children: [
+                        const Align(
+                          alignment: Alignment.centerLeft,
+                          child: PageBackButton(),
+                        ),
+                        const SizedBox(height: 14),
+                        const Text(
+                          'How would you like\nto check in?',
+                          style: TextStyle(
+                            fontSize: 30,
+                            height: 1.12,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: -0.8,
+                            color: Color(0xFF3A3125),
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        const Text(
+                          'Whatever feels easiest is the right one.',
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                            color: Color(0xFF8A7A61),
+                            height: 1.45,
+                          ),
+                        ),
+                        const SizedBox(height: 22),
+                        _Enter(
+                          index: 0,
+                          child: _ModeTile(
+                            kind: CheckInKind.text,
+                            title: 'Text',
+                            description: "Type how you're feeling",
+                            onTap: () => _openText(context),
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        _Enter(
+                          index: 1,
+                          child: _ModeTile(
+                            kind: CheckInKind.voice,
+                            title: 'Voice',
+                            description: 'Say it out loud',
+                            onTap: () =>
+                                _openJournal(context, CaptureMode.voice),
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        _Enter(
+                          index: 2,
+                          child: _ModeTile(
+                            kind: CheckInKind.video,
+                            title: 'Video',
+                            description: 'See yourself as you speak',
+                            onTap: () =>
+                                _openJournal(context, CaptureMode.video),
+                          ),
+                        ),
+                        const SizedBox(height: 26),
+                        Center(
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Text(
+                                  'You can switch anytime',
+                                  style: TextStyle(
+                                    color: Color(0xFFA2947F),
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                Container(
+                                  margin: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                  ),
+                                  width: 4,
+                                  height: 4,
+                                  decoration: const BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    color: Color(0xBFFFB534),
+                                  ),
+                                ),
+                                const Text(
+                                  'nothing is saved until you start',
+                                  style: TextStyle(
+                                    color: Color(0xFFA2947F),
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
-      ),
       ),
     );
   }
@@ -215,7 +215,9 @@ class CheckInModePage extends StatelessWidget {
           sessionController: sessionController,
           safetyController: safetyController,
           profileController: profileController,
-          consentController: consent ?? ConsentController(repository: InMemoryConsentRepository()),
+          consentController:
+              consent ??
+              ConsentController(repository: InMemoryConsentRepository()),
         ),
       ),
     );
@@ -238,7 +240,10 @@ class _Enter extends StatelessWidget {
       curve: Curves.easeOutCubic,
       builder: (context, t, child) => Opacity(
         opacity: 0.35 + 0.65 * t,
-        child: Transform.translate(offset: Offset(0, (1 - t) * 10), child: child),
+        child: Transform.translate(
+          offset: Offset(0, (1 - t) * 10),
+          child: child,
+        ),
       ),
       child: child,
     );
@@ -267,8 +272,16 @@ class _ModeTile extends StatelessWidget {
         color: Colors.white,
         border: Border.all(color: const Color(0x33FFB534), width: 1.2),
         boxShadow: const [
-          BoxShadow(color: Color(0x33B28028), blurRadius: 26, offset: Offset(0, 12)),
-          BoxShadow(color: Color(0x14B28028), blurRadius: 6, offset: Offset(0, 2)),
+          BoxShadow(
+            color: Color(0x33B28028),
+            blurRadius: 26,
+            offset: Offset(0, 12),
+          ),
+          BoxShadow(
+            color: Color(0x14B28028),
+            blurRadius: 6,
+            offset: Offset(0, 2),
+          ),
         ],
       ),
       child: Material(
@@ -280,7 +293,11 @@ class _ModeTile extends StatelessWidget {
             padding: const EdgeInsets.all(10),
             child: Row(
               children: [
-                SizedBox(width: 128, height: double.infinity, child: CheckInArt(kind: kind, radius: 20)),
+                SizedBox(
+                  width: 128,
+                  height: double.infinity,
+                  child: CheckInArt(kind: kind, radius: 20),
+                ),
                 const SizedBox(width: 16),
                 Expanded(
                   child: Column(
@@ -299,7 +316,12 @@ class _ModeTile extends StatelessWidget {
                       const SizedBox(height: 4),
                       Text(
                         description,
-                        style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: Color(0xFF8A7A61), height: 1.3),
+                        style: const TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w600,
+                          color: Color(0xFF8A7A61),
+                          height: 1.3,
+                        ),
                       ),
                     ],
                   ),
@@ -310,9 +332,15 @@ class _ModeTile extends StatelessWidget {
                   margin: const EdgeInsets.only(right: 6),
                   decoration: const BoxDecoration(
                     shape: BoxShape.circle,
-                    gradient: LinearGradient(colors: [Color(0xFFFFB534), Color(0xFFFF8F5A)]),
+                    gradient: LinearGradient(
+                      colors: [Color(0xFFFFB534), Color(0xFFFF8F5A)],
+                    ),
                   ),
-                  child: const Icon(Icons.arrow_forward_rounded, size: 20, color: Colors.white),
+                  child: const Icon(
+                    Icons.arrow_forward_rounded,
+                    size: 20,
+                    color: Colors.white,
+                  ),
                 ),
               ],
             ),

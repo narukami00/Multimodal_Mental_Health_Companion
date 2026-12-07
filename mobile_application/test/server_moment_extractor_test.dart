@@ -101,6 +101,21 @@ void main() {
       }
     });
 
+    test('an empty answer from the server is final: the offline reader is not asked', () async {
+      final extractor = ServerMomentExtractor(requesterProvider: () => (text, context) async => '');
+      final proposal = await extractor.extract(_candidate(_original));
+
+      // The offline reader would have found a sentence here; the server chose to keep nothing.
+      expect(proposal, isNull);
+    });
+
+    test('a question is never accepted as a moment', () {
+      const asked = 'Any ideas for winding down before bed tonight';
+      expect(acceptQuotedMoment(asked, asked), isNull);
+      expect(momentIsQuestion('Can you suggest something fun?'), isTrue);
+      expect(momentIsQuestion('We cooked dinner together and it was lovely.'), isFalse);
+    });
+
     test('a sensitive message yields nothing from either reader', () async {
       final extractor = ServerMomentExtractor(
         requesterProvider: () => (text, context) async => _quote,

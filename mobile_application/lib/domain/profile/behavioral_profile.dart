@@ -5,6 +5,7 @@ import '../../core/models/suggestion_record.dart';
 import '../../core/models/user_profile.dart';
 import '../capacity/capacity_estimator.dart';
 import '../recommendations/recommendation_engine.dart';
+import 'baseline_leanings.dart';
 import 'quiz_bank.dart';
 
 /// Everything the "How Solace decides" page shows, computed once.
@@ -204,7 +205,7 @@ class PreferenceSnapshot {
 
 /// The baseline reflections and what the app does because of them.
 class BaselineSnapshot {
-  const BaselineSnapshot({required this.blocks, required this.preferGentle});
+  const BaselineSnapshot({required this.blocks, required this.preferGentle, this.leanings = const {}});
 
   factory BaselineSnapshot.of(UserProfile profile) {
     return BaselineSnapshot(
@@ -214,6 +215,7 @@ class BaselineSnapshot {
         BaselineBlock.of(QuizBlock.phq9, profile),
       ],
       preferGentle: prefersGentleStart(profile),
+      leanings: BaselineLeanings.of(profile),
     );
   }
 
@@ -223,6 +225,9 @@ class BaselineSnapshot {
   /// Whether the app is offering gentler options first because of these
   /// scores. Deliberately phrased as an effort preference, never a judgement.
   final bool preferGentle;
+
+  /// What the answers bring forward among the first ideas.
+  final Set<BaselineLeaning> leanings;
 
   bool get allAnsweredOrSkipped => blocks.every(
         (block) => block.skipped || block.answeredCount == block.totalCount,

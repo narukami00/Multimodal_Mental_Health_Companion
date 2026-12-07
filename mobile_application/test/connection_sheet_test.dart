@@ -5,10 +5,14 @@ import 'package:solace_mobile/features/chat/connection_sheet.dart';
 import 'package:solace_mobile/services/companion_websocket_service.dart';
 
 Widget _sheet({
+  String initialHost = CompanionServerConfig.defaultTailscaleHttps,
+  int initialPort = CompanionServerConfig.defaultHttpsPort,
   CompanionConnectionStatus status = CompanionConnectionStatus.disconnected,
   bool tts = true,
   void Function(String, int)? onConnect,
   ValueChanged<String>? onVoice,
+  Future<String?> Function()? readClipboard,
+  Future<ParsedServerEndpoint?> Function()? scanQr,
   double keyboard = 0,
   Size size = const Size(360, 640),
   double textScale = 1,
@@ -24,17 +28,19 @@ Widget _sheet({
         body: Align(
           alignment: Alignment.bottomCenter,
           child: ConnectionSheetView(
-            initialHost: CompanionServerConfig.defaultTailscaleIp,
-            initialPort: 8000,
+            initialHost: initialHost,
+            initialPort: initialPort,
             status: status,
             latencyMs: 6,
             ttsEnabled: tts,
-            voiceId: 'af_heart',
+            voiceId: 'af_bella',
             onConnect: onConnect ?? (_, __) {},
             onDisconnect: () {},
             onPing: () {},
             onTtsChanged: (_) {},
             onVoiceChanged: onVoice ?? (_) {},
+            readClipboard: readClipboard,
+            scanQr: scanQr,
           ),
         ),
       ),
@@ -43,29 +49,79 @@ Widget _sheet({
 }
 
 void main() {
-  testWidgets('shows the state, the routes and the voice', (tester) async {
+  test('parseServerPairingInput handles solace:// QR links, HTTPS URLs, and bare ts.net', () {
+    final fromPairing = parseServerPairingInput(
+      'solace://connect?url=https%3A%2F%2Fclinic-host.tail1234.ts.net',
+    );
+    expect(fromPairing, isNotNull);
+    expect(fromPairing!.host, 'https://clinic-host.tail1234.ts.net');
+    expect(fromPairing.port, 443);
+
+    final fromBareTs = parseServerPairingInput('desktop-cdej4vj.tailc05ab0.ts.net');
+    expect(fromBareTs!.host, 'https://desktop-cdej4vj.tailc05ab0.ts.net');
+    expect(fromBareTs.port, 443);
+
+    final fromCustomHttps = parseServerPairingInput('https://solace.campus.edu:8443/');
+    expect(fromCustomHttps!.host, 'https://solace.campus.edu');
+    expect(fromCustomHttps.port, 8443);
+  });
+
+  testWidgets('shows Tailscale HTTPS pairing controls without legacy Route or USB sections', (tester) async {
     await tester.pumpWidget(_sheet(status: CompanionConnectionStatus.connected));
     expect(find.text('Connection'), findsOneWidget);
     expect(find.text('Live · 6 ms'), findsOneWidget);
-    expect(find.text('Tailscale'), findsOneWidget);
-    expect(find.text('Recommended'), findsOneWidget);
+    expect(find.byKey(const ValueKey('connection-scan-qr')), findsOneWidget);
+    expect(find.byKey(const ValueKey('connection-paste-link')), findsOneWidget);
+    expect(find.text('USB cable'), findsNothing);
+    expect(find.text('ROUTE'), findsNothing);
     expect(find.byKey(const ValueKey('connection-disconnect')), findsOneWidget);
     expect(find.byKey(const ValueKey('voice-af_bella')), findsOneWidget);
   });
 
-  testWidgets('a route fills the address, and connecting reports host and port', (tester) async {
+  testWidgets('Scan QR fills Tailscale HTTPS address + port 443 and auto-connects', (tester) async {
     String? host;
     int? port;
-    await tester.pumpWidget(_sheet(onConnect: (h, p) {
-      host = h;
-      port = p;
-    }));
-    await tester.tap(find.byKey(ValueKey('route-${CompanionServerConfig.defaultLanIp}')));
-    await tester.pump();
-    expect(tester.widget<TextField>(find.byKey(const ValueKey('connection-host'))).controller!.text, CompanionServerConfig.defaultLanIp);
+    await tester.pumpWidget(
+      _sheet(
+        scanQr: () async => const ParsedServerEndpoint(
+          host: 'https://campus-solace.tail99.ts.net',
+          port: 443,
+        ),
+        onConnect: (h, p) {
+          host = h;
+          port = p;
+        },
+      ),
+    );
+    await tester.tap(find.byKey(const ValueKey('connection-scan-qr')));
+    await tester.pumpAndSettle();
+    expect(host, 'https://campus-solace.tail99.ts.net');
+    expect(port, 443);
+    expect(
+      tester.widget<TextField>(find.byKey(const ValueKey('connection-host'))).controller!.text,
+      'https://campus-solace.tail99.ts.net',
+    );
+    expect(tester.widget<TextField>(find.byKey(const ValueKey('connection-port'))).controller!.text, '443');
+  });
+
+  testWidgets('Paste link unwraps solace:// URL from clipboard and updates host + port 443', (tester) async {
+    String? host;
+    int? port;
+    await tester.pumpWidget(
+      _sheet(
+        readClipboard: () async => 'solace://connect?url=https%3A%2F%2Fmy-org.tail99.ts.net',
+        onConnect: (h, p) {
+          host = h;
+          port = p;
+        },
+      ),
+    );
+    await tester.tap(find.byKey(const ValueKey('connection-paste-link')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('connection-paste-notice')), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('connection-connect')));
-    expect(host, CompanionServerConfig.defaultLanIp);
-    expect(port, 8000);
+    expect(host, 'https://my-org.tail99.ts.net');
+    expect(port, 443);
   });
 
   testWidgets('a voice can be chosen only when speaking is on', (tester) async {
@@ -90,7 +146,11 @@ void main() {
   testWidgets('the sheet scrolls so the voice section is reachable above the keyboard', (tester) async {
     await tester.pumpWidget(_sheet(keyboard: 300, size: const Size(360, 640)));
     await tester.pump(const Duration(milliseconds: 200));
-    await tester.scrollUntilVisible(find.byKey(const ValueKey('connection-tts')), 80, scrollable: find.byType(Scrollable).first);
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('connection-tts')),
+      80,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.byKey(const ValueKey('connection-tts')), findsOneWidget);
   });
 }

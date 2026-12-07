@@ -73,12 +73,14 @@ class EmotionClient:
         return bool(r and r.get("accepted"))
 
     async def finalize(self, session_id: str, turn_id: str, text: str, use_audio: bool = True, max_audio_wait_ms: int = 500,
-                       face_window: Optional[List[float]] = None, timeout_s: Optional[float] = None) -> Optional[Dict[str, Any]]:
+                       face_window: Optional[List[float]] = None, timeout_s: Optional[float] = None,
+                       use_face: bool = True) -> Optional[Dict[str, Any]]:
         """The service waits at most [max_audio_wait_ms] for the turn's audio features, then answers from the text alone.
-        [face_window] = [t0, t1] on the clock of `frame` calls: the camera frames inside it are pooled into the estimate."""
+        [face_window] = [t0, t1] on the clock of `frame` calls: the camera frames inside it are pooled into the estimate.
+        [use_face] = False tells the emotion service to ignore and purge any cached face vector for this session."""
         body: Dict[str, Any] = {"session_id": session_id, "turn_id": turn_id, "text": text, "use_audio": use_audio,
-                                "max_audio_wait_ms": max_audio_wait_ms}
-        if face_window:
+                                "use_face": bool(use_face), "max_audio_wait_ms": max_audio_wait_ms}
+        if face_window and use_face:
             body["face_window"] = [float(face_window[0]), float(face_window[1])]
         return await self._post("/v1/emotion/finalize", "finalize", timeout=timeout_s, json=body)
 
@@ -111,6 +113,18 @@ class EmotionClient:
         session instead of camera frames. True when it accepted them."""
         r = await self._post("/v1/emotion/face_vector", "face_vector", timeout=3.0, params={"session_id": session_id}, content=raw)
         return bool(r and r.get("accepted"))
+
+    async def face_now(self, session_id: str) -> Optional[Dict[str, Any]]:
+        """The face read of the last 3 s of this session's camera frames: {lv, la, l7, mood, usable_frames}, or None when there
+        are too few usable frames or the service is unavailable. Changes no state on the service."""
+        r = await self._post("/v1/emotion/face_now", "face_now", timeout=0.8, json={"session_id": session_id})
+        return (r or {}).get("face_now") if r else None
+
+    async def face_read(self, raw: bytes) -> Optional[Dict[str, Any]]:
+        """The face read of 1,400 numbers a phone pooled itself from its last few frames: {lv, la, l7, mood}, or None.
+        Droppable (a missed live hint costs nothing) and stateless on the service."""
+        r = await self._post("/v1/emotion/face_read", "face_read", timeout=1.5, droppable=True, content=raw)
+        return (r or {}).get("face_now") if r else None
 
     async def text(self, session_id: str, text: str) -> Optional[Dict[str, Any]]:
         return await self._post("/v1/emotion/text", "text", json={"session_id": session_id, "text": text})

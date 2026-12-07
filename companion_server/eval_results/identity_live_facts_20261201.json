@@ -1,0 +1,96 @@
+{
+ "facts": [
+  "Best friend Tanvir got a job offer in Dhaka",
+  "Computer science undergraduate student",
+  "Likes to switch courses to explore new topics",
+  "Can visualize growth by trying different things"
+ ],
+ "before_all_facts": {
+  "facts": [
+   "Best friend Tanvir got a job offer in Dhaka",
+   "Computer science undergraduate student",
+   "Likes to switch courses to explore new topics",
+   "Can visualize growth by trying different things"
+  ],
+  "runs": [
+   {
+    "raw": "They are a computer science undergraduate who recently secured a job offer in Dhaka and enjoy visualizing growth by trying new courses.",
+    "misattributed": true,
+    "kept": "Best friend Tanvir got a job offer in Dhaka; Computer science undergraduate student; Likes to switch courses to explore new topics; and Can visualize growth by trying different things."
+   },
+   {
+    "raw": "They are a computer science undergraduate who recently secured a job offer in Dhaka and enjoy exploring new courses to visualize growth through various experiences.",
+    "misattributed": true,
+    "kept": "Best friend Tanvir got a job offer in Dhaka; Computer science undergraduate student; Likes to switch courses to explore new topics; and Can visualize growth by trying different things."
+   },
+   {
+    "raw": "They are a computer science undergraduate who recently secured a job offer in Dhaka and enjoy exploring new courses through experimentation.",
+    "misattributed": true,
+    "kept": "Best friend Tanvir got a job offer in Dhaka; Computer science undergraduate student; Likes to switch courses to explore new topics; and Can visualize growth by trying different things."
+   },
+   {
+    "raw": "They are a computer science undergraduate who recently secured a job offer in Dhaka and enjoy exploring new courses through experimentation.",
+    "misattributed": true,
+    "kept": "Best friend Tanvir got a job offer in Dhaka; Computer science undergraduate student; Likes to switch courses to explore new topics; and Can visualize growth by trying different things."
+   },
+   {
+    "raw": "They are a computer science undergraduate who recently secured a job offer in Dhaka while exploring new topics through course switching. Their curiosity drives them to try different paths, and they believe in visualizing growth by experimen",
+    "misattributed": true,
+    "kept": "Best friend Tanvir got a job offer in Dhaka; Computer science undergraduate student; Likes to switch courses to explore new topics; and Can visualize growth by trying different things."
+   },
+   {
+    "raw": "They are a computer science undergraduate student who recently secured a job offer in Dhaka and enjoys exploring new topics by switching courses.",
+    "misattributed": true,
+    "kept": "Best friend Tanvir got a job offer in Dhaka; Computer science undergraduate student; Likes to switch courses to explore new topics; and Can visualize growth by trying different things."
+   },
+   {
+    "raw": "They are a computer science undergraduate who recently secured a job offer in Dhaka and enjoy exploring new topics by switching courses.",
+    "misattributed": true,
+    "kept": "Best friend Tanvir got a job offer in Dhaka; Computer science undergraduate student; Likes to switch courses to explore new topics; and Can visualize growth by trying different things."
+   },
+   {
+    "raw": "They are a computer science undergraduate who recently secured a job offer in Dhaka and enjoy exploring new courses by trying different things.",
+    "misattributed": true,
+    "kept": "Best friend Tanvir got a job offer in Dhaka; Computer science undergraduate student; Likes to switch courses to explore new topics; and Can visualize growth by trying different things."
+   }
+  ],
+  "misattributed_raw": 8
+ },
+ "after_own_facts_only": {
+  "runs": [
+   {
+    "raw": "They are a computer science undergraduate who enjoys switching courses to explore new topics and visualizes growth by trying different things.",
+    "misattributed": false
+   },
+   {
+    "raw": "They are a computer science undergraduate who enjoys switching courses to explore new topics and visualizes growth by trying different things.",
+    "misattributed": false
+   },
+   {
+    "raw": "They are a computer science undergraduate who enjoys switching courses to explore new topics and visualizes growth by trying different things.",
+    "misattributed": false
+   },
+   {
+    "raw": "They are a computer science undergraduate student who enjoys switching courses to explore new topics and visualizes growth by trying different things.",
+    "misattributed": false
+   },
+   {
+    "raw": "They are a computer science undergraduate who enjoys switching courses to explore new topics and visualize growth by trying different things.",
+    "misattributed": false
+   },
+   {
+    "raw": "They are a computer science undergraduate who enjoys switching courses to explore new topics and visualize their growth by trying different things.",
+    "misattributed": false
+   },
+   {
+    "raw": "They are a computer science undergraduate who enjoys switching courses to explore new topics and visualizes growth by trying different things.",
+    "misattributed": false
+   },
+   {
+    "raw": "They are a computer science undergraduate who enjoys switching courses to explore new topics and visualizes growth through trying different things.",
+    "misattributed": false
+   }
+  ],
+  "misattributed_raw": 0
+ }
+}

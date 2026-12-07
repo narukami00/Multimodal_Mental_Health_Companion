@@ -238,7 +238,7 @@ void main() {
         lastDay: '2026-11-03',
       );
       final recap = weeklyRecaps(sessions, const [], DateTime(2026, 11, 12), goalDays: days).single;
-      expect(recap.lines, contains('Your phone goals did not line up this week, and that is okay.'));
+      expect(recap.lines, contains('No phone goals met this week, and that is okay.'));
     });
   });
 

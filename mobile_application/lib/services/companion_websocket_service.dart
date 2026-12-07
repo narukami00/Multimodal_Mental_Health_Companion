@@ -7,6 +7,7 @@ import 'package:web_socket_channel/io.dart';
 import 'account_service.dart';
 import 'companion_auth.dart';
 import 'companion_http.dart';
+import 'pairing_key_store.dart';
 import '../core/constants/companion_server_config.dart';
 import '../core/models/user_fact.dart';
 
@@ -27,22 +28,83 @@ class CompanionWebSocketService {
     CompanionTransportPolicy? transportPolicy,
     CompanionHttpTransport? transport,
     String? Function()? userId,
+    PairingKeyStore? keyStore,
   }) : _tokenProvider = tokenProvider ?? companionIdToken,
+       _keyStore = keyStore ?? PairingKeyStore.instance,
        _http = CompanionHttp(
          transport: transport,
          tokenProvider: tokenProvider,
          transportPolicy: transportPolicy,
+         keyStore: keyStore,
        ),
        _transportPolicy = transportPolicy ?? CompanionTransportPolicy(),
        _userId = userId ?? (() => AccountService.instance.identity?.uid) {
+    _instances.add(this);
     if (tokenProvider == null && userId == null) {
       _account = AccountService.instance;
       _account!.addListener(_onAccountChanged);
     }
   }
 
+  static final Set<CompanionWebSocketService> _instances =
+      <CompanionWebSocketService>{};
+
+  ({
+    String mode,
+    bool ttsEnabled,
+    bool localOnlyTts,
+    String voiceId,
+    double speed,
+    int micSampleRate,
+    int playbackSampleRate,
+    String codec,
+    Map<String, dynamic>? vad,
+    String? seedContext,
+  })? _lastConfigure;
+
+  /// Pushes a fresh `session.configure` on every currently connected socket
+  /// whenever any consent toggle changes, so revoked memory, emotion, or face
+  /// permissions take effect immediately without requiring a reconnect.
+  static void notifyConsentChanged() {
+    for (final instance in List<CompanionWebSocketService>.of(_instances)) {
+      unawaited(instance.reconfigureForConsentChange());
+    }
+  }
+
+  /// Re-sends the last `session.configure` with freshly read consent providers
+  /// if this socket is connected and has already configured a session.
+  Future<void> reconfigureForConsentChange() async {
+    final last = _lastConfigure;
+    if (_isDisposed ||
+        status != CompanionConnectionStatus.connected ||
+        last == null) {
+      return;
+    }
+    await sendSessionConfigure(
+      mode: last.mode,
+      ttsEnabled: last.ttsEnabled,
+      localOnlyTts: last.localOnlyTts,
+      voiceId: last.voiceId,
+      speed: last.speed,
+      micSampleRate: last.micSampleRate,
+      playbackSampleRate: last.playbackSampleRate,
+      codec: last.codec,
+      vad: last.vad,
+      seedContext: last.seedContext,
+    );
+  }
+
   AccountService? _account;
+  bool _authBlocked = false;
   void _onAccountChanged() {
+    // Signing in to Firebase clears a prior Firebase-required auth block.
+    if (_authBlocked && _userId() != null) {
+      _authBlocked = false;
+    }
+    // Single-User paired sessions are owned by the host-bound pairing key, not Firebase.
+    if (_sessionOwner != null && _sessionOwner!.startsWith('pair:')) {
+      return;
+    }
     if (_sessionOwner != null && _userId() != _sessionOwner) {
       _sessionId = null;
       _sessionOwner = null;
@@ -55,6 +117,7 @@ class CompanionWebSocketService {
   String host;
   int port;
   final CompanionTokenProvider _tokenProvider;
+  final PairingKeyStore _keyStore;
   final CompanionTransportPolicy _transportPolicy;
   Uri? _connectedBase;
   final CompanionHttp _http;
@@ -105,12 +168,17 @@ class CompanionWebSocketService {
     if (turns.isEmpty || _status != CompanionConnectionStatus.connected) {
       return null;
     }
+    final consented = profileConsentProvider?.call() ?? false;
+    if (!consented) return null;
     final base = _connectedBase ?? Uri(scheme: 'http', host: host, port: port);
     try {
       final reply = await _http.request(
         method: 'POST',
         uri: base.replace(path: '/v1/memory/extract_facts', query: ''),
-        headers: const {'Content-Type': 'application/json'},
+        headers: const {
+          'Content-Type': 'application/json',
+          'X-Solace-Consent-Memory': '1',
+        },
         body: utf8.encode(
           jsonEncode({'turns': turns, 'existing_facts': existingFacts}),
         ),
@@ -301,6 +369,13 @@ class CompanionWebSocketService {
   Stream<Map<String, dynamic>> get emotionUpdateStream =>
       _emotionUpdateController.stream;
 
+  /// The live face reading while the camera is on (`emotion.face`, at most every 2.5 s), sent only when the person
+  /// agreed to face reading. Its `face` value is {lv, la, l7, mood}.
+  final _emotionFaceController =
+      StreamController<Map<String, dynamic>>.broadcast();
+  Stream<Map<String, dynamic>> get emotionFaceStream =>
+      _emotionFaceController.stream;
+
   /// Where the camera-frame socket lives: the same host and port this call actually connected to, same session.
   /// Null until connected.
   Uri? get videoUri {
@@ -378,6 +453,7 @@ class CompanionWebSocketService {
     if (threadId != null) _threadId = threadId;
 
     _manualDisconnect = false;
+    _authBlocked = false;
     _wasConnected = false;
     _lastErrorMessage = null;
     _threadId ??= 'thread_main';
@@ -446,10 +522,13 @@ class CompanionWebSocketService {
 
       final base = companionHttpBase(candidateHost, candidatePort);
       _transportPolicy.requireSecure(base);
-      final uid = _userId();
-      if (uid == null) throw const CompanionSignInRequired();
+      final initialPaired = await _keyStore.hasKeyForOrigin(base);
+      final initialUid = initialPaired
+          ? 'pair:${PairingKeyStore.originKey(base)}'
+          : _userId();
+      if (initialUid == null) throw const CompanionSignInRequired();
       if (_sessionId == null ||
-          _sessionOwner != uid ||
+          _sessionOwner != initialUid ||
           _connectedHost != candidateHost ||
           _connectedPort != candidatePort ||
           _sessionExpiry == null ||
@@ -457,13 +536,23 @@ class CompanionWebSocketService {
             DateTime.now().add(const Duration(seconds: 5)),
           )) {
         final lease = await _http.createSession(base, 'chat');
-        if (_userId() != uid) throw const CompanionSignInRequired();
+        // createSession may have evicted a stale pairing key and switched to Firebase JWT.
+        final postPaired = await _keyStore.hasKeyForOrigin(base);
+        final postUid = postPaired
+            ? 'pair:${PairingKeyStore.originKey(base)}'
+            : _userId();
+        if (postUid == null) throw const CompanionSignInRequired();
         _sessionId = lease.id;
-        _sessionOwner = uid;
+        _sessionOwner = postUid;
         _sessionExpiry = lease.expiresAt;
       }
-      final token = await _tokenProvider(forceRefresh: false);
-      if (token == null || token.isEmpty || _userId() != uid) {
+      final cred = await _http.resolveCredential(base, forceRefresh: false);
+      final expectedOwner = (cred?.isPairingKey ?? false)
+          ? 'pair:${PairingKeyStore.originKey(base)}'
+          : _userId();
+      if (cred == null ||
+          expectedOwner == null ||
+          _sessionOwner != expectedOwner) {
         throw const CompanionSignInRequired();
       }
       final uri = base.replace(
@@ -474,7 +563,7 @@ class CompanionWebSocketService {
       _transportPolicy.requireSecure(uri);
       var channel = IOWebSocketChannel.connect(
         uri,
-        headers: {'Authorization': 'Bearer $token'},
+        headers: {'Authorization': 'Bearer ${cred.token}'},
       );
       _channel = channel;
 
@@ -484,14 +573,16 @@ class CompanionWebSocketService {
       try {
         await channel.ready.timeout(timeoutDuration);
       } catch (error) {
-        // A rejected expired ID token gets exactly one forced refresh.
-        if (!(error.toString().contains('401') ||
-            error.toString().contains('403'))) {
+        // A rejected expired Firebase ID token gets one forced refresh;
+        // a rejected Single-User pairing key fails immediately without looping.
+        if (cred.isPairingKey ||
+            !(error.toString().contains('401') ||
+                error.toString().contains('403'))) {
           rethrow;
         }
         _safeClose(channel);
         final fresh = await _tokenProvider(forceRefresh: true);
-        if (fresh == null || fresh.isEmpty || _userId() != uid) {
+        if (fresh == null || fresh.isEmpty || _userId() != expectedOwner) {
           throw const CompanionSignInRequired();
         }
         channel = IOWebSocketChannel.connect(
@@ -502,7 +593,10 @@ class CompanionWebSocketService {
         await channel.ready.timeout(timeoutDuration);
       }
 
-      if (seq != _connectSequence || _isDisposed || _userId() != uid) {
+      final activeOwner = cred.isPairingKey
+          ? 'pair:${PairingKeyStore.originKey(base)}'
+          : _userId();
+      if (seq != _connectSequence || _isDisposed || activeOwner != expectedOwner) {
         _safeClose(channel);
         return false;
       }
@@ -515,6 +609,7 @@ class CompanionWebSocketService {
       _subscription = channel.stream.listen(
         _handleIncomingMessage,
         onError: (dynamic error) {
+          if (seq != _connectSequence || _isDisposed) return;
           debugPrint(
             '[CompanionWS] WebSocket stream error on $candidateHost: $error',
           );
@@ -523,7 +618,18 @@ class CompanionWebSocketService {
           _scheduleReconnect();
         },
         onDone: () {
-          debugPrint('[CompanionWS] WebSocket stream done on $candidateHost');
+          if (seq != _connectSequence || _isDisposed) return;
+          final closeCode = channel.closeCode;
+          debugPrint(
+            '[CompanionWS] WebSocket stream done on $candidateHost (code: $closeCode)',
+          );
+          if (closeCode == 4401) {
+            // Lease or credential rejected mid-session: force fresh createSession
+            // so CompanionHttp handles mode-switch recovery or terminal guidance.
+            _sessionId = null;
+            _sessionOwner = null;
+            _sessionExpiry = null;
+          }
           if (!_manualDisconnect) {
             _scheduleReconnect();
           } else {
@@ -540,12 +646,27 @@ class CompanionWebSocketService {
       debugPrint(
         '[CompanionWS] Attempt failed on $candidateHost:$candidatePort: ${e.runtimeType}',
       );
-      _lastErrorMessage = e is TimeoutException
-          ? 'Timed out connecting to $candidateHost:$candidatePort'
-          : e is CompanionSignInRequired ||
-                e is CompanionSecureConnectionRequired
-          ? e.toString()
-          : 'Companion server unavailable. Try again when connected.';
+      if (e is CompanionAuthRejected) {
+        _lastErrorMessage = e.detail;
+        if (e.isTerminal) {
+          _authBlocked = true;
+          _wasConnected = false;
+          _sessionId = null;
+          _sessionOwner = null;
+          _sessionExpiry = null;
+        }
+      } else if (e is CompanionSignInRequired) {
+        _lastErrorMessage = e.toString();
+        _authBlocked = true;
+        _wasConnected = false;
+      } else if (e is CompanionSecureConnectionRequired) {
+        _lastErrorMessage = e.toString();
+        _authBlocked = true;
+      } else if (e is TimeoutException) {
+        _lastErrorMessage = 'Timed out connecting to $candidateHost:$candidatePort';
+      } else {
+        _lastErrorMessage = 'Companion server unavailable. Try again when connected.';
+      }
       return false;
     }
   }
@@ -851,6 +972,18 @@ class CompanionWebSocketService {
     Map<String, Object?>? resume,
     String? seedContext,
   }) async {
+    _lastConfigure = (
+      mode: mode,
+      ttsEnabled: ttsEnabled,
+      localOnlyTts: localOnlyTts,
+      voiceId: voiceId,
+      speed: speed,
+      micSampleRate: micSampleRate,
+      playbackSampleRate: playbackSampleRate,
+      codec: codec,
+      vad: vad,
+      seedContext: seedContext,
+    );
     if (mode != 'duplex_call') {
       _heartbeatInterval = const Duration(seconds: 15);
     }
@@ -891,6 +1024,9 @@ class CompanionWebSocketService {
 
   /// Whether the person also agreed to the camera being read during calls (a separate consent).
   static bool Function()? faceProvider;
+
+  /// Whether the person agreed to share a short profile (gating background fact extraction).
+  static bool Function()? profileConsentProvider;
 
   /// The `session.configure` message. Pure, so what goes on the wire can be
   /// tested without a socket.
@@ -1000,9 +1136,10 @@ class CompanionWebSocketService {
   final Map<String, Completer<String?>> _pendingMoments = {};
 
   /// Asks the companion to quote one good moment from [text], a chat message
-  /// the person just sent. Resolves to the quoted sentence, or null when there
-  /// is none, the server did not answer in time, or it is not reachable. Never
-  /// throws. The server validates its answer; the caller validates it again.
+  /// the person just sent. Resolves to the quoted sentence, to '' when the
+  /// server read it and found nothing to keep, or to null when the server did
+  /// not answer in time or is not reachable. Never throws. The server validates
+  /// its answer; the caller validates it again.
   Future<String?> requestMoment(
     String text, {
     List<MomentContextLine> context = const [],
@@ -1122,9 +1259,8 @@ class CompanionWebSocketService {
         case 'moment.proposal':
           final momentId = data['request_id'] as String?;
           final quoted = (data['text'] as String?)?.trim();
-          _pendingMoments[momentId]?.complete(
-            quoted == null || quoted.isEmpty ? null : quoted,
-          );
+          // '' (not null): the server answered, and found nothing to keep.
+          _pendingMoments[momentId]?.complete(quoted ?? '');
           break;
 
         case 'summary.result':
@@ -1213,6 +1349,12 @@ class CompanionWebSocketService {
           }
           break;
 
+        case 'emotion.face':
+          if (!_emotionFaceController.isClosed) {
+            _emotionFaceController.add(data);
+          }
+          break;
+
         case 'transcript_failed':
           if (!_transcriptFailedController.isClosed) {
             _transcriptFailedController.add(data);
@@ -1293,7 +1435,7 @@ class CompanionWebSocketService {
   }
 
   void _scheduleReconnect() {
-    if (_manualDisconnect || _isDisposed || !_wasConnected) return;
+    if (_manualDisconnect || _authBlocked || _isDisposed || !_wasConnected) return;
     _updateStatus(CompanionConnectionStatus.connecting);
     _heartbeatTimer?.cancel();
     _reconnectTimer?.cancel();
@@ -1358,6 +1500,7 @@ class CompanionWebSocketService {
   }
 
   void dispose() {
+    _instances.remove(this);
     _account?.removeListener(_onAccountChanged);
     _isDisposed = true;
     if (identical(_live, this)) _live = null;
@@ -1385,6 +1528,7 @@ class CompanionWebSocketService {
     _transcriptFinalController.close();
     _safetyAlertController.close();
     _emotionUpdateController.close();
+    _emotionFaceController.close();
     _transcriptFailedController.close();
     _binaryAudioController.close();
     _ttsStartController.close();

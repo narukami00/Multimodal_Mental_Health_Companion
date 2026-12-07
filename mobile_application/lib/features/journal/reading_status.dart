@@ -22,8 +22,14 @@ enum ReadingStatus {
 
 /// Works out [ReadingStatus] with a look at consent and at the server's own health report, so a message can say what is
 /// actually wrong instead of guessing ("the server isn't reachable, or reading isn't switched on").
-Future<ReadingStatus> readingStatus({JournalAnalysisClient? client, bool? consentGranted}) async {
-  final granted = consentGranted ?? CheckInModePage.consent?.isGranted(ConsentKey.emotionEstimate) ?? true;
+Future<ReadingStatus> readingStatus({
+  JournalAnalysisClient? client,
+  bool? consentGranted,
+}) async {
+  final granted =
+      consentGranted ??
+      CheckInModePage.consent?.isGranted(ConsentKey.emotionEstimate) ??
+      true;
   if (!granted) return ReadingStatus.needsConsent;
   final state = await (client ?? JournalAnalysisClient()).emotionState();
   return switch (state) {
@@ -36,14 +42,21 @@ Future<ReadingStatus> readingStatus({JournalAnalysisClient? client, bool? consen
 
 /// One calm sentence for the person, for a reading that did not happen.
 String explainReadingStatus(ReadingStatus status) => switch (status) {
-      ReadingStatus.needsConsent => 'Reading how you feel needs your OK first. You can give it any time in Permissions & privacy.',
-      ReadingStatus.serverAway => "Your companion server isn't reachable right now. Nothing is lost; try again when it's back.",
-      ReadingStatus.emotionOff => 'Your companion server is connected, but emotion reading is switched off on it.',
-      ReadingStatus.emotionNotAnswering =>
-        "Your companion server is connected, but its emotion reading isn't answering yet. It may still be starting; try again in a minute.",
-      ReadingStatus.ready => "The reading didn't work this time. Try again in a moment.",
-    };
+  ReadingStatus.needsConsent =>
+    'Needs your OK first. Give it any time in Permissions & privacy.',
+  ReadingStatus.serverAway =>
+    "Companion server unreachable. Nothing is lost; try again when it's back.",
+  ReadingStatus.emotionOff =>
+    'Server connected, but emotion reading is off on it.',
+  ReadingStatus.emotionNotAnswering =>
+    "Server connected, but emotion reading isn't answering yet. Try again in a minute.",
+  ReadingStatus.ready => "Reading failed this time. Try again in a moment.",
+};
 
 /// [readingStatus] and [explainReadingStatus] in one step.
-Future<String> explainNoReading({JournalAnalysisClient? client, bool? consentGranted}) async =>
-    explainReadingStatus(await readingStatus(client: client, consentGranted: consentGranted));
+Future<String> explainNoReading({
+  JournalAnalysisClient? client,
+  bool? consentGranted,
+}) async => explainReadingStatus(
+  await readingStatus(client: client, consentGranted: consentGranted),
+);

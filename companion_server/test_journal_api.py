@@ -43,9 +43,9 @@ class FakeEmotion:
         self.audio.append((turn_id, len(pcm)))
         return True
 
-    async def finalize(self, session_id, turn_id, text, use_audio=True, max_audio_wait_ms=500, face_window=None, timeout_s=None):
-        self.finalized.append({"text": text, "use_audio": use_audio, "face_window": face_window})
-        return estimate(pattern="ATV" if face_window else "AT")
+    async def finalize(self, session_id, turn_id, text, use_audio=True, max_audio_wait_ms=500, face_window=None, timeout_s=None, use_face=True):
+        self.finalized.append({"text": text, "use_audio": use_audio, "face_window": face_window, "use_face": use_face})
+        return estimate(pattern="ATV" if (face_window and use_face) else "AT")
 
     async def text(self, session_id, text):
         self.texts.append(text)
@@ -58,6 +58,10 @@ class FakeEmotion:
     async def face_vector(self, session_id, raw):
         self.vectors = getattr(self, "vectors", []) + [(session_id, len(raw))]
         return True
+
+    async def face_read(self, raw):
+        self.face_reads = getattr(self, "face_reads", []) + [len(raw)]
+        return None
 
     async def reset(self, session_id):
         self.resets.append(session_id)
@@ -238,3 +242,139 @@ def test_server_enforces_explicit_emotion_and_face_consent(monkeypatch):
     )
     assert r_vec.json() == {"accepted": False}
     assert getattr(emo, "vectors", []) == []
+
+
+FACE = {"lv": {"negative": 0.1, "neutral": 0.2, "positive": 0.7}, "la": {"low": 0.1, "mid": 0.2, "high": 0.7},
+        "l7": {"happy": 0.6}, "mood": "excited or upbeat", "usable_frames": 3}
+
+
+class FaceEmotion(FakeEmotion):
+    """A service whose readings include the face on its own, and whose live face read is set by the test."""
+
+    def __init__(self, face_now=None, silent_pattern="AV") -> None:
+        super().__init__()
+        self.face_now_value, self.silent_pattern = face_now, silent_pattern
+
+    async def finalize(self, session_id, turn_id, text, use_audio=True, max_audio_wait_ms=500, face_window=None, timeout_s=None, use_face=True):
+        self.finalized.append({"text": text, "use_audio": use_audio, "face_window": face_window, "use_face": use_face})
+        res = estimate(pattern="ATV" if (face_window and use_face) else "AT")
+        if use_face:
+            res["face"] = {"pattern": "V", "lv": FACE["lv"], "la": FACE["la"], "l7": FACE["l7"]}
+        return res
+
+    async def frame(self, session_id, t, jpeg):
+        self.frames.append(len(jpeg))
+        return {"accepted": True, "usable": 1, "face_now": self.face_now_value}
+
+    async def face_read(self, raw):
+        self.face_reads = getattr(self, "face_reads", []) + [len(raw)]
+        return self.face_now_value
+
+
+def test_frame_passes_the_live_face_read_on_only_with_face_consent(monkeypatch):
+    monkeypatch.setattr(journal_api, "FACE_SERVER_ENABLED", True)
+    emo = FaceEmotion(face_now=FACE)
+    c = client(emotion=emo)
+    allowed = c.post("/v1/journal/frame?session_id=f1", content=b"x" * 500).json()
+    assert allowed == {"usable": 1, "accepted": True, "face_now": FACE}
+    denied = c.post("/v1/journal/frame?session_id=f1", headers={"X-Solace-Consent-Face": "0"}, content=b"x" * 500).json()
+    assert denied == {"usable": None, "accepted": False}  # consent denied: nothing passed on, the key is absent
+
+
+def test_a_reading_includes_how_the_face_read_only_when_face_consent_allows():
+    emo = FaceEmotion()
+    c = client(emotion=emo)
+    with_face = c.post("/v1/journal/audio?session_id=f2", content=PCM_2S).json()
+    assert with_face["emotion"]["face"] == {"lv": FACE["lv"], "la": FACE["la"], "l7": FACE["l7"]}
+    assert "pattern" not in with_face["emotion"]["face"]
+    without = c.post("/v1/journal/audio?session_id=f3", headers={"X-Solace-Consent-Face": "0"}, content=PCM_2S).json()
+    assert "face" not in without["emotion"] and without["emotion"]["pattern"] == "AT"
+    assert emo.finalized[0]["use_face"] is True
+    assert emo.finalized[1]["use_face"] is False
+    assert emo.finalized[1]["face_window"] is None
+
+
+def test_a_silent_video_journal_still_gets_a_reading_that_includes_the_face(monkeypatch):
+    monkeypatch.setattr(journal_api, "FACE_SERVER_ENABLED", True)
+    emo = FaceEmotion(face_now=FACE)
+    c = client(FakeStt(""), emo)
+    c.post("/v1/journal/frame?session_id=f4", content=b"x" * 500)
+    body = c.post("/v1/journal/audio?session_id=f4&face=1", content=PCM_2S).json()
+    assert body["transcript"] == ""
+    assert body["emotion"] is not None and body["emotion"]["face"]["l7"] == {"happy": 0.6}
+    assert emo.finalized[0]["face_window"] is not None  # the camera frames of the recording were used
+
+
+def test_face_read_returns_live_hint_for_valid_vector_and_rejects_bad_length():
+    emo = FaceEmotion(face_now=FACE)
+    c = client(emotion=emo)
+    r = c.post("/v1/journal/face_read?session_id=fr1", content=b"\x00" * 5600)
+    assert r.status_code == 200
+    assert r.json() == {"face_now": FACE}
+    assert emo.face_reads == [5600]
+    for bad in (b"", b"\x00" * 5599, b"\x00" * 5604):
+        assert c.post("/v1/journal/face_read?session_id=fr1", content=bad).status_code == 400
+
+
+def test_face_read_requires_emotion_and_face_consent_and_usable_service():
+    emo = FaceEmotion(face_now=FACE)
+    c = client(emotion=emo)
+    assert c.post("/v1/journal/face_read?session_id=fr2", headers={"X-Solace-Consent-Face": "0"}, content=b"\x00" * 5600).json() == {"face_now": None}
+    assert c.post("/v1/journal/face_read?session_id=fr2", headers={"X-Solace-Consent-Emotion": "0"}, content=b"\x00" * 5600).json() == {"face_now": None}
+    off = FaceEmotion(face_now=FACE)
+    off.usable = False
+    assert client(emotion=off).post("/v1/journal/face_read?session_id=fr2", content=b"\x00" * 5600).json() == {"face_now": None}
+    assert getattr(emo, "face_reads", []) == []
+
+
+def test_audio_forwards_window_summaries_with_word_counts():
+    class _WindowEmotion(FakeEmotion):
+        async def finalize(self, session_id, turn_id, text, use_audio=True, max_audio_wait_ms=500, face_window=None, timeout_s=None, use_face=True):
+            res = estimate(pattern="AT")
+            res["windows"] = [
+                {"index": 0, "mood": "calm", "valence": 0.4, "arousal": -0.2, "speech_ratio": 0.8, "n_words": 12, "extra": "drop"},
+                {"index": 1, "mood": "tense", "valence": -0.3, "arousal": 0.5, "speech_ratio": 0.9, "n_words": 18, "extra": "drop"},
+            ]
+            return res
+
+    r = client(emotion=_WindowEmotion()).post("/v1/journal/audio?session_id=jw2", content=PCM_2S)
+    assert r.status_code == 200
+    windows = r.json()["emotion"]["windows"]
+    assert windows == [
+        {"index": 0, "mood": "calm", "valence": 0.4, "arousal": -0.2, "speech_ratio": 0.8, "n_words": 12},
+        {"index": 1, "mood": "tense", "valence": -0.3, "arousal": 0.5, "speech_ratio": 0.9, "n_words": 18},
+    ]
+
+
+def test_an_oversized_recording_is_refused_from_its_content_length_before_it_is_read(monkeypatch):
+    emo = FakeEmotion()
+    c = client(emotion=emo)
+    # The declared length is over the limit; the (small) body must never be read or sent to the emotion service.
+    resp = c.post("/v1/journal/audio?session_id=a", content=PCM_2S, headers={"Content-Length": str(journal_api.MAX_AUDIO_BYTES + 1)})
+    assert resp.status_code == 413
+    assert emo.audio == []
+
+
+def test_an_oversized_frame_or_face_vector_is_refused_from_its_content_length(monkeypatch):
+    monkeypatch.setattr(journal_api, "FACE_SERVER_ENABLED", True)
+    emo = FakeEmotion()
+    c = client(emotion=emo)
+    too_big = {"Content-Length": str(journal_api.MAX_FRAME_BYTES + 1)}
+    assert c.post("/v1/journal/frame?session_id=a", content=b"x" * 500, headers=too_big).status_code == 413
+    assert emo.frames == []
+    too_big_vector = {"Content-Length": str(journal_api.FACE_VECTOR_BYTES + 1)}
+    assert c.post("/v1/journal/face_features?session_id=a", content=bytes(journal_api.FACE_VECTOR_BYTES),
+                  headers=too_big_vector).status_code == 400
+
+
+def test_a_recording_start_that_is_never_closed_is_forgotten(monkeypatch):
+    monkeypatch.setattr(journal_api, "FACE_SERVER_ENABLED", True)
+    clock = {"now": 1000.0}
+    monkeypatch.setattr(journal_api.time, "monotonic", lambda: clock["now"])
+    emo = FakeEmotion()
+    c = client(emotion=emo)
+    c.post("/v1/journal/frame?session_id=stale", content=b"x" * 500)  # a start that is never followed by /audio
+    clock["now"] += journal_api.FIRST_FRAME_TTL_S + 1
+    c.post("/v1/journal/frame?session_id=fresh", content=b"x" * 500)  # a later frame prunes the old start
+    c.post("/v1/journal/audio?session_id=stale&face=1", content=PCM_2S)
+    assert emo.finalized[-1]["face_window"] is None

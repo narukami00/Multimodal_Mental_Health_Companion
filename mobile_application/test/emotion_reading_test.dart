@@ -54,7 +54,7 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('feelings-toggle')));
       await tester.pump();
       expect(find.byKey(const ValueKey('feelings-warning')), findsOneWidget);
-      expect(find.textContaining('huge grain of salt'), findsOneWidget);
+      expect(find.textContaining('can be plain wrong'), findsOneWidget);
       expect(find.text('Sad'), findsOneWidget); // shown anyway, because the person asked
     });
 

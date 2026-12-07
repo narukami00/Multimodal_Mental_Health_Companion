@@ -72,7 +72,8 @@ void main() {
 
     await tester.tap(find.bySemanticsLabel('You'));
     await tester.pumpAndSettle();
-    final continueBaseline = find.text('Continue baseline');
+    // the Baseline reflections row itself opens the quiz (there is no separate button any more)
+    final continueBaseline = find.text('Baseline reflections');
     await tester.scrollUntilVisible(continueBaseline, 300);
     await tester.drag(find.byType(Scrollable).last, const Offset(0, -120));
     await tester.pumpAndSettle();

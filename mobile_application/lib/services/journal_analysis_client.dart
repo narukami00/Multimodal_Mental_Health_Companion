@@ -7,9 +7,44 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/constants/companion_server_config.dart';
 import '../core/models/emotion_result.dart';
+import '../core/models/face_now.dart';
+import '../core/models/reading_timeline.dart';
 import 'account_service.dart';
 import 'companion_auth.dart';
 import 'companion_http.dart';
+
+/// The server refused a recording for good (a 4xx other than auth, timeout or rate limit). Retrying cannot help.
+class JournalAnalysisRejected implements Exception {
+  const JournalAnalysisRejected(this.status);
+
+  final int status;
+
+  @override
+  String toString() => 'JournalAnalysisRejected($status)';
+}
+
+/// True for the HTTP statuses that will fail the same way again.
+bool isPermanentRejection(int status) =>
+    status >= 400 && status < 500 && status != 401 && status != 403 && status != 408 && status != 429;
+
+/// The answer to one video-journal frame: whether a usable face was seen, and the live face reading if the server made one.
+class FrameReading {
+  const FrameReading({this.usable, this.face});
+
+  /// True/false when the server said; null when it did not say.
+  final bool? usable;
+
+  /// The live face reading (`face_now`), or null when the server has none for this frame.
+  final FaceNow? face;
+}
+
+/// The answer to one face-playground frame.
+class PlaygroundFrame {
+  const PlaygroundFrame({this.face, this.accepted = false});
+
+  final FaceNow? face;
+  final bool accepted;
+}
 
 /// What the companion server made of one journal entry: the words (typed, or
 /// transcribed from a recording) and, when its emotion model is available, a
@@ -45,7 +80,12 @@ class JournalAnalysis {
   }
 
   /// The model's reading as an [EmotionResult] (none when the model gave no reading).
-  List<EmotionResult> toResults({required String sessionId, DateTime? at}) {
+  /// [faceMoments]: the live face readings the app took while recording, kept with the reading.
+  List<EmotionResult> toResults({
+    required String sessionId,
+    DateTime? at,
+    List<FaceMoment>? faceMoments,
+  }) {
     final em = emotion;
     final estimate = em?['estimate'];
     if (em == null || estimate is! Map) return const [];
@@ -53,7 +93,8 @@ class JournalAnalysis {
     if (classes == null) return const [];
     final valenceProbs = _probs(estimate['lv']);
     final pattern = em['pattern'] as String? ?? '';
-    final face = em['face'];
+    // The face is read from the same `emotion` map: {lv, la, l7} when the camera was used for this entry.
+    final face = FaceNow.fromJson(em['face']);
     final top = classes.entries.toList()
       ..sort((a, b) => b.value.compareTo(a.value));
     return [
@@ -81,7 +122,15 @@ class JournalAnalysis {
         mood: em['mood'] as String?,
         tier: em['tier'] as String?,
         pattern: pattern.isEmpty ? null : pattern,
-        faceClasses: face is Map ? _probs(face['l7']) : null,
+        faceClasses: face?.classes,
+        faceValenceProbs: face?.valence,
+        faceArousalProbs: face?.arousal,
+        faceMood: face?.mood,
+        parts: ReadingPart.listFrom(em['windows']),
+        faceMoments: faceMoments == null || faceMoments.isEmpty
+            ? null
+            : List.unmodifiable(faceMoments),
+        recordedSeconds: durationSeconds?.round(),
       ),
     ];
   }
@@ -163,7 +212,10 @@ class JournalAnalysisClient {
   /// The face numbers a phone read ITSELF for a recording (1,400 float32 values, never pictures). The server then uses
   /// them for this recording's emotion reading instead of camera frames. True when the server accepted them.
   Future<bool> sendFaceFeatures(String sessionId, Float32List vector) async {
-    if (_faceConsentGranted != null && !_faceConsentGranted()) return false;
+    if (!(_emotionConsentGranted?.call() ?? false) ||
+        !(_faceConsentGranted?.call() ?? false)) {
+      return false;
+    }
     final base = await _baseUri();
     if (base == null || vector.length != 1400) return false;
     try {
@@ -230,13 +282,16 @@ class JournalAnalysisClient {
   }
 
   /// A whole recording (16 kHz mono int16 PCM). [face] says the person also agreed to
-  /// the camera being read, so the frames sent with [sendFrame] may be used.
+  /// the camera being read, so the frames sent with [sendFrame] may be used. [faceRead]: the phone read the face itself
+  /// and sent the numbers with [sendFaceFeatures], so the face's own reading may come back (no frames are used).
   Future<JournalAnalysis?> analyzeAudio(
     String sessionId,
     Uint8List pcm, {
     bool face = false,
+    bool faceRead = false,
     int sampleRate = 16000,
     String? words,
+    bool rejectPermanently = false,
   }) {
     // [words] are what the phone's own speech model already wrote down: the server then uses them as they are
     // instead of transcribing again, and only reads the recording for emotion.
@@ -253,13 +308,24 @@ class JournalAnalysisClient {
       pcm,
       contentType: 'application/octet-stream',
       timeout: const Duration(seconds: 120),
+      faceConsent: face || faceRead,
+      rejectPermanently: rejectPermanently,
     );
   }
 
   /// One upright JPEG taken while recording a video journal. True/false: a usable face was
   /// (not) found; null: unknown or not accepted.
   Future<bool?> sendFrame(String sessionId, Uint8List jpeg) async {
-    if (_faceConsentGranted != null && !_faceConsentGranted()) return null;
+    return (await readFrame(sessionId, jpeg))?.usable;
+  }
+
+  /// Like [sendFrame], and also the live face reading the server made from this frame (`face_now`), when it has one.
+  /// Null when the frame was not accepted at all.
+  Future<FrameReading?> readFrame(String sessionId, Uint8List jpeg) async {
+    if (!(_emotionConsentGranted?.call() ?? false) ||
+        !(_faceConsentGranted?.call() ?? false)) {
+      return null;
+    }
     final base = await _baseUri();
     if (base == null) return null;
     try {
@@ -275,10 +341,94 @@ class JournalAnalysisClient {
         timeout: const Duration(seconds: 4),
       );
       if (reply.status != 200) return null;
-      final usable = (jsonDecode(reply.body) as Map<String, dynamic>)['usable'];
-      return usable is num ? usable != 0 : null;
+      final body = jsonDecode(reply.body) as Map<String, dynamic>;
+      final usable = body['usable'];
+      return FrameReading(
+        usable: usable is num ? usable != 0 : null,
+        face: FaceNow.fromJson(body['face_now']),
+      );
     } catch (_) {
       return null;
+    }
+  }
+
+  /// The live face hint for a phone that reads the face ITSELF: the numbers pooled from its last few frames (never
+  /// pictures) go to `/v1/journal/face_read`; nothing is kept on the server. Null on any problem.
+  Future<FaceNow?> readFaceVector(String sessionId, Float32List vector) async {
+    if (!(_emotionConsentGranted?.call() ?? false) ||
+        !(_faceConsentGranted?.call() ?? false)) {
+      return null;
+    }
+    if (vector.length != 1400) return null;
+    final base = await _baseUri();
+    if (base == null) return null;
+    try {
+      final issuedSession = await _serverSession(base, sessionId);
+      final reply = await _http.request(
+        method: 'POST',
+        uri: base.replace(
+          path: '/v1/journal/face_read',
+          queryParameters: {'session_id': issuedSession},
+        ),
+        headers: _consentHeaders(face: true),
+        body: vector.buffer.asUint8List(
+          vector.offsetInBytes,
+          vector.lengthInBytes,
+        ),
+        timeout: const Duration(seconds: 4),
+      );
+      if (reply.status != 200) return null;
+      return FaceNow.fromJson(
+        (jsonDecode(reply.body) as Map<String, dynamic>)['face_now'],
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// One JPEG for the face playground (`/v1/playground/frame`): nothing is stored on the server. Null when the
+  /// playground cannot be used right now (no server, no sign-in, the camera reading is off there, or a failure).
+  Future<PlaygroundFrame?> playgroundFrame(Uint8List jpeg) async {
+    if (!(_emotionConsentGranted?.call() ?? false) ||
+        !(_faceConsentGranted?.call() ?? false)) {
+      return null;
+    }
+    final base = await _baseUri();
+    if (base == null) return null;
+    try {
+      final reply = await _http.request(
+        method: 'POST',
+        uri: base.replace(path: '/v1/playground/frame'),
+        headers: _consentHeaders(contentType: 'image/jpeg', face: true),
+        body: jpeg,
+        timeout: const Duration(seconds: 4),
+      );
+      if (reply.status != 200) return null;
+      final body = jsonDecode(reply.body) as Map<String, dynamic>;
+      return PlaygroundFrame(
+        face: FaceNow.fromJson(body['face_now']),
+        accepted: body['accepted'] == true,
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Clears the playground's short memory on the server when the person leaves it. Best effort.
+  Future<bool> resetPlayground() async {
+    final base = await _baseUri();
+    if (base == null) return false;
+    try {
+      final reply = await _http.request(
+        method: 'POST',
+        uri: base.replace(path: '/v1/playground/reset'),
+        headers: _consentHeaders(),
+        body: const [],
+        timeout: const Duration(seconds: 3),
+      );
+      return reply.status == 200;
+    } catch (_) {
+      return false;
     }
   }
 
@@ -286,8 +436,9 @@ class JournalAnalysisClient {
     String contentType = 'application/octet-stream',
     bool face = false,
   }) {
-    final emotionAllowed = _emotionConsentGranted?.call() ?? true;
-    final faceAllowed = face && (_faceConsentGranted?.call() ?? true);
+    final emotionAllowed = _emotionConsentGranted?.call() ?? false;
+    final faceAllowed =
+        emotionAllowed && face && (_faceConsentGranted?.call() ?? false);
     return {
       'Content-Type': contentType,
       'X-Solace-Consent-Emotion': emotionAllowed ? '1' : '0',
@@ -302,7 +453,10 @@ class JournalAnalysisClient {
     List<int> body, {
     required String contentType,
     required Duration timeout,
+    bool? faceConsent,
+    bool rejectPermanently = false,
   }) async {
+    if (!(_emotionConsentGranted?.call() ?? false)) return null;
     final base = await _baseUri();
     if (base == null) return null;
     try {
@@ -319,7 +473,7 @@ class JournalAnalysisClient {
         ...query,
         if (contentType != 'application/json') 'session_id': issuedSession,
       };
-      final faceRequested = query['face'] == '1';
+      final faceRequested = faceConsent ?? query['face'] == '1';
       final reply = await _http.request(
         method: 'POST',
         uri: base.replace(
@@ -330,10 +484,17 @@ class JournalAnalysisClient {
         body: payload,
         timeout: timeout,
       );
-      if (reply.status != 200) return null;
+      if (reply.status != 200) {
+        if (rejectPermanently && isPermanentRejection(reply.status)) {
+          throw JournalAnalysisRejected(reply.status);
+        }
+        return null;
+      }
       return JournalAnalysis.fromJson(
         jsonDecode(reply.body) as Map<String, dynamic>,
       );
+    } on JournalAnalysisRejected {
+      rethrow;
     } catch (e) {
       debugPrint('[Journal] analysis unavailable: ${e.runtimeType}');
       return null;

@@ -40,22 +40,53 @@ class ConsentController extends ChangeNotifier {
       _decide(key, ConsentStatus.granted);
 
   /// Records a considered "no". A completed choice, so callers must not ask
-  /// again unprompted.
-  Future<void> decline(ConsentKey key) =>
-      _decide(key, ConsentStatus.declined);
-
-  /// Withdraws an earlier grant. A key never granted is left alone, since
-  /// "revoked" would claim something that did not happen.
-  Future<void> revoke(ConsentKey key) async {
-    final status = _ledger.statusOf(key);
-    if (status != ConsentStatus.granted &&
-        status != ConsentStatus.needsReconsent) {
-      return;
-    }
-    await _decide(key, ConsentStatus.revoked);
+  /// again unprompted. Also withdraws any active sub-grants that depend on
+  /// [key] so re-granting [key] later can never silently resurrect them.
+  Future<void> decline(ConsentKey key) async {
+    _recordLocal(key, ConsentStatus.declined);
+    _revokeChildrenLocal(key);
+    await _repository.save(_ledger);
+    notifyListeners();
   }
 
-  Future<void> _decide(ConsentKey key, ConsentStatus status) async {
+  /// Withdraws an earlier grant along with any active sub-grants that depend on
+  /// [key] (so re-granting the parent later never silently resurrects a child).
+  /// A key never granted is left alone, since "revoked" would claim something
+  /// that did not happen.
+  Future<void> revoke(ConsentKey key) async {
+    var changed = false;
+    final status = _ledger.statusOf(key);
+    if (status == ConsentStatus.granted ||
+        status == ConsentStatus.needsReconsent) {
+      _recordLocal(key, ConsentStatus.revoked);
+      changed = true;
+    }
+    if (_revokeChildrenLocal(key)) {
+      changed = true;
+    }
+    if (!changed) return;
+    await _repository.save(_ledger);
+    notifyListeners();
+  }
+
+  bool _revokeChildrenLocal(ConsentKey parent) {
+    var changed = false;
+    for (final child in ConsentKey.all) {
+      if (child.parent != parent) continue;
+      final childStatus = _ledger.statusOf(child);
+      if (childStatus == ConsentStatus.granted ||
+          childStatus == ConsentStatus.needsReconsent) {
+        _recordLocal(child, ConsentStatus.revoked);
+        changed = true;
+      }
+      if (_revokeChildrenLocal(child)) {
+        changed = true;
+      }
+    }
+    return changed;
+  }
+
+  void _recordLocal(ConsentKey key, ConsentStatus status) {
     _ledger = _ledger.record(
       ConsentEvent(
         key: key.key,
@@ -64,6 +95,10 @@ class ConsentController extends ChangeNotifier {
         occurredAt: _clock(),
       ),
     );
+  }
+
+  Future<void> _decide(ConsentKey key, ConsentStatus status) async {
+    _recordLocal(key, status);
     await _repository.save(_ledger);
     notifyListeners();
   }

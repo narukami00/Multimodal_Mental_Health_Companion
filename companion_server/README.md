@@ -22,7 +22,7 @@ Every `/v1/*` HTTP call must carry `Authorization: Bearer <Firebase ID token>` i
 2. Native Flutter chat/call transport connects to `/ws/v1/session?session_id=...` with the Firebase bearer token in the **WebSocket handshake Authorization header**. Video uses `/ws/v1/video?session_id=...` with the same header and chat session ID. Query-string `token`, `access_token` and `id_token` fields are rejected. Browser WebSocket clients that cannot set headers are not supported by this authentication transport.
 3. Journal text, audio, camera frames and face vectors all use a server-issued `purpose=journal` session ID and bearer headers. A client-generated local journal ID remains local; it is not an authorization credential. All uploads must use the same issued ID for that entry. Another account, an unknown ID, an expired lease or a chat-purpose ID is refused before inference. `/v1/journal/*` also enforces explicit `X-Solace-Consent-Emotion: 1` and `X-Solace-Consent-Face: 1` headers at processing time (failing closed when omitted or `0`).
 
-Leases are bound to the verified Firebase UID and purpose, use cryptographically random IDs, and expire at the earlier of one hour or the issuing token's expiry. One chat transport is allowed per issued chat ID (duplicate connection: close 4409); reconnect after disconnect while the lease remains valid, or issue a fresh ID. WebSockets close at token/lease expiry (4401). Ownership/purpose denial closes 4403. Refresh the Firebase ID token before expiry and issue a new lease as needed. A token refresh does not extend an existing lease. Video also stops accepting frames once its parent live call ends, in addition to the existing per-frame camera-consent checks.
+Leases are bound to the verified Firebase UID and purpose and expire at the earlier of one hour or the issuing token's expiry. With `SOLACE_LEASE_SECRET` set they are stateless signed tokens (HMAC-SHA256 over the owner, purpose and expiry; nothing is stored on the server, so they survive a restart). Without it they are random IDs kept in memory, and one account may hold at most 20 live leases (its oldest is evicted). One chat transport is allowed per issued chat ID (duplicate connection: close 4409); reconnect after disconnect while the lease remains valid, or issue a fresh ID. WebSockets close at token/lease expiry (4401). Ownership/purpose denial closes 4403. Refresh the Firebase ID token before expiry and issue a new lease as needed. A token refresh does not extend an existing lease. Video also stops accepting frames once its parent live call ends, in addition to the existing per-frame camera-consent checks.
 
 ### Explicit offline development authentication
 
@@ -44,7 +44,7 @@ python -m unittest discover -s . -p 'test_auth_*.py' -v
 
 `test_auth_service.py` runs with the standard library. `test_auth_http.py` adds real FastAPI HTTP/WebSocket route tests using fake identity verification and fake models; it requires FastAPI/httpx and explicitly skips when they are unavailable. The existing journal inference tests inject an explicit test authorizer. No test mode is activated by production environment variables.
 
-Current boundaries: leases are in memory and single-process (restart loses them; multiple workers need a shared session store). Revocation is checked when verifying each request/handshake; an already open socket is not continuously reverified and is bounded by its expiry. This is identity/ownership enforcement, not a complete public-service deployment: rate limits, deployment TLS, operational monitoring, Firebase account-deletion coordination and independent security review still require configuration. The companion's ephemeral inference state does not synchronize app journals to Firebase or change local storage ownership.
+Current boundaries: without `SOLACE_LEASE_SECRET` leases are in memory and single-process (restart loses them; multiple workers need a shared session store or the shared secret). Revocation is checked when verifying each request/handshake; an already open socket is not continuously reverified and is bounded by its expiry. This is identity/ownership enforcement, not a complete public-service deployment: rate limits, deployment TLS, operational monitoring, Firebase account-deletion coordination and independent security review still require configuration. The companion's ephemeral inference state does not synchronize app journals to Firebase or change local storage ownership.
 
 Local speech-to-text, language model and text-to-speech behind one WebSocket
 (`/ws/v1/session`), serving the app's text chat, push-to-talk voice and live calls.
@@ -82,6 +82,19 @@ It is stored under `models/llm/`.
 | `SOLACE_LLM_BACKEND` | `auto` | `hf` forces the slower Transformers path. |
 | `SOLACE_WHISPER_MODEL` | `base.en` | Any faster-whisper model name. |
 | `SOLACE_DEBUG_RECORDINGS` | `0` | `1` writes each turn's audio to `debug_recordings/`. |
+| `SOLACE_AUTH_MODE` | `firebase` | `firebase` (production, Admin SDK with revocation checks) or `emulator` (local Firebase Auth emulator only, requires `FIREBASE_AUTH_EMULATOR_HOST` on loopback). Any other value stops startup. |
+| `SOLACE_FIREBASE_PROJECT_ID` | (none) | Required. Must match the app's Firebase project. |
+| `SOLACE_LEASE_SECRET` | (none) | When set, session leases are stateless HMAC-signed tokens instead of in-memory IDs. Keep it private; changing it invalidates every lease. |
+| `SOLACE_CORS_ORIGINS` | (none) | Comma-separated exact browser origins allowed by CORS. Empty means no browser origin; `*` is ignored. |
+| `SOLACE_SAFETY_GATE` | `on` | Set to `off` only for tests. The deterministic crisis-language gate runs on every final user text, independently of the emotion service. |
+| `SOLACE_EMOTION` | `0` | `1` enables the optional emotion service. It is still used only for sessions whose app opts in with `session.configure` `emotion.enabled`. |
+| `SOLACE_EMOTION_URL` | `http://127.0.0.1:8766` | Where the emotion service listens. |
+| `SOLACE_EMOTION_FACE` | `0` | `1` is the server-side switch for camera and face-vector use. The app must also give its separate face consent per session. |
+| `SOLACE_LOG_TEXT` | `0` | `1` writes the user's words to the log (development only). Otherwise only word counts are logged. |
+
+### Running directly
+
+`python main.py` (and the batch launcher) binds `0.0.0.0:8000` by design, so other devices on the LAN can reach it. Beyond a trusted LAN, put the server behind a TLS proxy (HTTPS/WSS) as described above; bearer tokens must not travel in clear text.
 
 ## How a live call works
 
@@ -120,11 +133,14 @@ push-to-talk voice messages in chat.
 ## Tests
 
 ```
-python -m pytest test_turn_detector.py test_session_logic.py     # fast, no models, no server
-python -m pytest test_conversation_memory.py test_memory_prompt.py test_tts_chunker.py
-# need the server running (set SOLACE_SERVER=host:port if it is not on 127.0.0.1:8000):
-python -m pytest test_call_stream.py test_duplex_turn.py test_phase3_vad_stt.py test_audio_stream.py
+python -m pytest                     # the whole model-free suite (run from companion_server/)
 ```
+
+`conftest.py` decides what `python -m pytest` collects. The live-server scripts (`test_call_stream.py`, `test_duplex_turn.py`,
+`test_phase3_vad_stt.py`, `test_audio_stream.py`, `test_phase4_llm_streaming.py`, `test_tts_stream.py`, `test_client.py`) are skipped
+unless `SOLACE_LIVE_TESTS=1` and a server is running (set `SOLACE_SERVER=host:port` if it is not on 127.0.0.1:8000). Tests that load
+real speech models (`test_stt_service.py`) need `SOLACE_MODEL_TESTS=1`. Tests that need the built-in model's dependencies (PyTorch,
+Transformers, CTranslate2) skip themselves when those are not installed.
 
 `test_call_stream.py` streams real recorded speech and room noise at real-time pace,
 the way the phone does, and prints the measured latency.

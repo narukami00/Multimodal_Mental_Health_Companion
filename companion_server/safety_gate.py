@@ -7,6 +7,7 @@ Phrases live in `safety_phrases.json` (single source, meant to be shared with th
 import json
 import os
 import re
+import unicodedata
 from pathlib import Path
 from typing import Optional
 
@@ -16,8 +17,6 @@ COOLDOWN_TURNS = 3  # after an urgent turn, the next turns also get no emotion c
 
 _PATH = Path(os.environ.get("SOLACE_SAFETY_PHRASES", Path(__file__).with_name("safety_phrases.json")))
 _DATA = json.loads(_PATH.read_text(encoding="utf-8"))
-_URGENT = tuple(_DATA["urgent"])
-_SUPPORT = tuple(_DATA["support"])
 DEFAULT_COUNTRY: str = _DATA["default_country"]
 
 
@@ -31,10 +30,30 @@ def crisis_reply(country: Optional[str] = None, spoken: bool = False) -> str:
 ENABLED = os.environ.get("SOLACE_SAFETY_GATE", "on").lower() != "off"
 
 
+_APOSTROPHES = frozenset("’‘ʼ′`´")
+
+
 def normalize(text: str) -> str:
-    text = text.lower().replace("’", "'").replace("‘", "'")
-    text = re.sub(r"[^\w\s']", " ", text)
-    return re.sub(r"\s+", " ", text).strip()
+    """NFKC (fullwidth and compatibility forms fold to plain letters), lowercase, apostrophe look-alikes straightened, and
+    FORMAT characters (zero-width space/joiners, soft hyphen, word joiner, BOM: category Cf) DELETED so they cannot split a
+    phrase. Keep letters, COMBINING MARKS and digits of any script plus space and apostrophe (Python's \\w drops Bangla vowel
+    signs such as া and ে, which split every Bangla word); every other character becomes a space; collapse spaces."""
+    out = []
+    for ch in unicodedata.normalize("NFKC", text).lower():
+        if ch in _APOSTROPHES:
+            out.append("'")
+        elif unicodedata.category(ch) == "Cf":
+            continue
+        elif ch == "'" or ch.isspace() or unicodedata.category(ch)[0] in "LMN":
+            out.append(ch)
+        else:
+            out.append(" ")
+    return re.sub(r"\s+", " ", "".join(out)).strip()
+
+
+# phrases go through the same normalisation, so a phrase and a message can never differ only in form
+_URGENT = tuple(p for p in (normalize(x) for x in _DATA["urgent"]) if p)
+_SUPPORT = tuple(p for p in (normalize(x) for x in _DATA["support"]) if p)
 
 
 def assess(text: str) -> Optional[str]:

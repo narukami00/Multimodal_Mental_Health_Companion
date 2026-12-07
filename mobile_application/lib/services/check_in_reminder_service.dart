@@ -6,6 +6,8 @@ import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:timezone/data/latest_all.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
+import '../domain/rhythm/reminder_lapse_policy.dart';
+import '../domain/rhythm/reminder_schedule.dart';
 import '../domain/rhythm/reminder_wording.dart';
 import 'quick_reply_inbox.dart';
 
@@ -54,6 +56,10 @@ class CheckInReminderService {
 
   /// Identifier for the single daily reminder notification.
   static const reminderNotificationId = 1001;
+
+  /// One id per day of the reminder run (see [ReminderSchedule.upcomingRun]). 1001 is the old repeating reminder,
+  /// still cancelled so an install upgraded from it does not keep both.
+  static final reminderRunIds = List<int>.generate(ReminderLapsePolicy.lapseDays, (i) => 1100 + i);
 
   /// Identifier used for the on-demand test notification.
   static const testNotificationId = 1002;
@@ -218,35 +224,29 @@ class CheckInReminderService {
 
     await cancel();
 
-    final hour = (minutesPastMidnight ~/ 60) % 24;
-    final minute = minutesPastMidnight % 60;
-
-    final now = tz.TZDateTime.now(tz.local);
-    var next = tz.TZDateTime(
-      tz.local,
-      now.year,
-      now.month,
-      now.day,
-      hour,
-      minute,
+    // A run of single reminders, not one repeating alarm: if the app is not opened again they run out after the
+    // lapse period, so someone who has drifted away stops being nudged without the app having to be running.
+    final run = ReminderSchedule.upcomingRun(
+      minutesPastMidnight,
+      days: ReminderLapsePolicy.lapseDays,
+      now: tz.TZDateTime.now(tz.local),
     );
-    if (!next.isAfter(now)) {
-      next = next.add(const Duration(days: 1));
-    }
-
     try {
-      await _plugin.zonedSchedule(
-        id: reminderNotificationId,
-        title: _title,
-        body: ReminderWording.body(minutesPastMidnight: minutesPastMidnight, day: next, name: displayName),
-        scheduledDate: next,
-        notificationDetails: _notificationDetails,
-        // Inexact on purpose: a nudge, not an alarm. Android may shift this by
-        // a few minutes, which is an acceptable trade for not asking for the
-        // exact-alarm permission.
-        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
-        matchDateTimeComponents: DateTimeComponents.time,
-      );
+      for (var i = 0; i < run.length && i < reminderRunIds.length; i++) {
+        final day = run[i];
+        final at = tz.TZDateTime(tz.local, day.year, day.month, day.day, day.hour, day.minute);
+        await _plugin.zonedSchedule(
+          id: reminderRunIds[i],
+          title: _title,
+          body: ReminderWording.body(minutesPastMidnight: minutesPastMidnight, day: at, name: displayName),
+          scheduledDate: at,
+          notificationDetails: _notificationDetails,
+          // Inexact on purpose: a nudge, not an alarm. Android may shift this by
+          // a few minutes, which is an acceptable trade for not asking for the
+          // exact-alarm permission.
+          androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+        );
+      }
     } catch (error) {
       debugPrint('CheckInReminderService schedule failed: $error');
       return ReminderScheduleResult(
@@ -271,7 +271,7 @@ class CheckInReminderService {
     if (!_initialized) return false;
     try {
       final pending = await _plugin.pendingNotificationRequests();
-      return pending.any((request) => request.id == reminderNotificationId);
+      return pending.any((request) => reminderRunIds.contains(request.id));
     } catch (_) {
       return false;
     }
@@ -282,6 +282,9 @@ class CheckInReminderService {
     if (!_initialized) return;
     try {
       await _plugin.cancel(id: reminderNotificationId);
+      for (final id in reminderRunIds) {
+        await _plugin.cancel(id: id);
+      }
     } catch (error) {
       debugPrint('CheckInReminderService cancel warning: $error');
     }

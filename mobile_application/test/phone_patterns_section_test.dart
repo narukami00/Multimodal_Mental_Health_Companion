@@ -147,7 +147,7 @@ void main() {
 
     expect(find.text('PHONE PATTERNS'), findsOneWidget);
     expect(key('phone-section-off'), findsOneWidget);
-    expect(find.textContaining('nothing is being read'), findsOneWidget);
+    expect(find.textContaining('nothing is read'), findsOneWidget);
     expect(key('phone-section-learning'), findsNothing);
     expect(find.textContaining('usually'), findsNothing);
   });
@@ -184,11 +184,11 @@ void main() {
     }
     await pump(tester);
 
-    expect(find.text('YOUR USUAL SCREEN TIME'), findsOneWidget);
+    expect(find.text('Screen time'), findsOneWidget);
     expect(find.text('3 h 20 min'), findsOneWidget);
     expect(find.text('on a usual day'), findsOneWidget);
-    expect(find.text('YOUR USUAL NIGHT'), findsOneWidget);
-    expect(find.text('WHERE TIME WENT THIS WEEK'), findsOneWidget);
+    expect(find.text('Night'), findsOneWidget);
+    expect(find.text('Most used'), findsOneWidget);
     expect(key('phone-section-learning'), findsNothing);
   });
 
@@ -201,7 +201,7 @@ void main() {
       await pump(tester);
 
       expect(key('phone-section-off'), findsNothing);
-      expect(find.text('YOUR USUAL SCREEN TIME'), findsOneWidget);
+      expect(find.text('Screen time'), findsOneWidget);
     },
   );
 

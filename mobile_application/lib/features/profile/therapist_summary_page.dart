@@ -28,13 +28,31 @@ const _amber = Color(0xFFFFB534);
 const summaryPageSize = Size(595, 842);
 const _pdfScale = 2.0;
 
-const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const _months = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+];
 String _date(DateTime d) => '${d.day} ${_months[d.month - 1]} ${d.year}';
 
 String _minutes(int m) => describeGoalValue(GoalMeasure.screenTime, m);
 
 /// Draws the summary onto [canvas] as one page. Pure drawing: the same summary always gives the same page.
-void paintTherapistSummary(Canvas canvas, Size size, TherapistSummary s, {DateTime? madeOn}) {
+void paintTherapistSummary(
+  Canvas canvas,
+  Size size,
+  TherapistSummary s, {
+  DateTime? madeOn,
+}) {
   const margin = 40.0;
   final width = size.width - margin * 2;
   canvas.drawRect(Offset.zero & size, Paint()..color = Colors.white);
@@ -53,7 +71,13 @@ void paintTherapistSummary(Canvas canvas, Size size, TherapistSummary s, {DateTi
     final painter = TextPainter(
       text: TextSpan(
         text: value,
-        style: TextStyle(fontSize: fontSize, fontWeight: weight, color: color, height: height, letterSpacing: letterSpacing),
+        style: TextStyle(
+          fontSize: fontSize,
+          fontWeight: weight,
+          color: color,
+          height: height,
+          letterSpacing: letterSpacing,
+        ),
       ),
       textDirection: TextDirection.ltr,
     )..layout(maxWidth: maxWidth ?? width);
@@ -63,16 +87,46 @@ void paintTherapistSummary(Canvas canvas, Size size, TherapistSummary s, {DateTi
 
   void heading(String value) {
     y += 16;
-    canvas.drawLine(Offset(margin, y), Offset(size.width - margin, y), Paint()..color = _rule..strokeWidth = 1);
+    canvas.drawLine(
+      Offset(margin, y),
+      Offset(size.width - margin, y),
+      Paint()
+        ..color = _rule
+        ..strokeWidth = 1,
+    );
     y += 9;
-    y += text(value, fontSize: 9.5, weight: FontWeight.w800, color: _muted, letterSpacing: 1.6) + 6;
+    y +=
+        text(
+          value,
+          fontSize: 9.5,
+          weight: FontWeight.w800,
+          color: _muted,
+          letterSpacing: 1.6,
+        ) +
+        6;
   }
 
   // Header.
   canvas.drawRect(Rect.fromLTWH(0, 0, size.width, 6), Paint()..color = _amber);
   y = 30;
-  y += text('SOLACE', fontSize: 10, weight: FontWeight.w800, color: _muted, letterSpacing: 2.4) + 4;
-  y += text('A summary of my last ${s.days} days', fontSize: 25, weight: FontWeight.w800, color: _ink, height: 1.15) + 4;
+  y +=
+      text(
+        'SOLACE',
+        fontSize: 10,
+        weight: FontWeight.w800,
+        color: _muted,
+        letterSpacing: 2.4,
+      ) +
+      4;
+  y +=
+      text(
+        'A summary of my last ${s.days} days',
+        fontSize: 25,
+        weight: FontWeight.w800,
+        color: _ink,
+        height: 1.15,
+      ) +
+      4;
   y += text(
     '${_date(s.from)} to ${_date(s.to)}${s.name == null ? '' : '   ·   ${s.name}'}',
     fontSize: 12.5,
@@ -103,16 +157,29 @@ void paintTherapistSummary(Canvas canvas, Size size, TherapistSummary s, {DateTi
   } else {
     final top = s.moods.first.value;
     for (final entry in s.moods.take(5)) {
-      final internal = Moods.values.firstWhere((m) => Moods.display(m) == entry.key, orElse: () => 'Quiet');
+      final internal = Moods.values.firstWhere(
+        (m) => Moods.display(m) == entry.key,
+        orElse: () => 'Quiet',
+      );
       text(entry.key, fontSize: 12, weight: FontWeight.w700, color: _ink);
       final barLeft = margin + 78;
       final barMax = width - 78 - 34;
       final barW = math.max(6.0, barMax * (entry.value / top));
       canvas.drawRRect(
-        RRect.fromRectAndRadius(Rect.fromLTWH(barLeft, y + 2, barW, 11), const Radius.circular(6)),
+        RRect.fromRectAndRadius(
+          Rect.fromLTWH(barLeft, y + 2, barW, 11),
+          const Radius.circular(6),
+        ),
         Paint()..color = moodColors[internal] ?? const Color(0xFFB4ADD6),
       );
-      text('${entry.value}', x: barLeft + barMax + 8, maxWidth: 30, fontSize: 12, weight: FontWeight.w700, color: _soft);
+      text(
+        '${entry.value}',
+        x: barLeft + barMax + 8,
+        maxWidth: 30,
+        fontSize: 12,
+        weight: FontWeight.w700,
+        color: _soft,
+      );
       y += 20;
     }
   }
@@ -132,11 +199,19 @@ void paintTherapistSummary(Canvas canvas, Size size, TherapistSummary s, {DateTi
   if (phone != null) {
     heading('MY PHONE');
     final cells = <(String, String)>[
-      if (phone.typicalScreenMinutes != null) ('Screen time', _minutes(phone.typicalScreenMinutes!)),
+      if (phone.typicalScreenMinutes != null)
+        ('Screen time', _minutes(phone.typicalScreenMinutes!)),
       if (phone.typicalPickups != null) ('Pickups', '${phone.typicalPickups}'),
-      if (phone.typicalLateNightMinutes != null) ('Late-night screen', _minutes(phone.typicalLateNightMinutes!)),
+      if (phone.typicalLateNightMinutes != null)
+        ('Late-night screen', _minutes(phone.typicalLateNightMinutes!)),
       if (phone.typicalFirstPickupMinute != null)
-        ('First pickup', describeGoalValue(GoalMeasure.firstPickup, phone.typicalFirstPickupMinute!)),
+        (
+          'First pickup',
+          describeGoalValue(
+            GoalMeasure.firstPickup,
+            phone.typicalFirstPickupMinute!,
+          ),
+        ),
     ];
     if (cells.isNotEmpty) {
       final cellW = width / cells.length;
@@ -145,9 +220,22 @@ void paintTherapistSummary(Canvas canvas, Size size, TherapistSummary s, {DateTi
       for (var i = 0; i < cells.length; i++) {
         final x = margin + cellW * i;
         y = top;
-        final h1 = text(cells[i].$2, x: x, maxWidth: cellW - 8, fontSize: 17, weight: FontWeight.w800, color: _ink);
+        final h1 = text(
+          cells[i].$2,
+          x: x,
+          maxWidth: cellW - 8,
+          fontSize: 17,
+          weight: FontWeight.w800,
+          color: _ink,
+        );
         y = top + h1;
-        final h2 = text(cells[i].$1, x: x, maxWidth: cellW - 8, fontSize: 10.5, color: _muted);
+        final h2 = text(
+          cells[i].$1,
+          x: x,
+          maxWidth: cellW - 8,
+          fontSize: 10.5,
+          color: _muted,
+        );
         tallest = math.max(tallest, h1 + h2);
       }
       y = top + tallest + 4;
@@ -162,8 +250,17 @@ void paintTherapistSummary(Canvas canvas, Size size, TherapistSummary s, {DateTi
   if (s.goals.isNotEmpty) {
     heading('MY GOALS');
     for (final g in s.goals) {
-      final result = g.judged == 0 ? 'not looked at yet' : 'met on ${g.met} of ${g.judged} ${g.judged == 1 ? 'day' : 'days'}';
-      y += text('${g.title}: ${g.target.toLowerCase()}, $result.', fontSize: 12, color: _ink, weight: FontWeight.w600) + 3;
+      final result = g.judged == 0
+          ? 'not looked at yet'
+          : 'met on ${g.met} of ${g.judged} ${g.judged == 1 ? 'day' : 'days'}';
+      y +=
+          text(
+            '${g.title}: ${g.target.toLowerCase()}, $result.',
+            fontSize: 12,
+            color: _ink,
+            weight: FontWeight.w600,
+          ) +
+          3;
     }
   }
 
@@ -171,14 +268,26 @@ void paintTherapistSummary(Canvas canvas, Size size, TherapistSummary s, {DateTi
     heading('IN MY OWN WORDS');
     for (final w in s.words) {
       if (y > size.height - 120) break;
-      y += text(_date(w.day), fontSize: 9.5, weight: FontWeight.w800, color: _muted, letterSpacing: 0.6);
+      y += text(
+        _date(w.day),
+        fontSize: 9.5,
+        weight: FontWeight.w800,
+        color: _muted,
+        letterSpacing: 0.6,
+      );
       y += text(w.text, fontSize: 11.5, color: _ink) + 7;
     }
   }
 
   // Footer.
   final footerY = size.height - 44;
-  canvas.drawLine(Offset(margin, footerY - 8), Offset(size.width - margin, footerY - 8), Paint()..color = _rule..strokeWidth = 1);
+  canvas.drawLine(
+    Offset(margin, footerY - 8),
+    Offset(size.width - margin, footerY - 8),
+    Paint()
+      ..color = _rule
+      ..strokeWidth = 1,
+  );
   y = footerY;
   text(
     'Mood words are the ones I chose, or a model\'s reading of my own words. Phone numbers are estimates. '
@@ -190,7 +299,10 @@ void paintTherapistSummary(Canvas canvas, Size size, TherapistSummary s, {DateTi
 }
 
 /// The page as a PDF, drawn sharply enough to print.
-Future<Uint8List> renderSummaryPdf(TherapistSummary summary, {DateTime? madeOn}) async {
+Future<Uint8List> renderSummaryPdf(
+  TherapistSummary summary, {
+  DateTime? madeOn,
+}) async {
   final recorder = ui.PictureRecorder();
   final canvas = Canvas(recorder);
   canvas.scale(_pdfScale);
@@ -287,12 +399,20 @@ class _TherapistSummaryPageState extends State<TherapistSummaryPage> {
       final d = _now;
       String two(int n) => n.toString().padLeft(2, '0');
       final name = 'solace-summary-${d.year}-${two(d.month)}-${two(d.day)}.pdf';
-      final saved = await (widget.files ?? DataOwnership.instance.files).save(name, pdf);
+      final saved = await (widget.files ?? DataOwnership.instance.files).save(
+        name,
+        pdf,
+      );
       if (!mounted) return;
       if (saved) {
         ScaffoldMessenger.of(context)
           ..hideCurrentSnackBar()
-          ..showSnackBar(const SnackBar(content: Text('Your summary is saved.'), behavior: SnackBarBehavior.floating));
+          ..showSnackBar(
+            const SnackBar(
+              content: Text('Your summary is saved.'),
+              behavior: SnackBarBehavior.floating,
+            ),
+          );
       }
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -337,10 +457,20 @@ class _TherapistSummaryPageState extends State<TherapistSummaryPage> {
                   child: SwitchListTile(
                     key: const ValueKey('summary-words'),
                     contentPadding: EdgeInsets.zero,
-                    title: const Text('Short pieces of my own entries', style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800)),
+                    title: const Text(
+                      'Short pieces of my own entries',
+                      style: TextStyle(
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
                     subtitle: const Text(
-                      'Off unless you turn it on. Otherwise only counts and mood words.',
-                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, height: 1.35),
+                      'Off by default. Otherwise only counts and mood words.',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        height: 1.35,
+                      ),
                     ),
                     value: _words,
                     onChanged: (v) => setState(() => _words = v),
@@ -352,11 +482,20 @@ class _TherapistSummaryPageState extends State<TherapistSummaryPage> {
                     color: Colors.white,
                     borderRadius: BorderRadius.circular(6),
                     border: Border.all(color: kitLine),
-                    boxShadow: const [BoxShadow(color: Color(0x14000000), blurRadius: 14, offset: Offset(0, 6))],
+                    boxShadow: const [
+                      BoxShadow(
+                        color: Color(0x14000000),
+                        blurRadius: 14,
+                        offset: Offset(0, 6),
+                      ),
+                    ],
                   ),
                   child: AspectRatio(
                     aspectRatio: summaryPageSize.width / summaryPageSize.height,
-                    child: CustomPaint(key: const ValueKey('summary-page'), painter: _SummaryPainter(summary)),
+                    child: CustomPaint(
+                      key: const ValueKey('summary-page'),
+                      painter: _SummaryPainter(summary),
+                    ),
                   ),
                 ),
                 const SizedBox(height: 16),
@@ -369,8 +508,13 @@ class _TherapistSummaryPageState extends State<TherapistSummaryPage> {
                 const Padding(
                   padding: EdgeInsets.fromLTRB(4, 12, 4, 0),
                   child: Text(
-                    'Nothing is sent anywhere. The file is saved where you choose, and it is yours to share or not.',
-                    style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, height: 1.5, color: kitMuted),
+                    'Nothing is sent anywhere. The file is saved where you choose, to share or not.',
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
+                      height: 1.5,
+                      color: kitMuted,
+                    ),
                   ),
                 ),
               ],

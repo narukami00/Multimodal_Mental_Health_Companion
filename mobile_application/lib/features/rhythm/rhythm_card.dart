@@ -75,18 +75,10 @@ class RhythmCard extends StatelessWidget {
                 padding: const EdgeInsets.fromLTRB(16, 14, 14, 14),
                 child: Row(
                   children: [
-                    Container(
-                      width: 38,
-                      height: 38,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFFFF3DC),
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      child: const Icon(
-                        Icons.eco_rounded,
-                        size: 20,
-                        color: Color(0xFFB57A12),
-                      ),
+                    const Icon(
+                      Icons.eco_rounded,
+                      size: 22,
+                      color: Color(0xFFB57A12),
                     ),
                     const SizedBox(width: 13),
                     Expanded(

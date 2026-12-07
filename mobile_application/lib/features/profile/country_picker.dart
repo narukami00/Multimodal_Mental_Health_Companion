@@ -51,7 +51,7 @@ class _CountryTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final detail = country.emergencyNumber == null
-        ? 'Support will point to your local emergency number'
+        ? 'Support points to your local emergency number'
         : 'Emergency number ${country.emergencyNumber}';
     return Semantics(
       button: true,

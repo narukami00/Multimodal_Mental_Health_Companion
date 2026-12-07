@@ -28,7 +28,18 @@ const moodColors = {
 
 const _weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const _months = [
-  'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
 ];
 
 /// Mood over time, from how each journal entry read (older entries: the word picked at the time).
@@ -78,7 +89,9 @@ class _MoodTabState extends State<MoodTab> {
       context: context,
       isScrollControlled: true,
       backgroundColor: const Color(0xFFFFFDF6),
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(26))),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+      ),
       builder: (sheetContext) => _DaySheet(
         day: day,
         onOpen: (session) {
@@ -113,10 +126,10 @@ class _MoodTabState extends State<MoodTab> {
         if (summary == null) {
           return const InsightEmpty(
             icon: Icons.wb_twilight_rounded,
-            title: 'Your mood words will gather here',
+            title: 'Mood words appear here',
             body:
-                'Each time you check in with a mood word, it adds a dot. After a '
-                'few days you will see how your weeks have felt, in your own words.',
+                'Each check-in with a mood word adds a dot. Patterns show up '
+                'after a few days.',
           );
         }
         return Column(
@@ -137,15 +150,24 @@ class _MoodTabState extends State<MoodTab> {
                     ),
                   ),
                   const SizedBox(height: 14),
-                  _MoodGrid(strip: strip, today: dateOnly(now), onTapDay: _openDay),
+                  _MoodGrid(
+                    strip: strip,
+                    today: dateOnly(now),
+                    onTapDay: _openDay,
+                  ),
                   const SizedBox(height: 14),
                   const _Legend(),
                   const SizedBox(height: 12),
                   InsightBody(summary, strong: true),
                   const SizedBox(height: 6),
                   const Text(
-                    'A dot split into colours is a day with more than one entry. Tap a day to see them.',
-                    style: TextStyle(fontSize: 11.5, height: 1.4, fontWeight: FontWeight.w600, color: insightMuted),
+                    'Split dots have more than one entry. Tap a day to see them.',
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      height: 1.4,
+                      fontWeight: FontWeight.w600,
+                      color: insightMuted,
+                    ),
                   ),
                 ],
               ),
@@ -168,21 +190,33 @@ class _MoodTabState extends State<MoodTab> {
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Container(
-                      width: 36,
-                      height: 36,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFEAEEF8),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: const Icon(
+                    const Padding(
+                      padding: EdgeInsets.only(top: 1),
+                      child: Icon(
                         Icons.bedtime_rounded,
-                        size: 19,
+                        size: 22,
                         color: Color(0xFF5F6FA0),
                       ),
                     ),
                     const SizedBox(width: 12),
-                    Expanded(child: InsightBody(nights.text)),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          InsightBody(nights.text),
+                          const SizedBox(height: 6),
+                          const Text(
+                            'Together, not cause and effect.',
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              height: 1.4,
+                              fontWeight: FontWeight.w600,
+                              color: insightMuted,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -196,7 +230,11 @@ class _MoodTabState extends State<MoodTab> {
 
 /// Weeks as rows, Monday to Sunday, today last. Empty days are quiet rings.
 class _MoodGrid extends StatelessWidget {
-  const _MoodGrid({required this.strip, required this.today, required this.onTapDay});
+  const _MoodGrid({
+    required this.strip,
+    required this.today,
+    required this.onTapDay,
+  });
 
   final List<MoodDay> strip;
   final DateTime today;
@@ -206,10 +244,7 @@ class _MoodGrid extends StatelessWidget {
   Widget build(BuildContext context) {
     final first = strip.first.day;
     final lead = first.weekday - 1;
-    final cells = <MoodDay?>[
-      for (var i = 0; i < lead; i++) null,
-      ...strip,
-    ];
+    final cells = <MoodDay?>[for (var i = 0; i < lead; i++) null, ...strip];
     while (cells.length % 7 != 0) {
       cells.add(null);
     }
@@ -241,7 +276,9 @@ class _MoodGrid extends StatelessWidget {
             child: Row(
               children: [
                 for (var c = 0; c < 7; c++)
-                  Expanded(child: Center(child: _dot(cells[r * 7 + c], r * 7 + c))),
+                  Expanded(
+                    child: Center(child: _dot(cells[r * 7 + c], r * 7 + c)),
+                  ),
               ],
             ),
           ),
@@ -260,10 +297,10 @@ class _MoodGrid extends StatelessWidget {
     final statusText = words.isNotEmpty
         ? '${words.length} ${words.length == 1 ? 'entry' : 'entries'}: $names'
         : unread > 0
-            ? '$unread ${unread == 1 ? 'entry' : 'entries'}, not read yet'
-            : unsure > 0
-                ? '$unsure ${unsure == 1 ? 'entry' : 'entries'}, unsure'
-                : 'no check-in';
+        ? '$unread ${unread == 1 ? 'entry' : 'entries'}, not read yet'
+        : unsure > 0
+        ? '$unsure ${unsure == 1 ? 'entry' : 'entries'}, unsure'
+        : 'no check-in';
     final label =
         '${_weekdays[day.day.weekday - 1]} ${day.day.day} ${_months[day.day.month - 1]}'
         ' · $statusText';
@@ -282,11 +319,15 @@ class _MoodGrid extends StatelessWidget {
               tween: Tween(begin: 0, end: 1),
               duration: Duration(milliseconds: 300 + index * 12),
               curve: Curves.easeOutBack,
-              builder: (context, t, child) => Transform.scale(scale: t.clamp(0.0, 1.2), child: child),
+              builder: (context, t, child) =>
+                  Transform.scale(scale: t.clamp(0.0, 1.2), child: child),
               child: CustomPaint(
                 size: const Size(26, 26),
                 painter: _DayDotPainter(
-                  colors: [for (final w in words) moodColors[w] ?? const Color(0xFFB4ADD6)],
+                  colors: [
+                    for (final w in words)
+                      moodColors[w] ?? const Color(0xFFB4ADD6),
+                  ],
                   isToday: isToday,
                   unread: unread > 0,
                   unsure: unsure > 0,
@@ -303,7 +344,12 @@ class _MoodGrid extends StatelessWidget {
 /// One circle per day, cut into a slice per entry in the order they were made (clockwise from the top),
 /// so a day with a low, an even and a calm entry shows all three colours instead of only the last.
 class _DayDotPainter extends CustomPainter {
-  const _DayDotPainter({required this.colors, required this.isToday, this.unread = false, this.unsure = false});
+  const _DayDotPainter({
+    required this.colors,
+    required this.isToday,
+    this.unread = false,
+    this.unsure = false,
+  });
 
   final List<Color> colors;
   final bool isToday;
@@ -336,7 +382,14 @@ class _DayDotPainter extends CustomPainter {
       // Read, but unsure / none fits: a solid muted lavender-grey circle (distinct from unread ring).
       canvas.drawCircle(c, r, Paint()..color = const Color(0xFFB4ADD6));
       if (isToday) {
-        canvas.drawCircle(c, r - 0.8, Paint()..style = PaintingStyle.stroke..strokeWidth = 2..color = insightInk);
+        canvas.drawCircle(
+          c,
+          r - 0.8,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 2
+            ..color = insightInk,
+        );
       }
       return;
     }
@@ -356,7 +409,13 @@ class _DayDotPainter extends CustomPainter {
     } else {
       final sweep = 2 * math.pi / colors.length;
       for (var i = 0; i < colors.length; i++) {
-        canvas.drawArc(rect, -math.pi / 2 + i * sweep, sweep, true, Paint()..color = colors[i]);
+        canvas.drawArc(
+          rect,
+          -math.pi / 2 + i * sweep,
+          sweep,
+          true,
+          Paint()..color = colors[i],
+        );
       }
       final gap = Paint()
         ..color = Colors.white
@@ -380,7 +439,9 @@ class _DayDotPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _DayDotPainter old) =>
-      old.colors.join() != colors.join() || old.isToday != isToday || old.unread != unread;
+      old.colors.join() != colors.join() ||
+      old.isToday != isToday ||
+      old.unread != unread;
 }
 
 class _Legend extends StatelessWidget {
@@ -398,7 +459,10 @@ class _Legend extends StatelessWidget {
             Container(
               width: 9,
               height: 9,
-              decoration: BoxDecoration(color: entry.value, shape: BoxShape.circle),
+              decoration: BoxDecoration(
+                color: entry.value,
+                shape: BoxShape.circle,
+              ),
             ),
             const SizedBox(width: 5),
             Text(
@@ -418,11 +482,32 @@ class _Legend extends StatelessWidget {
           Container(
             width: 9,
             height: 9,
-            decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: unreadDotColor, width: 1.6)),
-            child: const Center(child: SizedBox(width: 3, height: 3, child: DecoratedBox(decoration: BoxDecoration(color: unreadDotColor, shape: BoxShape.circle)))),
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              border: Border.all(color: unreadDotColor, width: 1.6),
+            ),
+            child: const Center(
+              child: SizedBox(
+                width: 3,
+                height: 3,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: unreadDotColor,
+                    shape: BoxShape.circle,
+                  ),
+                ),
+              ),
+            ),
           ),
           const SizedBox(width: 5),
-          const Text('Not read yet', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: insightSoft)),
+          const Text(
+            'Not read yet',
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+              color: insightSoft,
+            ),
+          ),
         ],
       ),
     ],
@@ -541,19 +626,23 @@ class _ThroughTheDay extends StatelessWidget {
 }
 
 IconData _modeIcon(CaptureMode mode) => switch (mode) {
-      CaptureMode.text => Icons.edit_outlined,
-      CaptureMode.voice => Icons.graphic_eq_rounded,
-      CaptureMode.video => Icons.videocam_outlined,
-    };
+  CaptureMode.text => Icons.edit_outlined,
+  CaptureMode.voice => Icons.graphic_eq_rounded,
+  CaptureMode.video => Icons.videocam_outlined,
+};
 
 String _modeName(CaptureMode mode) => switch (mode) {
-      CaptureMode.text => 'Text',
-      CaptureMode.voice => 'Voice',
-      CaptureMode.video => 'Video',
-    };
+  CaptureMode.text => 'Text',
+  CaptureMode.voice => 'Voice',
+  CaptureMode.video => 'Video',
+};
 
 Color _colorForWord(String word) =>
-    moodColors[Moods.values.firstWhere((m) => Moods.display(m) == word, orElse: () => 'Quiet')] ?? const Color(0xFFB4ADD6);
+    moodColors[Moods.values.firstWhere(
+      (m) => Moods.display(m) == word,
+      orElse: () => 'Quiet',
+    )] ??
+    const Color(0xFFB4ADD6);
 
 /// Every entry of one day: when, which kind, how it read, and the first words. Tap one to open it.
 class _DaySheet extends StatelessWidget {
@@ -564,8 +653,10 @@ class _DaySheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final title = '${_weekdays[day.day.weekday - 1]} ${day.day.day} ${_months[day.day.month - 1]}';
-    final all = [...day.entries, ...day.unsure, ...day.unread]..sort((a, b) => a.createdAt.compareTo(b.createdAt));
+    final title =
+        '${_weekdays[day.day.weekday - 1]} ${day.day.day} ${_months[day.day.month - 1]}';
+    final all = [...day.entries, ...day.unsure, ...day.unread]
+      ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
     return SafeArea(
       child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
@@ -574,11 +665,22 @@ class _DaySheet extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(title, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: insightInk)),
+            Text(
+              title,
+              style: const TextStyle(
+                fontSize: 19,
+                fontWeight: FontWeight.w800,
+                color: insightInk,
+              ),
+            ),
             const SizedBox(height: 2),
             Text(
               '${all.length} ${all.length == 1 ? 'entry' : 'entries'}, in the order you made them',
-              style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: insightMuted),
+              style: const TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w600,
+                color: insightMuted,
+              ),
             ),
             const SizedBox(height: 14),
             for (final e in all) _DayEntryRow(entry: e, onTap: () => onOpen(e)),
@@ -598,8 +700,11 @@ class _DayEntryRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final mood = entry.effectiveMood;
-    final color = (mood == null ? null : moodColors[mood]) ?? const Color(0xFFB4ADD6);
-    final time = MaterialLocalizations.of(context).formatTimeOfDay(TimeOfDay.fromDateTime(entry.createdAt));
+    final color =
+        (mood == null ? null : moodColors[mood]) ?? const Color(0xFFB4ADD6);
+    final time = MaterialLocalizations.of(
+      context,
+    ).formatTimeOfDay(TimeOfDay.fromDateTime(entry.createdAt));
     final text = entry.text?.trim() ?? '';
     return InkWell(
       key: ValueKey('mood-day-entry-${entry.id}'),
@@ -610,11 +715,9 @@ class _DayEntryRow extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Container(
-              width: 34,
-              height: 34,
-              decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-              child: Icon(_modeIcon(entry.mode), size: 16, color: Colors.white),
+            Padding(
+              padding: const EdgeInsets.only(top: 1),
+              child: Icon(_modeIcon(entry.mode), size: 20, color: color),
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -623,39 +726,67 @@ class _DayEntryRow extends StatelessWidget {
                 children: [
                   Row(
                     children: [
-                      Text('${_modeName(entry.mode)} · $time',
-                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: insightMuted)),
+                      Text(
+                        '${_modeName(entry.mode)} · $time',
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w800,
+                          color: insightMuted,
+                        ),
+                      ),
                       const SizedBox(width: 8),
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
-                        decoration: BoxDecoration(color: color.withValues(alpha: 0.18), borderRadius: BorderRadius.circular(99)),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 9,
+                          vertical: 3,
+                        ),
+                        decoration: BoxDecoration(
+                          color: color.withValues(alpha: 0.18),
+                          borderRadius: BorderRadius.circular(99),
+                        ),
                         child: Text(
                           mood != null
                               ? Moods.display(mood)
                               : (entry.reading == null
-                                  ? 'Not read yet'
-                                  : (entry.moodReview?.status == MoodReviewStatus.noneFits &&
-                                          entry.isCurrentReadingReviewed
-                                      ? 'None fits'
-                                      : 'Unsure')),
-                          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: insightInk),
+                                    ? 'Not read yet'
+                                    : (entry.moodReview?.status ==
+                                                  MoodReviewStatus.noneFits &&
+                                              entry.isCurrentReadingReviewed
+                                          ? 'None fits'
+                                          : 'Unsure')),
+                          style: const TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w800,
+                            color: insightInk,
+                          ),
                         ),
                       ),
                     ],
                   ),
                   if (text.isNotEmpty) ...[
                     const SizedBox(height: 3),
-                    Text(text,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 13.5, height: 1.35, fontWeight: FontWeight.w600, color: insightSoft)),
+                    Text(
+                      text,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 13.5,
+                        height: 1.35,
+                        fontWeight: FontWeight.w600,
+                        color: insightSoft,
+                      ),
+                    ),
                   ],
                 ],
               ),
             ),
             const Padding(
               padding: EdgeInsets.only(top: 8),
-              child: Icon(Icons.chevron_right_rounded, size: 20, color: Color(0xFFC6B28C)),
+              child: Icon(
+                Icons.chevron_right_rounded,
+                size: 20,
+                color: Color(0xFFC6B28C),
+              ),
             ),
           ],
         ),
@@ -663,4 +794,3 @@ class _DayEntryRow extends StatelessWidget {
     );
   }
 }
-
