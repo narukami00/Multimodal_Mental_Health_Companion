@@ -257,6 +257,7 @@ class _ChatPageState extends State<ChatPage> {
   bool _journalOpenerSent = false;
   bool _journalOpenerDispatching = false;
   bool _journalOpenerBlockedBySafety = false;
+  bool _journalOpenerFailed = false;
   bool _journalSeedDismissed = false;
   double _currentAmplitude = 0.0;
 
@@ -466,6 +467,13 @@ class _ChatPageState extends State<ChatPage> {
         } else {
           _awaitingSolReply = false;
           _transcribingTurnId = null;
+          // Clean up any empty unfinished streaming bubble so it never sticks.
+          if (_messages.isNotEmpty &&
+              !_messages.last.isUser &&
+              _messages.last.isStreaming &&
+              _messages.last.text.trim().isEmpty) {
+            _messages.removeLast();
+          }
           // If the connection dropped before Sol replied to a journal opener,
           // allow retrying cleanly once reconnected.
           if (_messages.isEmpty && !_journalOpenerBlockedBySafety) {
@@ -570,6 +578,10 @@ class _ChatPageState extends State<ChatPage> {
           _transcribingTurnId = null;
           if (_messages.isNotEmpty && !_messages.last.isUser && _messages.last.isStreaming) {
             _messages.removeLast();
+          }
+          if (_showJournalSeed && _messages.isEmpty && !_journalOpenerBlockedBySafety) {
+            _journalOpenerSent = false;
+            _journalOpenerFailed = true;
           }
         });
         ScaffoldMessenger.of(context).showSnackBar(
@@ -728,6 +740,7 @@ class _ChatPageState extends State<ChatPage> {
 
       setState(() {
         _journalOpenerSent = true;
+        _journalOpenerFailed = false;
         _awaitingSolReply = true;
       });
       await _wsService.sendJournalOpen(
@@ -740,6 +753,7 @@ class _ChatPageState extends State<ChatPage> {
   }
 
   void _retryJournalOpener() {
+    setState(() => _journalOpenerFailed = false);
     if (_wsStatus == CompanionConnectionStatus.connected) {
       unawaited(_maybeDispatchJournalOpener());
     } else {
@@ -1285,6 +1299,7 @@ class _ChatPageState extends State<ChatPage> {
     );
     setState(() {
       _journalOpenerSent = true;
+      _journalOpenerFailed = false;
       _messages.add(_Msg.fromRecord(userRecord));
       _chips = [];
     });
@@ -1523,7 +1538,8 @@ class _ChatPageState extends State<ChatPage> {
                           _buildOfflineBanner(),
                         Expanded(
                           child: _journalOpenerPending &&
-                                  (_wsStatus ==
+                                  (_journalOpenerFailed ||
+                                      _wsStatus ==
                                           CompanionConnectionStatus
                                               .disconnected ||
                                       _wsStatus ==
@@ -1759,7 +1775,14 @@ class _ChatPageState extends State<ChatPage> {
   Widget _buildJournalOpenerErrorCard() {
     final errMsg = _wsService.lastErrorMessage?.trim();
     final isError = _wsStatus == CompanionConnectionStatus.error;
-    final detail = (errMsg != null && errMsg.isNotEmpty)
+    final isReplyFailed =
+        _journalOpenerFailed && _wsStatus == CompanionConnectionStatus.connected;
+    final title = isReplyFailed
+        ? "Sol couldn't open this entry"
+        : 'Sol is offline right now';
+    final detail = isReplyFailed
+        ? 'The language model was interrupted before Sol could start. Tap Try again, or write your own message below.'
+        : (errMsg != null && errMsg.isNotEmpty)
         ? errMsg
         : isError
         ? 'Could not reach your Solace server so Sol could start from this entry. Check your connection or try again.'
@@ -1782,15 +1805,19 @@ class _ChatPageState extends State<ChatPage> {
               Row(
                 children: [
                   Icon(
-                    isError ? Icons.cloud_off_rounded : Icons.wifi_off_rounded,
+                    isReplyFailed
+                        ? Icons.auto_awesome_outlined
+                        : isError
+                        ? Icons.cloud_off_rounded
+                        : Icons.wifi_off_rounded,
                     size: 20,
                     color: const Color(0xFFB56E27),
                   ),
                   const SizedBox(width: 8),
-                  const Expanded(
+                  Expanded(
                     child: Text(
-                      'Sol is offline right now',
-                      style: TextStyle(
+                      title,
+                      style: const TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.w700,
                         color: _bubbleInk,

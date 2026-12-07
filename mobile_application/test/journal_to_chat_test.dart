@@ -76,6 +76,14 @@ class _JournalSpyWs extends CompanionWebSocketService {
     _llmDone.add({'full_text': text, 'turn_id': 'jopen_1', 'utterance_id': 'utt_1'});
   }
 
+  void emitSolStartOnly() {
+    _llmStart.add({'turn_id': 'jopen_err', 'utterance_id': 'utt_err'});
+  }
+
+  void emitSolError() {
+    _llmDone.add({'error': true, 'turn_id': 'jopen_err', 'utterance_id': 'utt_err'});
+  }
+
   @override
   Future<void> connect({
     String? customHost,
@@ -615,6 +623,68 @@ void main() {
         await tester.pump(const Duration(milliseconds: 50));
 
         expect(ws.journalOpens, isEmpty);
+      },
+    );
+
+    testWidgets(
+      'LLM stream error on journal.open shows recovery card and Try again re-dispatches cleanly',
+      (tester) async {
+        final seed = JournalChatSeed(
+          sessionId: 's5',
+          journalText: 'Stressful deadline this week.',
+          entryDate: DateTime.now(),
+        );
+
+        final (ws, _) = await pumpSeededChat(tester, seed: seed);
+        expect(ws.journalOpens.length, 1);
+
+        ws.emitSolStartOnly();
+        await tester.pump();
+        ws.emitSolError();
+        await tester.pumpAndSettle();
+
+        expect(
+          find.byKey(const ValueKey('journal-opener-error-card')),
+          findsOneWidget,
+        );
+        expect(find.text("Sol couldn't open this entry"), findsOneWidget);
+
+        await tester.tap(find.byKey(const ValueKey('journal-opener-retry')));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 50));
+
+        expect(ws.journalOpens.length, 2);
+      },
+    );
+
+    testWidgets(
+      'disconnect right after llm_start cleans up empty streaming bubble and retries on reconnect',
+      (tester) async {
+        final seed = JournalChatSeed(
+          sessionId: 's6',
+          journalText: 'Long commute home tonight.',
+          entryDate: DateTime.now(),
+        );
+
+        final (ws, _) = await pumpSeededChat(tester, seed: seed);
+        expect(ws.journalOpens.length, 1);
+
+        ws.emitSolStartOnly();
+        await tester.pump();
+        ws.setStatus(CompanionConnectionStatus.disconnected);
+        await tester.pumpAndSettle();
+
+        // Empty zombie streaming bubble removed -> recovery card shown cleanly.
+        expect(
+          find.byKey(const ValueKey('journal-opener-error-card')),
+          findsOneWidget,
+        );
+
+        ws.setStatus(CompanionConnectionStatus.connected);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 50));
+
+        expect(ws.journalOpens.length, 2);
       },
     );
   });
