@@ -47,6 +47,7 @@ dataset_samples/
 !mobile_application/android/app/src/main/res/mipmap*/**
 !mobile_application/web/icons/**
 !mobile_application/web/favicon.png
+!solace_control/static/solace-mark.png
 
 # Feature specifications
 docs/specifications/
