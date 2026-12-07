@@ -401,14 +401,14 @@ class _SessionDetailPageState extends State<SessionDetailPage> {
       message: canContinue
           ? 'Continue your last chat about this entry, or start a new one'
           : 'Start a conversation with Sol about this entry',
-      child: FilledButton.tonalIcon(
+      child: FilledButton.icon(
         key: const ValueKey('chat-about-entry'),
         onPressed: canContinue
             ? () => _showJournalChatChoiceSheet(context, existing)
             : () => widget.onChatAbout!(session),
         style: FilledButton.styleFrom(
-          backgroundColor: const Color(0xFFFFEAE1),
-          foregroundColor: const Color(0xFFA53C17),
+          backgroundColor: const Color(0xFFFF8B3D),
+          foregroundColor: Colors.white,
         ),
         icon: Icon(
           canContinue
@@ -520,7 +520,7 @@ class _SessionDetailPageState extends State<SessionDetailPage> {
                   key: const ValueKey('journal-chat-continue'),
                   onPressed: () => Navigator.of(sheetCtx).pop('continue'),
                   style: FilledButton.styleFrom(
-                    backgroundColor: const Color(0xFFD9643A),
+                    backgroundColor: const Color(0xFFFF8B3D),
                     foregroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(vertical: 13),
                   ),
