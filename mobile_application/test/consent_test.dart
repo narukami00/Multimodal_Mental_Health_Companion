@@ -114,6 +114,30 @@ void main() {
       expect(controller.isGranted(ConsentKey.topAppNames), isFalse);
     });
 
+    test('revoking or declining a parent cascades to sub-grants so re-granting never resurrects them', () async {
+      await controller.grant(ConsentKey.emotionEstimate);
+      await controller.grant(ConsentKey.faceFeatures);
+      expect(controller.isGranted(ConsentKey.faceFeatures), isTrue);
+
+      await controller.revoke(ConsentKey.emotionEstimate);
+      expect(controller.isGranted(ConsentKey.emotionEstimate), isFalse);
+      expect(controller.isGranted(ConsentKey.faceFeatures), isFalse);
+      expect(controller.statusOf(ConsentKey.faceFeatures), ConsentStatus.revoked);
+
+      // Re-granting the parent must NOT silently resurrect faceFeatures.
+      await controller.grant(ConsentKey.emotionEstimate);
+      expect(controller.isGranted(ConsentKey.emotionEstimate), isTrue);
+      expect(controller.isGranted(ConsentKey.faceFeatures), isFalse);
+
+      // Same invariant when parent is declined instead of revoked (e.g. onboarding).
+      await controller.grant(ConsentKey.faceFeatures);
+      expect(controller.isGranted(ConsentKey.faceFeatures), isTrue);
+      await controller.decline(ConsentKey.emotionEstimate);
+      expect(controller.statusOf(ConsentKey.faceFeatures), ConsentStatus.revoked);
+      await controller.grant(ConsentKey.emotionEstimate);
+      expect(controller.isGranted(ConsentKey.faceFeatures), isFalse);
+    });
+
     test('history records when each decision was made and on which text', () async {
       await controller.grant(ConsentKey.profileSnippet);
       now = DateTime(2026, 10, 3, 18, 30);

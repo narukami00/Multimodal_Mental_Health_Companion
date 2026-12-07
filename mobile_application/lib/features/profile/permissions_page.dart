@@ -23,6 +23,7 @@ import 'phone_patterns_card.dart';
 class PermissionsPage extends StatefulWidget {
   const PermissionsPage({
     this.permissions,
+    this.consent,
     this.phonePatterns,
     this.speechModels,
     this.faceModels,
@@ -32,6 +33,9 @@ class PermissionsPage extends StatefulWidget {
 
   /// Injectable so the page can be exercised without the platform channel.
   final AppPermissionService? permissions;
+
+  /// Injectable (tests): the consent ledger. Defaults to [CheckInModePage.consent].
+  final ConsentController? consent;
 
   /// Injectable (tests): the on-device model stores. They default to the app-wide ones.
   final ModelPackStore? speechModels;
@@ -94,7 +98,7 @@ class _PermissionsPageState extends State<PermissionsPage> {
   @override
   Widget build(BuildContext context) {
     final colors = SolaceColors.from(context);
-    final consent = CheckInModePage.consent;
+    final consent = widget.consent ?? CheckInModePage.consent;
 
     return Scaffold(
       backgroundColor: colors.background,
@@ -347,7 +351,17 @@ class _ConsentCard extends StatelessWidget {
             trailing: Switch(
               key: ValueKey('agree-${key.key}'),
               value: consent.isGranted(key),
-              onChanged: (v) => v ? consent.grant(key) : consent.revoke(key),
+              onChanged: (v) async {
+                if (v) {
+                  final parent = key.parent;
+                  if (parent != null && !consent.isGranted(parent)) {
+                    await consent.grant(parent);
+                  }
+                  await consent.grant(key);
+                } else {
+                  await consent.revoke(key);
+                }
+              },
             ),
           );
         }
@@ -368,7 +382,7 @@ class _ConsentCard extends StatelessWidget {
                 Icons.face_retouching_natural_rounded,
                 const Color(0xFF6E73C8),
                 'Notice my face',
-                'Only with the camera on, never saved.',
+                'Only with the camera on, never saved. Also turns on "Notice how I sound".',
                 ConsentKey.faceFeatures,
               ),
               const Divider(height: 8, color: kitLine),

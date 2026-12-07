@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:solace_mobile/core/models/consent.dart';
 import 'package:solace_mobile/core/theme/app_theme.dart';
+import 'package:solace_mobile/data/repositories/in_memory_consent_repository.dart';
+import 'package:solace_mobile/features/consent/consent_controller.dart';
 import 'package:solace_mobile/features/profile/permissions_page.dart';
 import 'package:solace_mobile/services/app_permission_service.dart';
 
@@ -42,6 +45,7 @@ void main() {
     bool microphone = false,
     bool camera = false,
     bool canOpenSettings = true,
+    ConsentController? consent,
   }) async {
     final permissions = _FakePermissions(
       notifications: notifications,
@@ -60,7 +64,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.light(),
-        home: PermissionsPage(permissions: permissions),
+        home: PermissionsPage(permissions: permissions, consent: consent),
       ),
     );
     await tester.pumpAndSettle();
@@ -190,5 +194,45 @@ void main() {
     expect(find.textContaining('Local Enclave'), findsNothing);
     expect(find.textContaining('processed on-device whenever supported'),
         findsNothing);
+  });
+
+  testWidgets('face switch enables parent emotion consent and parent revocation never resurrects face', (
+    tester,
+  ) async {
+    final consent = ConsentController(repository: InMemoryConsentRepository());
+    await consent.load();
+    await pumpPage(tester, consent: consent);
+
+    final emotionSwitch = find.byKey(
+      ValueKey('agree-${ConsentKey.emotionEstimate.key}'),
+    );
+    final faceSwitch = find.byKey(
+      ValueKey('agree-${ConsentKey.faceFeatures.key}'),
+    );
+
+    await tester.scrollUntilVisible(faceSwitch, 200);
+    await tester.pumpAndSettle();
+    await tester.tap(faceSwitch);
+    await tester.pumpAndSettle();
+    expect(consent.isGranted(ConsentKey.emotionEstimate), isTrue);
+    expect(consent.isGranted(ConsentKey.faceFeatures), isTrue);
+    expect(tester.widget<Switch>(emotionSwitch).value, isTrue);
+    expect(tester.widget<Switch>(faceSwitch).value, isTrue);
+
+    // Turning off parent emotion consent also revokes face consent.
+    await tester.ensureVisible(emotionSwitch);
+    await tester.pumpAndSettle();
+    await tester.tap(emotionSwitch);
+    await tester.pumpAndSettle();
+    expect(consent.isGranted(ConsentKey.emotionEstimate), isFalse);
+    expect(consent.isGranted(ConsentKey.faceFeatures), isFalse);
+    expect(tester.widget<Switch>(faceSwitch).value, isFalse);
+
+    // Turning parent emotion consent back on must NOT resurrect face consent.
+    await tester.tap(emotionSwitch);
+    await tester.pumpAndSettle();
+    expect(consent.isGranted(ConsentKey.emotionEstimate), isTrue);
+    expect(consent.isGranted(ConsentKey.faceFeatures), isFalse);
+    expect(tester.widget<Switch>(faceSwitch).value, isFalse);
   });
 }
