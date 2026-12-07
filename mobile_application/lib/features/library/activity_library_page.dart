@@ -67,7 +67,11 @@ class _ActivityLibraryPageState extends State<ActivityLibraryPage> {
     return Scaffold(
       backgroundColor: const Color(0xFFFEFCE8),
       appBar: AppBar(
-        leading: const PageBackButton(),
+        leadingWidth: 60,
+        leading: const Padding(
+          padding: EdgeInsets.only(left: 16),
+          child: PageBackButton(),
+        ),
         title: const Text('Activity library'),
         backgroundColor: Colors.transparent,
       ),

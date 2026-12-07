@@ -97,6 +97,7 @@ class ChatConversationRecord {
     this.summarizedThroughId,
     this.summaryUpdatedAt,
     this.shiftReviews = const [],
+    this.journalSessionId,
   });
 
   final String id;
@@ -115,11 +116,19 @@ class ChatConversationRecord {
   final DateTime? summaryUpdatedAt;
   final List<TrajectoryShiftReview> shiftReviews;
 
+  /// Optional ID of the journal [SessionRecord] that initiated this conversation.
+  final String? journalSessionId;
+
   bool get hasSummary => summary != null && summary!.trim().isNotEmpty;
 
   bool get hasVoice => messages.any((m) => m.isVoice);
   int get messageCount => messages.length;
   bool get hasUserMessage => messages.any((m) => m.isUser);
+
+  /// Whether this thread holds real conversation history worth keeping: either
+  /// the person has spoken, or Sol opened a journal-linked chat with a reply.
+  bool get isPersistent =>
+      hasUserMessage || (journalSessionId != null && messages.isNotEmpty);
 
   /// Returns the most recent user turn or latest message as a short preview snippet.
   String get preview {
@@ -187,6 +196,7 @@ class ChatConversationRecord {
     String? summarizedThroughId,
     DateTime? summaryUpdatedAt,
     List<TrajectoryShiftReview>? shiftReviews,
+    String? journalSessionId,
     bool clearSummary = false,
   }) {
     return ChatConversationRecord(
@@ -203,6 +213,7 @@ class ChatConversationRecord {
           ? null
           : (summaryUpdatedAt ?? this.summaryUpdatedAt),
       shiftReviews: shiftReviews ?? this.shiftReviews,
+      journalSessionId: journalSessionId ?? this.journalSessionId,
     );
   }
 
@@ -220,6 +231,7 @@ class ChatConversationRecord {
         'summaryUpdatedAt': summaryUpdatedAt!.toIso8601String(),
       if (shiftReviews.isNotEmpty)
         'shiftReviews': shiftReviews.map((r) => r.toMap()).toList(),
+      if (journalSessionId != null) 'journalSessionId': journalSessionId,
     };
   }
 
@@ -243,6 +255,7 @@ class ChatConversationRecord {
           .whereType<Map<String, dynamic>>()
           .map(TrajectoryShiftReview.fromMap)
           .toList(),
+      journalSessionId: map['journalSessionId'] as String?,
     );
   }
 

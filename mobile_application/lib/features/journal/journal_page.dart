@@ -5,6 +5,7 @@ import '../../domain/personalization/personal_calibration.dart';
 
 import '../../core/constants/moods.dart';
 
+import '../../core/models/chat_conversation_record.dart';
 import '../../core/models/session_input.dart';
 import '../../core/models/session_record.dart';
 import '../../core/theme/solace_palette.dart';
@@ -18,9 +19,19 @@ import '../consent/emotion_consent_sheets.dart';
 import 'session_detail_page.dart';
 
 class JournalPage extends StatefulWidget {
-  const JournalPage({required this.sessionController, super.key});
+  const JournalPage({
+    required this.sessionController,
+    this.onChatAbout,
+    this.latestChatForSession,
+    this.onContinueChat,
+    super.key,
+  });
 
   final SessionController sessionController;
+  final void Function(SessionRecord session)? onChatAbout;
+  final ChatConversationRecord? Function(String sessionId)?
+      latestChatForSession;
+  final void Function(String conversationId)? onContinueChat;
 
   static const _ink = Color(0xFF3A3125);
 
@@ -584,6 +595,19 @@ class _JournalPageState extends State<JournalPage> {
           onDelete: (s) => sessionController.deleteSession(s.id),
           onReanalyze: sessionController.reanalyze,
           onReview: sessionController.reviewReading,
+          onChatAbout: widget.onChatAbout == null
+              ? null
+              : (s) {
+                  Navigator.of(context).pop();
+                  widget.onChatAbout!(s);
+                },
+          existingChat: widget.latestChatForSession?.call(session.id),
+          onContinueChat: widget.onContinueChat == null
+              ? null
+              : (conversationId) {
+                  Navigator.of(context).pop();
+                  widget.onContinueChat!(conversationId);
+                },
         ),
       ),
     );

@@ -734,6 +734,30 @@ class CompanionWebSocketService {
     _sendJson(payload);
   }
 
+  /// Opens a Sol-initiated conversation grounded in one journal entry the person
+  /// explicitly chose to talk about. [confirmedMood] is sent only if the user
+  /// confirmed or self-reported it.
+  Future<void> sendJournalOpen({
+    required String text,
+    String? confirmedMood,
+    String? turnId,
+  }) async {
+    final effectiveTurnId =
+        turnId ??
+        'jopen_${DateTime.now().millisecondsSinceEpoch.toRadixString(16)}';
+    final cleanMood = confirmedMood?.trim();
+    final payload = {
+      'v': 1,
+      'type': 'journal.open',
+      'session_id': _sessionId,
+      'turn_id': effectiveTurnId,
+      'text': text,
+      if (cleanMood != null && cleanMood.isNotEmpty) 'mood': cleanMood,
+      'ts': DateTime.now().millisecondsSinceEpoch,
+    };
+    _sendJson(payload);
+  }
+
   /// Sends audio_start envelope before streaming raw PCM chunks (Phase 2).
   Future<void> sendAudioStart({
     required String turnId,

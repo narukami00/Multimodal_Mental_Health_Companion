@@ -628,7 +628,7 @@ class TodayPage extends StatelessWidget {
     final hasHistory = convs.isNotEmpty;
     final activeConv =
         chatController?.activeConversation != null &&
-            chatController!.activeConversation!.hasUserMessage
+            chatController!.activeConversation!.isPersistent
         ? chatController!.activeConversation!
         : (hasHistory ? convs.first : null);
     final excerpt = activeConv?.preview;

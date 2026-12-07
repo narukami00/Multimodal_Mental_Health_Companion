@@ -54,12 +54,29 @@ class ChatController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Returns persistent conversations that contain at least one user message.
+  /// Returns persistent conversations (with user turns or a Sol-opened journal chat).
   List<ChatConversationRecord> get conversations =>
-      List.unmodifiable(_conversations.where((c) => c.hasUserMessage));
+      List.unmodifiable(_conversations.where((c) => c.isPersistent));
 
   /// Returns true if the user has at least one active, real conversation.
-  bool get hasHistory => _conversations.any((c) => c.hasUserMessage);
+  bool get hasHistory => _conversations.any((c) => c.isPersistent);
+
+  /// Returns the most recently updated persisted conversation started from
+  /// [journalSessionId], or null when none exists.
+  ChatConversationRecord? latestConversationForJournal(
+    String journalSessionId,
+  ) {
+    ChatConversationRecord? latest;
+    for (final conv in _conversations) {
+      if (conv.journalSessionId != journalSessionId || !conv.isPersistent) {
+        continue;
+      }
+      if (latest == null || conv.updatedAt.isAfter(latest.updatedAt)) {
+        latest = conv;
+      }
+    }
+    return latest;
+  }
 
   bool get isLoaded => _isLoaded;
 
@@ -90,7 +107,7 @@ class ChatController extends ChangeNotifier {
         _conversations = decoded
             .whereType<Map<String, dynamic>>()
             .map(ChatConversationRecord.fromMap)
-            .where((c) => c.hasUserMessage)
+            .where((c) => c.isPersistent)
             .toList();
         _conversations.sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
       } catch (e) {
@@ -137,27 +154,38 @@ class ChatController extends ChangeNotifier {
   }
 
   /// Start a fresh, clean conversation session.
-  ChatConversationRecord startNewConversation() {
+  ChatConversationRecord startNewConversation({
+    String? journalSessionId,
+    String? initialTitle,
+  }) {
     notifyConversationIdle(_activeConversationId);
     _highlightQuery = null;
-    // If the active conversation is already clean (no user messages), reuse it directly
+    // If the active conversation is already an unlinked empty draft and we're
+    // starting a plain conversation, reuse it directly.
     final current = activeConversation;
-    if (current != null && !current.hasUserMessage) {
+    if (journalSessionId == null &&
+        current != null &&
+        !current.isPersistent &&
+        current.journalSessionId == null) {
       return current;
     }
 
-    // Prune any draft conversations with zero user messages
-    _conversations.removeWhere((c) => !c.hasUserMessage);
+    // Prune any unpersisted draft conversations
+    _conversations.removeWhere((c) => !c.isPersistent);
 
     final now = DateTime.now();
     final newId = generateId('conv');
+    final cleanInitial = initialTitle?.trim();
 
     final newConv = ChatConversationRecord(
       id: newId,
-      title: 'New reflection',
+      title: (cleanInitial != null && cleanInitial.isNotEmpty)
+          ? _deriveTitle(cleanInitial)
+          : 'New reflection',
       createdAt: now,
       updatedAt: now,
       messages: const [],
+      journalSessionId: journalSessionId,
     );
 
     _conversations.insert(0, newConv);
@@ -166,9 +194,9 @@ class ChatController extends ChangeNotifier {
     return newConv;
   }
 
-  /// Prunes empty conversations that have no user messages (e.g. user entered chat and left without messaging).
+  /// Prunes empty draft conversations that have neither user messages nor a Sol journal opening.
   void pruneEmptyConversations() {
-    final realConvs = _conversations.where((c) => c.hasUserMessage).toList();
+    final realConvs = _conversations.where((c) => c.isPersistent).toList();
     if (realConvs.isNotEmpty) {
       ChatConversationRecord? active;
       if (_activeConversationId != null) {
@@ -179,10 +207,10 @@ class ChatController extends ChangeNotifier {
           }
         }
       }
-      if (active == null || !active.hasUserMessage) {
+      if (active == null || !active.isPersistent) {
         _activeConversationId = realConvs.first.id;
       }
-      _conversations.removeWhere((c) => !c.hasUserMessage);
+      _conversations.removeWhere((c) => !c.isPersistent);
     } else {
       if (_conversations.length > 1 || _conversations.isEmpty) {
         _conversations.clear();
@@ -506,7 +534,7 @@ class ChatController extends ChangeNotifier {
           if (m.isUser) m.id,
     ];
     _conversations.removeWhere((c) => c.id == id);
-    final remaining = _conversations.where((c) => c.hasUserMessage).toList();
+    final remaining = _conversations.where((c) => c.isPersistent).toList();
 
     if (_activeConversationId == id) {
       if (remaining.isNotEmpty) {
@@ -577,7 +605,7 @@ class ChatController extends ChangeNotifier {
     _prefs ??= await SharedPreferences.getInstance();
     try {
       final persistentConvs =
-          _conversations.where((c) => c.hasUserMessage).toList();
+          _conversations.where((c) => c.isPersistent).toList();
       final jsonList = persistentConvs.map((c) => c.toMap()).toList();
       final encoded = jsonEncode(jsonList);
       if (_secureStore != null) {
