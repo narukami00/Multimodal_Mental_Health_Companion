@@ -82,7 +82,7 @@ class ForestPalette {
   );
   static const night = ForestPalette(
     name: 'night', left: [Color(0xFFD2D5FF), Color(0xFFA8B0FA), Color(0xFF828CEB)], text: Color(0xFF1B1B4B),
-    skyA: Color(0xFF6669A8), skyB: Color(0xFF1D2655), ground: [Color(0xFF456F5D), Color(0xFF33594A)],
+    skyA: Color(0xFF7278C4), skyB: Color(0xFF1D2655), ground: [Color(0xFF456F5D), Color(0xFF33594A)],
     sun: Color(0xFFF3EFD8), sunFromRight: 58, sunY: 46, glow: Color(0x73C8D7FF), treeTint: Color(0x800A1246),
     shadowAlpha: .10, shadowLength: 20, stars: 1, tint: null, shadow: Color(0xFF3A2760),
     textShadow: Color(0xA6EEF0FF),
@@ -199,15 +199,26 @@ class ForestCardPainter extends CustomPainter {
     final p = palette;
     final full = Offset.zero & size;
 
-    // the melt from orange into the sky of the hour
+    // Smooth multi-stop S-curve melt into the sky of the hour (avoids Mach-band
+    // ridges where a 3-stop linear alpha ramp used to elbow abruptly).
+    final midSky = Color.lerp(p.skyA, p.skyB, 0.45)!;
+    final deepSky = Color.lerp(p.skyA, p.skyB, 0.78)!;
     canvas.drawRect(
       full,
       Paint()
         ..shader = ui.Gradient.linear(
           Offset.zero,
           Offset(w, 0),
-          [const Color(0x00FFFFFF), p.skyA.withValues(alpha: .70), p.skyB],
-          [.40, .62, 1.0],
+          [
+            p.skyA.withValues(alpha: 0.0),
+            p.skyA.withValues(alpha: 0.05),
+            p.skyA.withValues(alpha: 0.18),
+            p.skyA.withValues(alpha: 0.42),
+            midSky.withValues(alpha: 0.72),
+            deepSky.withValues(alpha: 0.92),
+            p.skyB,
+          ],
+          const [0.22, 0.34, 0.46, 0.58, 0.72, 0.86, 1.0],
         ),
     );
     if (p.tint != null) canvas.drawRect(full, Paint()..color = p.tint!);
@@ -250,8 +261,14 @@ class ForestCardPainter extends CustomPainter {
         ..shader = ui.Gradient.linear(
           Offset.zero,
           Offset(tw, 0),
-          [p.ground[0].withValues(alpha: 0), p.ground[0].withValues(alpha: .88), p.ground[1]],
-          [0, .32, 1],
+          [
+            p.ground[0].withValues(alpha: 0.0),
+            p.ground[0].withValues(alpha: 0.12),
+            p.ground[0].withValues(alpha: 0.52),
+            p.ground[0].withValues(alpha: 0.88),
+            p.ground[1],
+          ],
+          const [0.0, 0.18, 0.44, 0.74, 1.0],
         ),
     );
 
