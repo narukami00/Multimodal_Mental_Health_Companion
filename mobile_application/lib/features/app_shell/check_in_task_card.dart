@@ -384,8 +384,8 @@ class _CheckInPanelState extends State<_CheckInPanel>
                           fontWeight: FontWeight.w800,
                           letterSpacing: -0.7,
                           color: p.text,
-                          shadows: const [
-                            Shadow(color: Color(0x80FFD68C), blurRadius: 10),
+                          shadows: [
+                            Shadow(color: p.textShadow, blurRadius: 10),
                           ],
                         ),
                       ),
@@ -395,6 +395,10 @@ class _CheckInPanelState extends State<_CheckInPanel>
                     _HeroCheckInButton(
                       label: widget.ctaLabel,
                       onPressed: widget.onCta,
+                      discColors: p.ctaDisc,
+                      pillBottom: p.ctaPillBottom,
+                      inkColor: p.ctaInk,
+                      shadowColor: p.ctaShadow,
                     ),
                   ],
                 ),
@@ -572,7 +576,13 @@ class _SunPainter extends CustomPainter {
 /// than set in an icon font, because the Material icon font is not present in
 /// this build and every glyph from it renders as a tofu box.
 class _TickDisc extends StatelessWidget {
-  const _TickDisc();
+  const _TickDisc({
+    this.colors = const [Color(0xFFFFC24F), Color(0xFFEE8B0C)],
+    this.shadowColor = const Color(0xFF704004),
+  });
+
+  final List<Color> colors;
+  final Color shadowColor;
 
   static const _diameter = 36.0;
 
@@ -581,18 +591,18 @@ class _TickDisc extends StatelessWidget {
     return Container(
       width: _diameter,
       height: _diameter,
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         shape: BoxShape.circle,
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [Color(0xFFFFC24F), Color(0xFFEE8B0C)],
+          colors: colors,
         ),
         boxShadow: [
           BoxShadow(
-            color: Color(0x73106904),
+            color: shadowColor.withValues(alpha: 0.32),
             blurRadius: 6,
-            offset: Offset(0, 2),
+            offset: const Offset(0, 2),
           ),
         ],
       ),
@@ -629,10 +639,21 @@ class _TickPainter extends CustomPainter {
 /// in the palette, and white on amber measures around 2:1, which is unreadable
 /// on a low-end panel in daylight.
 class _HeroCheckInButton extends StatelessWidget {
-  const _HeroCheckInButton({required this.label, required this.onPressed});
+  const _HeroCheckInButton({
+    required this.label,
+    required this.onPressed,
+    this.discColors = const [Color(0xFFFFC24F), Color(0xFFEE8B0C)],
+    this.pillBottom = const Color(0xFFFFF4E2),
+    this.inkColor = const Color(0xFF3F2A0E),
+    this.shadowColor = const Color(0xFF704004),
+  });
 
   final String label;
   final VoidCallback? onPressed;
+  final List<Color> discColors;
+  final Color pillBottom;
+  final Color inkColor;
+  final Color shadowColor;
 
   @override
   Widget build(BuildContext context) {
@@ -640,14 +661,23 @@ class _HeroCheckInButton extends StatelessWidget {
     return DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: radius,
-        gradient: const LinearGradient(
+        gradient: LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [Colors.white, Color(0xFFFFF4E2)],
+          colors: [Colors.white, pillBottom],
         ),
-        boxShadow: const [
-          BoxShadow(color: Color(0x33704004), blurRadius: 3, offset: Offset(0, 2)),
-          BoxShadow(color: Color(0x57704004), blurRadius: 22, spreadRadius: -4, offset: Offset(0, 10)),
+        boxShadow: [
+          BoxShadow(
+            color: shadowColor.withValues(alpha: 0.20),
+            blurRadius: 3,
+            offset: const Offset(0, 2),
+          ),
+          BoxShadow(
+            color: shadowColor.withValues(alpha: 0.34),
+            blurRadius: 22,
+            spreadRadius: -4,
+            offset: const Offset(0, 10),
+          ),
         ],
       ),
       child: Material(
@@ -663,16 +693,16 @@ class _HeroCheckInButton extends StatelessWidget {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const _TickDisc(),
+                  _TickDisc(colors: discColors, shadowColor: shadowColor),
                   const SizedBox(width: 11),
                   Flexible(
                     child: Text(
                       label,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 15.5,
                         fontWeight: FontWeight.w800,
                         letterSpacing: -0.1,
-                        color: Color(0xFF3F2A0E),
+                        color: inkColor,
                       ),
                     ),
                   ),

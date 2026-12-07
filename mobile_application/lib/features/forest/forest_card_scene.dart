@@ -6,8 +6,9 @@ import 'package:flutter/material.dart';
 import '../../domain/forest/tree_geometry.dart';
 import 'tree_painter.dart';
 
-/// How the check-in card looks at each time of day: the orange stays warm and keeps the dark text readable, and melts into
-/// the sky of the hour on the right, where the growing tree stands.
+/// How the check-in card looks at each time of day: warm golden orange in daylight,
+/// shifting into luminous twilight lavender at dusk and moonlit periwinkle-lavender
+/// at night so the left half stays bright and melts cleanly into the forest sky.
 class ForestPalette {
   const ForestPalette({
     required this.name,
@@ -26,6 +27,11 @@ class ForestPalette {
     required this.stars,
     required this.tint,
     required this.shadow,
+    this.textShadow = const Color(0x80FFD68C),
+    this.ctaDisc = const [Color(0xFFFFC24F), Color(0xFFEE8B0C)],
+    this.ctaPillBottom = const Color(0xFFFFF4E2),
+    this.ctaInk = const Color(0xFF3F2A0E),
+    this.ctaShadow = const Color(0xFF704004),
   });
 
   final String name;
@@ -33,6 +39,11 @@ class ForestPalette {
   /// The three stops of the card's own gradient.
   final List<Color> left;
   final Color text;
+  final Color textShadow;
+  final List<Color> ctaDisc;
+  final Color ctaPillBottom;
+  final Color ctaInk;
+  final Color ctaShadow;
   final Color skyA, skyB;
   final List<Color> ground;
   final Color sun, glow;
@@ -59,16 +70,26 @@ class ForestPalette {
     shadowAlpha: .22, shadowLength: 74, stars: 0, tint: Color(0x12FF8C3C), shadow: Color(0xFFD9731A),
   );
   static const dusk = ForestPalette(
-    name: 'dusk', left: [Color(0xFFFFB873), Color(0xFFF29158), Color(0xFFDE7A55)], text: Color(0xFF3A1C0C),
-    skyA: Color(0xFFD8A8B0), skyB: Color(0xFF8C78AD), ground: [Color(0xFF80A273), Color(0xFF5F8760)],
-    sun: Color(0xFFFF8A4C), sunFromRight: 26, sunY: 176, glow: Color(0xBFFF966E), treeTint: Color(0x575C348C),
-    shadowAlpha: .18, shadowLength: 96, stars: .25, tint: Color(0x1A462882), shadow: Color(0xFFA24D2A),
+    name: 'dusk', left: [Color(0xFFF3D5F0), Color(0xFFD6B5F2), Color(0xFFA997E8)], text: Color(0xFF281748),
+    skyA: Color(0xFFD0A7C8), skyB: Color(0xFF7B6EA8), ground: [Color(0xFF7C9E76), Color(0xFF5A8060)],
+    sun: Color(0xFFFFA573), sunFromRight: 26, sunY: 176, glow: Color(0xBFFFBE9E), treeTint: Color(0x4D4D2E82),
+    shadowAlpha: .18, shadowLength: 96, stars: .30, tint: null, shadow: Color(0xFF5F4894),
+    textShadow: Color(0x99F8ECFF),
+    ctaDisc: [Color(0xFFA78BFA), Color(0xFF7C5CE0)],
+    ctaPillBottom: Color(0xFFF6F1FF),
+    ctaInk: Color(0xFF261748),
+    ctaShadow: Color(0xFF3E267A),
   );
   static const night = ForestPalette(
-    name: 'night', left: [Color(0xFFF1B070), Color(0xFFD9885A), Color(0xFFB96A50)], text: Color(0xFF2B1407),
-    skyA: Color(0xFF6C6AA0), skyB: Color(0xFF1D2655), ground: [Color(0xFF456F5D), Color(0xFF33594A)],
+    name: 'night', left: [Color(0xFFD2D5FF), Color(0xFFA8B0FA), Color(0xFF828CEB)], text: Color(0xFF1B1B4B),
+    skyA: Color(0xFF6669A8), skyB: Color(0xFF1D2655), ground: [Color(0xFF456F5D), Color(0xFF33594A)],
     sun: Color(0xFFF3EFD8), sunFromRight: 58, sunY: 46, glow: Color(0x73C8D7FF), treeTint: Color(0x800A1246),
-    shadowAlpha: .10, shadowLength: 20, stars: 1, tint: Color(0x330A1040), shadow: Color(0xFF3A2760),
+    shadowAlpha: .10, shadowLength: 20, stars: 1, tint: null, shadow: Color(0xFF3A2760),
+    textShadow: Color(0xA6EEF0FF),
+    ctaDisc: [Color(0xFF8C9CFF), Color(0xFF5D69E0)],
+    ctaPillBottom: Color(0xFFF3F5FF),
+    ctaInk: Color(0xFF1A1E4A),
+    ctaShadow: Color(0xFF222A6B),
   );
 
   /// The palette for a local [hour] (0..23): night, early golden light, day, evening golden light, dusk.
