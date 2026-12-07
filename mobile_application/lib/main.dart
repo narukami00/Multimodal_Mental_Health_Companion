@@ -297,6 +297,7 @@ Future<void> main() async {
   final userFacts = UserFactsController(
     preferences: preferences,
     secureStore: secureStore,
+    consentGranted: () => consentController.isGranted(ConsentKey.profileSnippet),
     extractor: (turns, existing) {
       final run = CompanionWebSocketService.liveUserFactExtractor;
       return run == null ? Future.value(null) : run(turns, existing);
@@ -385,6 +386,8 @@ Future<void> main() async {
       consentController.isGranted(ConsentKey.emotionEstimate);
   CompanionWebSocketService.faceProvider = () =>
       consentController.isGranted(ConsentKey.faceFeatures);
+  CompanionWebSocketService.profileConsentProvider = () =>
+      consentController.isGranted(ConsentKey.profileSnippet);
   CallPage.consent = consentController;
   CheckInModePage.consent = consentController;
   // Messages the live socket did not read (older chats, a server that was away) are read on request.

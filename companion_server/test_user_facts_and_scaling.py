@@ -167,12 +167,26 @@ def test_extract_facts_endpoint_and_fallback_summary():
     app.include_router(build_router(_FakeAuth(), lambda ws, sid: None, {}, lambda *a: None, llm=service))
     client = TestClient(app)
 
+    # Without X-Solace-Consent-Memory header (or with "0") the endpoint fails closed.
+    for headers in ({}, {"X-Solace-Consent-Memory": "0"}):
+        denied = client.post(
+            "/v1/memory/extract_facts",
+            json={
+                "turns": [{"role": "user", "content": "I live with my younger brother and walk every morning."}],
+                "existing_facts": [],
+            },
+            headers=headers,
+        )
+        assert denied.status_code == 200
+        assert denied.json() == {"facts": [], "identity_summary": "", "method": "no_consent"}
+
     resp = client.post(
         "/v1/memory/extract_facts",
         json={
             "turns": [{"role": "user", "content": "I live with my younger brother and walk every morning."}],
             "existing_facts": ["Studies third-year computer science"],
         },
+        headers={"X-Solace-Consent-Memory": "1"},
     )
     assert resp.status_code == 200
     body = resp.json()

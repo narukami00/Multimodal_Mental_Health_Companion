@@ -105,12 +105,17 @@ class CompanionWebSocketService {
     if (turns.isEmpty || _status != CompanionConnectionStatus.connected) {
       return null;
     }
+    final consented = profileConsentProvider?.call() ?? false;
+    if (!consented) return null;
     final base = _connectedBase ?? Uri(scheme: 'http', host: host, port: port);
     try {
       final reply = await _http.request(
         method: 'POST',
         uri: base.replace(path: '/v1/memory/extract_facts', query: ''),
-        headers: const {'Content-Type': 'application/json'},
+        headers: const {
+          'Content-Type': 'application/json',
+          'X-Solace-Consent-Memory': '1',
+        },
         body: utf8.encode(
           jsonEncode({'turns': turns, 'existing_facts': existingFacts}),
         ),
@@ -898,6 +903,9 @@ class CompanionWebSocketService {
 
   /// Whether the person also agreed to the camera being read during calls (a separate consent).
   static bool Function()? faceProvider;
+
+  /// Whether the person agreed to share a short profile (gating background fact extraction).
+  static bool Function()? profileConsentProvider;
 
   /// The `session.configure` message. Pure, so what goes on the wire can be
   /// tested without a socket.

@@ -120,6 +120,10 @@ def build_router(auth, session_factory, live, video_handler, llm=None):
             await auth.http_identity(request)
         except AuthError as exc:
             raise HTTPException(exc.status, exc.detail) from None
+        raw_consent = request.headers.get("X-Solace-Consent-Memory")
+        consented = raw_consent is not None and raw_consent.strip().lower() in {"1", "true", "yes", "on"}
+        if not consented:
+            return ExtractFactsResponse(facts=[], identity_summary="", method="no_consent")
         if llm is None:
             return ExtractFactsResponse(facts=[], identity_summary="", method="fallback")
         result = await llm.extract_user_facts_async(req.turns, req.existing_facts)
