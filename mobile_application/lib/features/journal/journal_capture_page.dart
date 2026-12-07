@@ -89,7 +89,13 @@ class _JournalCapturePageState extends State<JournalCapturePage> {
   static const _maxSeconds = 170; // the server reads up to 180 s
 
   late final JournalAnalysisClient _client =
-      widget.client ?? JournalAnalysisClient();
+      widget.client ??
+      JournalAnalysisClient(
+        emotionConsentGranted: () =>
+            widget.consentController.isGranted(ConsentKey.emotionEstimate),
+        faceConsentGranted: () =>
+            widget.consentController.isGranted(ConsentKey.faceFeatures),
+      );
   late final PcmAudioRecorderService _recorder =
       widget.recorder ?? PcmAudioRecorderService();
   late final FrameSource _frames = widget.frameSource ?? PlatformFrameSource();

@@ -51,7 +51,13 @@ class _FacePlaygroundPageState extends State<FacePlaygroundPage>
   static const _cream = Color(0xFFFEFCE8);
 
   late final JournalAnalysisClient _client =
-      widget.client ?? JournalAnalysisClient();
+      widget.client ??
+      JournalAnalysisClient(
+        emotionConsentGranted: () =>
+            widget.consentController.isGranted(ConsentKey.emotionEstimate),
+        faceConsentGranted: () =>
+            widget.consentController.isGranted(ConsentKey.faceFeatures),
+      );
   late final FrameSource _frames = widget.frameSource ?? PlatformFrameSource();
   final ValueNotifier<Uint8List?> _preview = ValueNotifier<Uint8List?>(null);
 
@@ -60,6 +66,7 @@ class _FacePlaygroundPageState extends State<FacePlaygroundPage>
   DateTime _lastSent = DateTime.fromMillisecondsSinceEpoch(0);
   bool _busy = false;
   bool _running = false;
+  bool _everStarted = false;
   bool _resumeWanted = false;
   bool _cameraFailed = false;
   bool _unavailable = false;
@@ -112,6 +119,7 @@ class _FacePlaygroundPageState extends State<FacePlaygroundPage>
   Future<void> _start() async {
     if (_running || !_consented || !mounted) return;
     _running = true;
+    _everStarted = true;
     final ok = await _frames.start();
     if (!mounted || !ok) {
       _running = false;
@@ -169,8 +177,8 @@ class _FacePlaygroundPageState extends State<FacePlaygroundPage>
     _sub?.cancel();
     if (_running) unawaited(_frames.stop());
     _running = false;
-    // Nothing is kept on the server either: clear the playground's short memory as the person leaves.
-    unawaited(_client.resetPlayground());
+    // Nothing is kept on the server either: clear the playground's short memory only if it ran.
+    if (_everStarted) unawaited(_client.resetPlayground());
     _preview.dispose();
     super.dispose();
   }

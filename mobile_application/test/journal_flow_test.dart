@@ -79,6 +79,8 @@ class _Server {
         transportPolicy: CompanionTransportPolicy(trustedPrivateHosts: {'x'}),
         userId: () => 'test-user',
         baseUri: () async => reachable ? Uri.parse('http://x:8000') : null,
+        emotionConsentGranted: () => true,
+        faceConsentGranted: () => true,
       );
 }
 

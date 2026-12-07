@@ -212,7 +212,10 @@ class JournalAnalysisClient {
   /// The face numbers a phone read ITSELF for a recording (1,400 float32 values, never pictures). The server then uses
   /// them for this recording's emotion reading instead of camera frames. True when the server accepted them.
   Future<bool> sendFaceFeatures(String sessionId, Float32List vector) async {
-    if (_faceConsentGranted != null && !_faceConsentGranted()) return false;
+    if (!(_emotionConsentGranted?.call() ?? false) ||
+        !(_faceConsentGranted?.call() ?? false)) {
+      return false;
+    }
     final base = await _baseUri();
     if (base == null || vector.length != 1400) return false;
     try {
@@ -319,7 +322,10 @@ class JournalAnalysisClient {
   /// Like [sendFrame], and also the live face reading the server made from this frame (`face_now`), when it has one.
   /// Null when the frame was not accepted at all.
   Future<FrameReading?> readFrame(String sessionId, Uint8List jpeg) async {
-    if (_faceConsentGranted != null && !_faceConsentGranted()) return null;
+    if (!(_emotionConsentGranted?.call() ?? false) ||
+        !(_faceConsentGranted?.call() ?? false)) {
+      return null;
+    }
     final base = await _baseUri();
     if (base == null) return null;
     try {
@@ -349,7 +355,10 @@ class JournalAnalysisClient {
   /// The live face hint for a phone that reads the face ITSELF: the numbers pooled from its last few frames (never
   /// pictures) go to `/v1/journal/face_read`; nothing is kept on the server. Null on any problem.
   Future<FaceNow?> readFaceVector(String sessionId, Float32List vector) async {
-    if (_faceConsentGranted != null && !_faceConsentGranted()) return null;
+    if (!(_emotionConsentGranted?.call() ?? false) ||
+        !(_faceConsentGranted?.call() ?? false)) {
+      return null;
+    }
     if (vector.length != 1400) return null;
     final base = await _baseUri();
     if (base == null) return null;
@@ -380,7 +389,10 @@ class JournalAnalysisClient {
   /// One JPEG for the face playground (`/v1/playground/frame`): nothing is stored on the server. Null when the
   /// playground cannot be used right now (no server, no sign-in, the camera reading is off there, or a failure).
   Future<PlaygroundFrame?> playgroundFrame(Uint8List jpeg) async {
-    if (_faceConsentGranted != null && !_faceConsentGranted()) return null;
+    if (!(_emotionConsentGranted?.call() ?? false) ||
+        !(_faceConsentGranted?.call() ?? false)) {
+      return null;
+    }
     final base = await _baseUri();
     if (base == null) return null;
     try {
@@ -424,8 +436,9 @@ class JournalAnalysisClient {
     String contentType = 'application/octet-stream',
     bool face = false,
   }) {
-    final emotionAllowed = _emotionConsentGranted?.call() ?? true;
-    final faceAllowed = face && (_faceConsentGranted?.call() ?? true);
+    final emotionAllowed = _emotionConsentGranted?.call() ?? false;
+    final faceAllowed =
+        emotionAllowed && face && (_faceConsentGranted?.call() ?? false);
     return {
       'Content-Type': contentType,
       'X-Solace-Consent-Emotion': emotionAllowed ? '1' : '0',
@@ -443,6 +456,7 @@ class JournalAnalysisClient {
     bool? faceConsent,
     bool rejectPermanently = false,
   }) async {
+    if (!(_emotionConsentGranted?.call() ?? false)) return null;
     final base = await _baseUri();
     if (base == null) return null;
     try {

@@ -210,4 +210,26 @@ void main() {
     expect(requests.last.query['face'], '0');
     expect(requests.last.headers['X-Solace-Consent-Face'], '1');
   });
+
+  test('JournalAnalysisClient fails closed when constructed without consent callbacks', () async {
+    var networkCalls = 0;
+    final unconsented = JournalAnalysisClient(
+      transport: ({required method, required uri, required headers, required body, required timeout}) async {
+        networkCalls++;
+        return (status: 200, body: '{}');
+      },
+      tokenProvider: ({required forceRefresh}) async => 'tok',
+      transportPolicy: CompanionTransportPolicy(trustedPrivateHosts: {'x'}),
+      userId: () => 'u1',
+      baseUri: () async => Uri.parse('http://x:8000'),
+    );
+
+    expect(await unconsented.analyzeText('s1', 'hello'), isNull);
+    expect(await unconsented.analyzeAudio('s1', Uint8List(32000), face: true), isNull);
+    expect(await unconsented.readFrame('s1', Uint8List(200)), isNull);
+    expect(await unconsented.sendFaceFeatures('s1', Float32List(1400)), isFalse);
+    expect(await unconsented.readFaceVector('s1', Float32List(1400)), isNull);
+    expect(await unconsented.playgroundFrame(Uint8List(200)), isNull);
+    expect(networkCalls, 0);
+  });
 }

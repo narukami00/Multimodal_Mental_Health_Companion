@@ -172,4 +172,16 @@ void main() {
     expect(camera.stops, greaterThanOrEqualTo(1));
     expect(client.resets, 1);
   });
+
+  testWidgets('leaving the page without consent sends no playground reset call', (tester) async {
+    final camera = _FakeCamera();
+    final client = _FakePlayground(reply: sadish());
+    await pumpPage(tester, client: client, camera: camera, grant: false);
+    await tester.pumpWidget(const MaterialApp(home: SizedBox()));
+    await tester.pump(const Duration(milliseconds: 50));
+
+    expect(camera.starts, 0);
+    expect(client.frames, 0);
+    expect(client.resets, 0);
+  });
 }
