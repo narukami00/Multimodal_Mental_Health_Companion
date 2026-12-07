@@ -248,6 +248,7 @@ class _ChatPageState extends State<ChatPage> {
   bool _isTranscribingLocalVoice = false;
   String? _transcribingTurnId;
   bool _awaitingSolReply = false;
+  bool _offlineBannerDismissed = false;
   double _currentAmplitude = 0.0;
   String? _activeAudioTurnId;
   Offset? _pointerDownPos;
@@ -442,7 +443,9 @@ class _ChatPageState extends State<ChatPage> {
       if (!mounted) return;
       setState(() {
         _wsStatus = status;
-        if (status != CompanionConnectionStatus.connected) {
+        if (status == CompanionConnectionStatus.connected) {
+          _offlineBannerDismissed = false;
+        } else {
           _awaitingSolReply = false;
           _transcribingTurnId = null;
         }
@@ -1398,6 +1401,10 @@ class _ChatPageState extends State<ChatPage> {
                             );
                           },
                         ),
+                        if (!_offlineBannerDismissed &&
+                            (_wsStatus == CompanionConnectionStatus.disconnected ||
+                                _wsStatus == CompanionConnectionStatus.error))
+                          _buildOfflineBanner(),
                         Expanded(
                           child: _messages.isEmpty &&
                                   !_isTranscribingLocalVoice &&
@@ -1475,6 +1482,14 @@ class _ChatPageState extends State<ChatPage> {
                                           highlightQuery: query,
                                           isSpeaking: isSpeaking,
                                           isTranscribing: isTranscribingVoice,
+                                          onRetryVoice:
+                                              msg.isVoice &&
+                                                  (msg.transcription ==
+                                                          '(Unintelligible audio)' ||
+                                                      msg.transcription ==
+                                                          '(No speech detected)')
+                                              ? _startRecording
+                                              : null,
                                           onLongPress:
                                               msg.isUser &&
                                                   msg.id != null &&
@@ -1511,6 +1526,65 @@ class _ChatPageState extends State<ChatPage> {
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildOfflineBanner() {
+    final isError = _wsStatus == CompanionConnectionStatus.error;
+    return Padding(
+      key: const ValueKey('chat-offline-banner'),
+      padding: const EdgeInsets.fromLTRB(14, 8, 14, 2),
+      child: Material(
+        color: const Color(0xFFFFF4DC),
+        borderRadius: BorderRadius.circular(14),
+        child: InkWell(
+          onTap: _showConnectionSettingsDialog,
+          borderRadius: BorderRadius.circular(14),
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(12, 8, 6, 8),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: const Color(0x38D98A12)),
+            ),
+            child: Row(
+              children: [
+                Icon(
+                  isError
+                      ? Icons.cloud_off_rounded
+                      : Icons.wifi_off_rounded,
+                  size: 16,
+                  color: const Color(0xFF9E620C),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    isError
+                        ? 'Connection lost — tap to reconnect'
+                        : 'Offline — tap to connect to your server',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: Color(0xFF6E4B16),
+                    ),
+                  ),
+                ),
+                IconButton(
+                  key: const ValueKey('chat-offline-dismiss'),
+                  icon: const Icon(Icons.close_rounded, size: 16),
+                  color: const Color(0xFF9E8A72),
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints.tightFor(
+                    width: 28,
+                    height: 28,
+                  ),
+                  onPressed: () =>
+                      setState(() => _offlineBannerDismissed = true),
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );
@@ -2645,6 +2719,7 @@ class _Bubble extends StatelessWidget {
     this.isTranscribing = false,
     this.onCancelVoice,
     this.onReplayVoice,
+    this.onRetryVoice,
     this.onLongPress,
   });
 
@@ -2654,6 +2729,7 @@ class _Bubble extends StatelessWidget {
   final bool isTranscribing;
   final VoidCallback? onCancelVoice;
   final VoidCallback? onReplayVoice;
+  final VoidCallback? onRetryVoice;
 
   /// Long-press on the bubble, with the bubble's place on screen (only given for the person's own messages).
   final void Function(Rect anchor)? onLongPress;
@@ -2751,6 +2827,32 @@ class _Bubble extends StatelessWidget {
                                 ),
                               ),
                             ),
+                            if (onRetryVoice != null) ...[
+                              const SizedBox(height: 6),
+                              GestureDetector(
+                                key: const ValueKey('voice-retry-button'),
+                                onTap: onRetryVoice,
+                                child: const Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      Icons.refresh_rounded,
+                                      size: 13,
+                                      color: Color(0xFF9C5422),
+                                    ),
+                                    SizedBox(width: 4),
+                                    Text(
+                                      'Try again',
+                                      style: TextStyle(
+                                        fontSize: 11.5,
+                                        fontWeight: FontWeight.w800,
+                                        color: Color(0xFF9C5422),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
                           ] else if (isTranscribing) ...[
                             const SizedBox(height: 7),
                             const Padding(

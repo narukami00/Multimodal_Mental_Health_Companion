@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../core/widgets/visual_kit.dart';
 import 'life_pulse_controller.dart';
 
 /// Gentle periodic check-in card on Home: asks "Is everything alright? Anything
@@ -74,33 +75,42 @@ class _LifePulseCardState extends State<LifePulseCard> {
     return Container(
       key: const ValueKey('life-pulse-card'),
       margin: const EdgeInsets.only(top: 14),
-      padding: const EdgeInsets.fromLTRB(18, 16, 18, 14),
+      padding: const EdgeInsets.fromLTRB(18, 16, 18, 12),
       decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.94),
         borderRadius: BorderRadius.circular(24),
-        gradient: const LinearGradient(
-          colors: [Color(0xFFFFFAEB), Color(0xFFF6FBF8)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        border: Border.all(color: const Color(0x223F9A7C)),
+        border: Border.all(color: kitLine),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x107A5A28),
+            blurRadius: 16,
+            spreadRadius: -6,
+            offset: Offset(0, 6),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              const Icon(Icons.favorite_border_rounded, size: 15, color: _sage),
-              const SizedBox(width: 7),
-              const Text(
-                'CHECKING IN',
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: 1.2,
-                  color: _sage,
+              const IconTile(
+                icon: Icons.favorite_rounded,
+                color: _sage,
+                size: 36,
+              ),
+              const SizedBox(width: 11),
+              Expanded(
+                child: Text(
+                  headline,
+                  style: const TextStyle(
+                    fontSize: 16.5,
+                    fontWeight: FontWeight.w800,
+                    height: 1.25,
+                    color: _ink,
+                  ),
                 ),
               ),
-              const Spacer(),
               PopupMenuButton<String>(
                 key: const ValueKey('life-pulse-menu'),
                 padding: EdgeInsets.zero,
@@ -119,17 +129,7 @@ class _LifePulseCardState extends State<LifePulseCard> {
               ),
             ],
           ),
-          const SizedBox(height: 6),
-          Text(
-            headline,
-            style: const TextStyle(
-              fontSize: 17.5,
-              fontWeight: FontWeight.w800,
-              height: 1.25,
-              color: _ink,
-            ),
-          ),
-          const SizedBox(height: 5),
+          const SizedBox(height: 8),
           const Text(
             'Anything on your mind right now? Only Sol sees this if you allow profile context.',
             style: TextStyle(
@@ -241,17 +241,16 @@ class _LifePulseCardState extends State<LifePulseCard> {
               spacing: 8,
               runSpacing: 6,
               children: [
-                FilledButton(
+                ElevatedButton(
                   key: const ValueKey('life-pulse-save-note'),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: const Color(0xFF4A3728),
-                    foregroundColor: Colors.white,
+                  style: ElevatedButton.styleFrom(
+                    minimumSize: const Size(0, 40),
                     padding: const EdgeInsets.symmetric(
                       horizontal: 14,
                       vertical: 8,
                     ),
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: BorderRadius.circular(13),
                     ),
                   ),
                   onPressed: () => _submitWithNote(),
@@ -264,14 +263,16 @@ class _LifePulseCardState extends State<LifePulseCard> {
                   OutlinedButton.icon(
                     key: const ValueKey('life-pulse-chat'),
                     style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(0, 40),
                       foregroundColor: _ink,
-                      side: const BorderSide(color: Color(0xFFE7DBC0)),
+                      backgroundColor: const Color(0xFFFFFBF2),
+                      side: const BorderSide(color: Color(0x243B2F26)),
                       padding: const EdgeInsets.symmetric(
                         horizontal: 12,
                         vertical: 8,
                       ),
                       shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
+                        borderRadius: BorderRadius.circular(13),
                       ),
                     ),
                     onPressed: () => _submitWithNote(openChat: true),
@@ -284,6 +285,8 @@ class _LifePulseCardState extends State<LifePulseCard> {
               ],
             ),
           ],
+          const SizedBox(height: 10),
+          const Divider(height: 1, color: kitLine),
           const SizedBox(height: 4),
           Row(
             children: [
@@ -292,8 +295,8 @@ class _LifePulseCardState extends State<LifePulseCard> {
                 onPressed: widget.controller.dismiss,
                 style: TextButton.styleFrom(
                   foregroundColor: const Color(0xFF7B6A55),
-                  padding: EdgeInsets.zero,
-                  minimumSize: const Size(0, 32),
+                  padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 4),
+                  minimumSize: const Size(0, 30),
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 ),
                 child: const Text(
