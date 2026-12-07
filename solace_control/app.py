@@ -23,10 +23,8 @@ from .network_manager import (
     build_setup_checks,
     disable_tailscale_https,
     enable_tailscale_https,
-    get_adb_status,
     get_system_metrics,
     get_tailscale_status,
-    link_usb_phone,
 )
 from .process_manager import SERVICE_NAMES, ProcessManager
 from .qr import qr_svg
@@ -65,21 +63,19 @@ def create_app(config_path: Path = CONFIG_PATH, repo_root: Path = REPO_ROOT) -> 
     async def build_state() -> Dict[str, Any]:
         cfg = load_config(config_path, repo_root)
         port = int(cfg.get("companion_port", 8000))
-        services, tailscale, adb, metrics, consent = await asyncio.gather(
+        services, tailscale, metrics, consent = await asyncio.gather(
             pm.probe_all(cfg),
             asyncio.to_thread(get_tailscale_status, port),
-            asyncio.to_thread(get_adb_status, port),
             asyncio.to_thread(get_system_metrics),
             pm.fetch_consent_monitor(cfg),
         )
-        checks = build_setup_checks(cfg, tailscale, adb, services, metrics)
+        checks = build_setup_checks(cfg, tailscale, services, metrics)
         return {
             "config": cfg,
             "catalog": discovery_catalog(cfg),
             "services": services,
             "network": {
                 "tailscale": tailscale,
-                "usb": adb,
             },
             "metrics": metrics,
             "consent_monitor": consent,
@@ -163,13 +159,6 @@ def create_app(config_path: Path = CONFIG_PATH, repo_root: Path = REPO_ROOT) -> 
         if action == "disable":
             return await asyncio.to_thread(disable_tailscale_https, port)
         raise HTTPException(400, f"Unsupported action: {action}")
-
-    @app.post("/api/network/usb/link")
-    async def api_usb_link(request: Request):
-        _verify_local_origin(request)
-        cfg = load_config(config_path, repo_root)
-        port = int(cfg.get("companion_port", 8000))
-        return await asyncio.to_thread(link_usb_phone, port)
 
     @app.get("/api/qr.svg")
     async def api_qr_svg(text: str = Query(..., min_length=1, max_length=200)):

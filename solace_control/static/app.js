@@ -168,8 +168,7 @@
   $("#btn-node-copy").addEventListener("click", (e) => {
     e.stopPropagation();
     const ts = state.snapshot?.network?.tailscale;
-    const url = ts?.https_url || `http://127.0.0.1:${state.snapshot?.config?.companion_port || 8000}`;
-    copyText(url, "Server HTTPS URL");
+    copyText(ts?.https_url || "", "Tailscale HTTPS URL");
   });
 
   // Clicking an orbital topology node highlights it and switches the live console stream
@@ -406,7 +405,6 @@
     const svcs = snap.services || {};
     const net = snap.network || {};
     const ts = net.tailscale || {};
-    const usb = net.usb || {};
     const metrics = snap.metrics || {};
     const consent = snap.consent_monitor || {};
     const checks = snap.setup_checks || [];
@@ -418,7 +416,7 @@
     const anyStarting = ["emotion", "llm", "companion"].some((k) => svcs[k]?.status === "starting");
     $("#nav-count-core").textContent = `${healthyCount}/3`;
     $("#nav-dot-core").className = "nav-dot" + (healthyCount > 0 ? " on" : (anyStarting ? " warn" : ""));
-    $("#nav-dot-pairing").className = "nav-dot" + (ts.serve_active || usb.tunnel_active ? " on" : (ts.running ? " warn" : ""));
+    $("#nav-dot-pairing").className = "nav-dot" + (ts.serve_active ? " on" : (ts.running ? " warn" : ""));
 
     const activeSessions = consent.active_count || 0;
     $("#nav-count-privacy").textContent = String(activeSessions);
@@ -458,7 +456,7 @@
       mode: blobMode,
       topology: {
         phone: {
-          state: ts.serve_active || usb.tunnel_active ? "online" : "stopped",
+          state: ts.serve_active ? "online" : "stopped",
           active: activeSessions > 0,
         },
         companion: {
@@ -476,15 +474,13 @@
       },
     });
 
-    // Orbital Node 1: Phone Link
-    setLed("#led-phone", ts.serve_active || usb.tunnel_active ? "ok" : (ts.running ? "warn" : ""));
-    $("#st-phone").textContent = ts.serve_active ? "HTTPS · 443" : (usb.tunnel_active ? "USB · 8000" : "Standby");
-    $("#st-phone").className = "node-status-text " + (ts.serve_active || usb.tunnel_active ? "ok" : "");
-    $("#sp-phone-route").textContent = ts.dns_name || (usb.tunnel_active ? "127.0.0.1:8000" : "Not active");
+    // Orbital Node 1: Phone Link (Tailscale HTTPS)
+    setLed("#led-phone", ts.serve_active ? "ok" : (ts.running ? "warn" : ""));
+    $("#st-phone").textContent = ts.serve_active ? "HTTPS · 443" : (ts.running ? "Serve Off" : "Standby");
+    $("#st-phone").className = "node-status-text " + (ts.serve_active ? "ok" : (ts.running ? "warn" : ""));
+    $("#sp-phone-route").textContent = ts.dns_name || "Connect Tailscale";
+    $("#sp-phone-port").textContent = ts.serve_active ? "TLS Port 443" : "Not serving";
     $("#sp-phone-sess").textContent = `${activeSessions} active`;
-    $("#sp-phone-usb").textContent = usb.tunnel_active
-      ? `Linked (:${usb.tunnel_port})`
-      : (usb.online_count > 0 ? `${usb.online_count} plugged in` : "None");
 
     // Orbital Nodes 2-4: Engines
     updateEngineNode("companion", svcs.companion, cfg);
@@ -532,7 +528,7 @@
 
     const qrFrame = $("#qr-frame");
     qrFrame.classList.toggle("live", !!ts.serve_active);
-    const qrVal = ts.https_url || "";
+    const qrVal = ts.pairing_uri || ts.https_url || "";
     if (qrVal && qrVal !== state.lastQrUrl) {
       state.lastQrUrl = qrVal;
       $("#qr-slot").innerHTML = `<img src="/api/qr.svg?text=${encodeURIComponent(qrVal)}" alt="Solace Tailscale HTTPS QR Code" />`;
@@ -540,11 +536,6 @@
       state.lastQrUrl = "";
       $("#qr-slot").textContent = "Connect Tailscale to render QR";
     }
-
-    const usbDevs = usb.devices || [];
-    $("#usb-summary").textContent = usb.tunnel_active
-      ? `Active on port ${usb.tunnel_port} · ${usbDevs.map((d) => d.model).join(", ")}`
-      : (usbDevs.length ? `${usbDevs.map((d) => `${d.model} (${d.state})`).join(", ")}` : "No Android device plugged in over USB");
 
     // Privacy Tab (4-Arc Consent Rings + Shockwave)
     setLed("#priv-led", consent.reachable ? "ok" : "warn");
@@ -777,20 +768,6 @@
     try {
       const res = await api("/api/network/tailscale/disable", { method: "POST" });
       toast(res.message || "Tailscale HTTPS disabled", !res.ok);
-      await pollOnce();
-    } catch (e) {
-      toast(e.message, true);
-    } finally {
-      b.disabled = false;
-    }
-  });
-
-  $("#btn-usb-link").addEventListener("click", async () => {
-    const b = $("#btn-usb-link");
-    b.disabled = true;
-    try {
-      const res = await api("/api/network/usb/link", { method: "POST" });
-      toast(res.message || "USB link updated", !res.ok);
       await pollOnce();
     } catch (e) {
       toast(e.message, true);

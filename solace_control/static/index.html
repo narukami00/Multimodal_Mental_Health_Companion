@@ -44,7 +44,7 @@
         </button>
         <button class="nav-item" data-tab="guide">
           Guide
-          <span class="nav-count" id="nav-count-guide">0/8</span>
+          <span class="nav-count" id="nav-count-guide">0/7</span>
         </button>
       </nav>
 
@@ -90,8 +90,8 @@
           </div>
           <div class="spec-list">
             <div class="spec-row"><span class="spec-k">ROUTE</span><span class="spec-v" id="sp-phone-route">--</span></div>
+            <div class="spec-row"><span class="spec-k">TRANSPORT</span><span class="spec-v" id="sp-phone-port">HTTPS · 443</span></div>
             <div class="spec-row"><span class="spec-k">SESSIONS</span><span class="spec-v" id="sp-phone-sess">0 active</span></div>
-            <div class="spec-row"><span class="spec-k">USB ADB</span><span class="spec-v" id="sp-phone-usb">Not linked</span></div>
           </div>
           <div class="node-controls">
             <button class="btn btn-xs" id="btn-node-pair">Pairing &amp; QR</button>
@@ -268,7 +268,7 @@
       <div class="section-head">
         <div>
           <h1 class="section-title">Phone Pairing</h1>
-          <p class="section-sub">Encrypted Tailscale HTTPS on port 443, or direct USB cable over ADB.</p>
+          <p class="section-sub">Encrypted Tailscale HTTPS on port 443. Scan the QR code directly inside Solace.</p>
         </div>
         <div style="display:flex; gap:10px;">
           <button class="btn btn-jelly" id="btn-ts-enable">Enable Tailscale HTTPS</button>
@@ -308,19 +308,10 @@
             <div class="spec-row"><span class="spec-k">TAILSCALE IP</span><span class="spec-v" id="ts-ip-val">--</span></div>
             <div class="spec-row"><span class="spec-k">PROXY TARGET</span><span class="spec-v" id="ts-target-val">--</span></div>
           </div>
-
-          <!-- USB Cable Strip -->
-          <div style="border-top:1px solid var(--hairline); padding-top:16px; display:flex; align-items:center; justify-content:space-between; gap:14px;">
-            <div>
-              <div class="group-title" style="margin:0 0 4px;">USB Cable Fallback (ADB Reverse)</div>
-              <div style="font-family:var(--font-mono); font-size:12px; color:var(--ink-soft);" id="usb-summary">Checking USB devices…</div>
-            </div>
-            <button class="btn btn-sage" id="btn-usb-link">Link USB Phone</button>
-          </div>
         </div>
 
         <div class="glass glass-pad qr-stage">
-          <div class="group-title" style="margin:0;">Scan or Copy to Phone</div>
+          <div class="group-title" style="margin:0;">Scan Inside Solace App</div>
           <div class="qr-scanner-frame" id="qr-frame">
             <span class="qr-corner tl"></span>
             <span class="qr-corner tr"></span>
@@ -331,8 +322,8 @@
               Connect Tailscale to render QR
             </div>
           </div>
-          <div style="font-size:12.5px; color:var(--ink-soft); max-width:260px; line-height:1.45;">
-            Scan with your phone camera, or copy the link above and tap <strong>Paste pairing link</strong> in Solace &rarr; Connection.
+          <div style="font-size:12.5px; color:var(--ink-soft); max-width:270px; line-height:1.45;">
+            Open <strong>Solace &rarr; Chat &rarr; Connection</strong> and tap <strong>Scan QR code</strong>, or copy and paste the pairing link.
           </div>
         </div>
       </div>
@@ -608,8 +599,8 @@
           <button class="walk-step" data-step="4">
             <span class="walk-num">04</span>
             <div>
-              <div class="walk-title">Paste Pairing Link in the Solace App</div>
-              <p class="walk-desc">Copy your pairing link or scan the QR in <strong>Pairing</strong>, open Solace &rarr; Connection, tap <strong>Paste pairing link</strong> &rarr; <strong>Connect</strong>.</p>
+              <div class="walk-title">Scan QR or Paste Link in Solace</div>
+              <p class="walk-desc">Open Solace &rarr; Connection, tap <strong>Scan QR code</strong> (pointing at the Pairing tab) or <strong>Paste pairing link</strong> &rarr; <strong>Connect</strong>.</p>
             </div>
             <span class="spec-k">PHONE</span>
           </button>
@@ -638,7 +629,7 @@
       <div class="faq-grid">
         <details class="faq">
           <summary>Phone blocks Tailscale IP or non-HTTPS address</summary>
-          <p>Solace requires TLS for remote connections. Use <code style="font-family:var(--font-mono);">https://&lt;machine&gt;.ts.net</code> on port <strong>443</strong> via Tailscale Serve, or plug in over USB (<code style="font-family:var(--font-mono);">127.0.0.1:8000</code>).</p>
+          <p>Solace requires TLS for all remote connections. Enable MagicDNS &amp; HTTPS Certificates in Tailscale Admin, then use <code style="font-family:var(--font-mono);">https://&lt;machine&gt;.ts.net</code> on port <strong>443</strong> via Tailscale Serve.</p>
         </details>
         <details class="faq">
           <summary>HTTP 503 ("Firebase project ID not configured")</summary>

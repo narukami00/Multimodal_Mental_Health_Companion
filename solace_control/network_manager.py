@@ -1,4 +1,4 @@
-"""Tailscale HTTPS, USB ADB tunnel, GPU/RAM telemetry, and interactive setup readiness checks."""
+"""Tailscale HTTPS, GPU/RAM telemetry, and interactive setup readiness checks."""
 from __future__ import annotations
 
 import ctypes
@@ -161,65 +161,6 @@ def disable_tailscale_https(companion_port: int = 8000) -> Dict[str, Any]:
     }
 
 
-def get_adb_status(companion_port: int = 8000) -> Dict[str, Any]:
-    exe = shutil.which("adb")
-    if not exe:
-        return {"installed": False, "devices": [], "tunnel_active": False, "tunnel_port": companion_port}
-    rc, out, _ = _run_cmd([exe, "devices", "-l"], timeout=3.0)
-    devices: List[Dict[str, str]] = []
-    if rc == 0:
-        for line in out.splitlines()[1:]:
-            line = line.strip()
-            if not line:
-                continue
-            parts = line.split()
-            if len(parts) >= 2:
-                serial, state = parts[0], parts[1]
-                model = ""
-                for tok in parts[2:]:
-                    if tok.startswith("model:"):
-                        model = tok.split(":", 1)[1].replace("_", " ")
-                devices.append({"serial": serial, "state": state, "model": model or "Android device"})
-
-    tunnel_active = False
-    online = [d for d in devices if d["state"] == "device"]
-    if online:
-        r_rc, r_out, _ = _run_cmd([exe, "-s", online[0]["serial"], "reverse", "--list"], timeout=3.0)
-        if r_rc == 0 and f"tcp:{companion_port}" in r_out:
-            tunnel_active = True
-
-    return {
-        "installed": True,
-        "devices": devices,
-        "online_count": len(online),
-        "tunnel_active": tunnel_active,
-        "tunnel_port": companion_port,
-    }
-
-
-def link_usb_phone(companion_port: int = 8000) -> Dict[str, Any]:
-    exe = shutil.which("adb")
-    if not exe:
-        return {"ok": False, "message": "ADB (Android Platform Tools) not found in PATH.", "status": get_adb_status(companion_port)}
-    status = get_adb_status(companion_port)
-    online = [d for d in status["devices"] if d["state"] == "device"]
-    if not online:
-        return {"ok": False, "message": "No authorized Android phone detected over USB. Enable USB Debugging and trust this PC.", "status": status}
-    errors = []
-    for dev in online:
-        rc, _o, err = _run_cmd([exe, "-s", dev["serial"], "reverse", f"tcp:{companion_port}", f"tcp:{companion_port}"], timeout=5.0)
-        if rc != 0:
-            errors.append(f"{dev['serial']}: {err}")
-    updated = get_adb_status(companion_port)
-    if errors:
-        return {"ok": False, "message": "; ".join(errors), "status": updated}
-    return {
-        "ok": True,
-        "message": f"USB tunnel active on {len(online)} device(s) -> 127.0.0.1:{companion_port}",
-        "status": updated,
-    }
-
-
 def _get_ram_metrics() -> Dict[str, Any]:
     if os.name == "nt":
         try:
@@ -300,7 +241,6 @@ def get_system_metrics() -> Dict[str, Any]:
 def build_setup_checks(
     cfg: Dict[str, Any],
     tailscale: Dict[str, Any],
-    adb: Dict[str, Any],
     services: Dict[str, Any],
     metrics: Dict[str, Any],
 ) -> List[Dict[str, Any]]:
@@ -386,20 +326,6 @@ def build_setup_checks(
                 f"Healthy on port {cfg.get('companion_port')} — ready for phone connections"
                 if comp_running
                 else "Click 'Wake Solace' on the Core screen"
-            ),
-        },
-        {
-            "id": "usb",
-            "title": "USB Cable Fallback (Optional)",
-            "ok": bool(adb.get("tunnel_active")),
-            "detail": (
-                f"ADB reverse active on port {adb.get('tunnel_port')}"
-                if adb.get("tunnel_active")
-                else (
-                    f"{adb.get('online_count', 0)} phone(s) plugged in — click 'Link USB' if pairing over cable"
-                    if adb.get("online_count", 0) > 0
-                    else "Optional: plug in Android phone with USB debugging for cable-only mode"
-                )
             ),
         },
     ]
