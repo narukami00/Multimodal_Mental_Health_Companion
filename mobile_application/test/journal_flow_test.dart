@@ -95,6 +95,7 @@ class _FakePhone extends PhoneTranscriber {
 /// A camera that hands over frames when the test says so.
 class _Camera implements FrameSource {
   final _controller = StreamController<Uint8List>.broadcast();
+  int starts = 0;
 
   /// A real (1 x 1 pixel) image: the page shows each frame as a preview.
   static final _png = Uint8List.fromList(base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=='));
@@ -102,7 +103,10 @@ class _Camera implements FrameSource {
   @override
   Stream<Uint8List> get frames => _controller.stream;
   @override
-  Future<bool> start() async => true;
+  Future<bool> start() async {
+    starts++;
+    return true;
+  }
   @override
   Future<void> stop() async {}
 }
@@ -571,6 +575,33 @@ void main() {
       expect(sessions.sessions.single.awaitingFace, isFalse);
       final waiting = tester.widget<Text>(find.descendant(of: find.byKey(const ValueKey('journal-waiting')), matching: find.byType(Text))).data!;
       expect(waiting, isNot(contains('Your face was read here')));
+    });
+
+    testWidgets('declining face consent in video journal keeps camera hardware closed and records voice only', (
+      tester,
+    ) async {
+      await consent.grant(ConsentKey.emotionEstimate);
+      final camera = _Camera();
+      await pump(tester, mode: CaptureMode.video, frames: camera);
+
+      await tester.tap(find.byKey(const ValueKey('journal-start')));
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 80)));
+      await tester.pumpAndSettle();
+      expect(find.text('Let Sol read your face?'), findsOneWidget);
+
+      await tester.tap(find.byKey(const ValueKey('face-decline')));
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 80)));
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(camera.starts, 0, reason: 'camera hardware must not open when face consent is declined');
+      expect(consent.isGranted(ConsentKey.faceFeatures), isFalse);
+      expect(find.text('Camera stays off — recording voice only.'), findsOneWidget);
+      expect(server.requests.where((r) => r.path == '/v1/journal/frame'), isEmpty);
+      expect(server.requests.where((r) => r.path == '/v1/journal/face_features'), isEmpty);
+
+      await tester.tap(find.byKey(const ValueKey('journal-stop')));
+      await tester.pump(const Duration(milliseconds: 300));
     });
 
     testWidgets('before starting it offers something to talk about, not a blank screen', (tester) async {

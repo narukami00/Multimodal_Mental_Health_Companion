@@ -242,13 +242,15 @@ class _JournalCapturePageState extends State<JournalCapturePage> {
     _levelSub = _recorder.amplitudeStream.listen((value) {
       if (mounted) setState(() => _level = value.clamp(0.0, 1.0));
     });
-    if (_video) {
+    if (_video && _faceAllowed) {
       if (await _frames.start()) {
         _frameSub = _frames.frames.listen(_onFrame);
       } else {
         _message =
             'The camera could not be opened, so this will be a voice entry.';
       }
+    } else if (_video && !_faceAllowed) {
+      _message = 'Camera stays off — recording voice only.';
     }
     _clock = Timer.periodic(const Duration(seconds: 1), (_) {
       if (!mounted) return;
