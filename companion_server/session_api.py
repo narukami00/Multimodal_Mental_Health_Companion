@@ -5,6 +5,7 @@ from typing import Any, Dict, List, Optional, Literal
 from fastapi import APIRouter, Query, Request, WebSocket, HTTPException
 from pydantic import BaseModel, Field
 from auth_service import AuthError
+from consent_monitor import consent_monitor, is_strict_loopback
 
 class CreateSessionRequest(BaseModel):
     purpose: Literal["chat", "journal"] = "chat"
@@ -123,7 +124,9 @@ def build_router(auth, session_factory, live, video_handler, llm=None):
         raw_consent = request.headers.get("X-Solace-Consent-Memory")
         consented = raw_consent is not None and raw_consent.strip().lower() in {"1", "true", "yes", "on"}
         if not consented:
+            consent_monitor.record("memory", "refused_no_consent", detail="POST /v1/memory/extract_facts refused (memory consent OFF)")
             return ExtractFactsResponse(facts=[], identity_summary="", method="no_consent")
+        consent_monitor.record("memory", "allowed", detail="POST /v1/memory/extract_facts allowed (memory consent ON)")
         if llm is None:
             return ExtractFactsResponse(facts=[], identity_summary="", method="fallback")
         result = await llm.extract_user_facts_async(req.turns, req.existing_facts)
@@ -133,5 +136,11 @@ def build_router(auth, session_factory, live, video_handler, llm=None):
             method=result.get("method") or "fallback",
         )
 
+    @router.get("/internal/consent_monitor")
+    async def internal_consent_monitor(request: Request):
+        """Loopback-only, zero-PII live consent telemetry for the local Solace Control Panel."""
+        if not is_strict_loopback(request):
+            raise HTTPException(403, "loopback access only")
+        return consent_monitor.snapshot(live)
 
     return router

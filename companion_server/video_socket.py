@@ -21,6 +21,8 @@ from typing import Any, Dict
 
 from fastapi import WebSocket, WebSocketDisconnect
 
+from consent_monitor import consent_monitor
+
 logger = logging.getLogger("solace_companion.video")
 
 MAX_FRAME_BYTES = 2_000_000
@@ -33,7 +35,10 @@ async def serve_video(websocket: WebSocket, session_id: str, live: Dict[str, Any
     await websocket.accept()
     session = live.get(session_id)
     if session is None or not session.face_allowed():
-        await websocket.send_json({"type": "video.refused", "reason": "no_session" if session is None else "no_consent"})
+        reason = "no_session" if session is None else "no_consent"
+        if reason == "no_consent":
+            consent_monitor.record("face", "refused_no_consent", session_id=session_id, detail="WS /ws/v1/video refused (face consent OFF)")
+        await websocket.send_json({"type": "video.refused", "reason": reason})
         await websocket.close(code=REFUSED_CODE)
         return
 
@@ -75,6 +80,7 @@ async def serve_video(websocket: WebSocket, session_id: str, live: Dict[str, Any
                 await websocket.close(code=REFUSED_CODE)
                 return
             if live.get(session_id) is not session or not session.face_allowed():  # stop when the parent call ends or consent is revoked
+                consent_monitor.record("face", "revoked_closed", session_id=session_id, detail="WS /ws/v1/video closed mid-stream (face consent revoked)")
                 await websocket.send_json({"type": "video.refused", "reason": "no_consent"})
                 await websocket.close(code=REFUSED_CODE)
                 return

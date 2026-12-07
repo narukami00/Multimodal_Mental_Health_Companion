@@ -22,6 +22,7 @@ from typing import Any, Dict, Optional
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel
 
+from consent_monitor import consent_monitor
 import safety_gate
 
 logger = logging.getLogger("solace_companion.journal")
@@ -96,6 +97,12 @@ def build_router(stt: Any, emotion: Any, *, authorize=None) -> APIRouter:
         if not text or len(text) > MAX_TEXT_CHARS:
             raise HTTPException(400, "text is empty or too long")
         consent_emotion = _consent_flag(request, "X-Solace-Consent-Emotion")
+        consent_monitor.record(
+            "journal",
+            "allowed" if consent_emotion else "skipped_no_consent",
+            session_id=entry.session_id,
+            detail=f"POST /v1/journal/text · emotion={'ON' if consent_emotion else 'OFF'}",
+        )
         res = await emotion.text(entry.session_id, text) if (consent_emotion and emotion.usable) else None
         if consent_emotion and emotion.usable:
             await emotion.reset(entry.session_id)
@@ -106,7 +113,15 @@ def build_router(stt: Any, emotion: Any, *, authorize=None) -> APIRouter:
         await authorize(request, session_id)
         consent_emotion = _consent_flag(request, "X-Solace-Consent-Emotion")
         consent_face = _consent_flag(request, "X-Solace-Consent-Face")
+        consent_monitor.record(
+            "journal",
+            "allowed" if consent_emotion else "skipped_no_consent",
+            session_id=session_id,
+            detail=f"POST /v1/journal/audio · emotion={'ON' if consent_emotion else 'OFF'}, face={'ON' if consent_face else 'OFF'}",
+        )
         if not (consent_emotion and consent_face and FACE_SERVER_ENABLED and emotion.usable):
+            if not (consent_emotion and consent_face):
+                consent_monitor.record("face", "refused_no_consent", session_id=session_id, detail="POST /v1/journal/frame refused (face/emotion consent OFF)")
             return {"usable": None, "accepted": False}
         _refuse_by_content_length(request, MAX_FRAME_BYTES)
         jpeg = await request.body()
@@ -130,11 +145,19 @@ def build_router(stt: Any, emotion: Any, *, authorize=None) -> APIRouter:
         await authorize(request, session_id)
         consent_emotion = _consent_flag(request, "X-Solace-Consent-Emotion")
         consent_face = _consent_flag(request, "X-Solace-Consent-Face")
+        consent_monitor.record(
+            "journal",
+            "allowed" if consent_emotion else "skipped_no_consent",
+            session_id=session_id,
+            detail=f"POST /v1/journal/audio · emotion={'ON' if consent_emotion else 'OFF'}, face={'ON' if consent_face else 'OFF'}",
+        )
         _refuse_by_content_length(request, FACE_VECTOR_BYTES, status=400)
         raw = await request.body()
         if len(raw) != FACE_VECTOR_BYTES:
             raise HTTPException(400, f"expected {FACE_VECTOR_BYTES} bytes (1,400 float32 values)")
         accepted = bool(consent_emotion and consent_face and emotion.usable and await emotion.face_vector(session_id, raw))
+        if not (consent_emotion and consent_face):
+            consent_monitor.record("face", "refused_no_consent", session_id=session_id, detail="POST /v1/journal/face_features refused (face/emotion consent OFF)")
         return {"accepted": accepted}
 
     @router.post("/face_read")
@@ -145,11 +168,19 @@ def build_router(stt: Any, emotion: Any, *, authorize=None) -> APIRouter:
         await authorize(request, session_id)
         consent_emotion = _consent_flag(request, "X-Solace-Consent-Emotion")
         consent_face = _consent_flag(request, "X-Solace-Consent-Face")
+        consent_monitor.record(
+            "journal",
+            "allowed" if consent_emotion else "skipped_no_consent",
+            session_id=session_id,
+            detail=f"POST /v1/journal/audio · emotion={'ON' if consent_emotion else 'OFF'}, face={'ON' if consent_face else 'OFF'}",
+        )
         _refuse_by_content_length(request, FACE_VECTOR_BYTES, status=400)
         raw = await request.body()
         if len(raw) != FACE_VECTOR_BYTES:
             raise HTTPException(400, f"expected {FACE_VECTOR_BYTES} bytes (1,400 float32 values)")
         if not (consent_emotion and consent_face and emotion.usable):
+            if not (consent_emotion and consent_face):
+                consent_monitor.record("face", "refused_no_consent", session_id=session_id, detail="POST /v1/journal/face_read refused (face/emotion consent OFF)")
             return {"face_now": None}
         return {"face_now": await emotion.face_read(raw)}
 
@@ -173,6 +204,12 @@ def build_router(stt: Any, emotion: Any, *, authorize=None) -> APIRouter:
             raise HTTPException(413, f"recording longer than {MAX_AUDIO_S} s")
         consent_emotion = _consent_flag(request, "X-Solace-Consent-Emotion")
         consent_face = _consent_flag(request, "X-Solace-Consent-Face")
+        consent_monitor.record(
+            "journal",
+            "allowed" if consent_emotion else "skipped_no_consent",
+            session_id=session_id,
+            detail=f"POST /v1/journal/audio · emotion={'ON' if consent_emotion else 'OFF'}, face={'ON' if consent_face else 'OFF'}",
+        )
         turn_id = f"journal_{session_id}"
         upload = None
         if consent_emotion and emotion.usable:

@@ -38,6 +38,7 @@ from uuid import uuid4
 
 from fastapi import WebSocket, WebSocketDisconnect
 
+from consent_monitor import consent_monitor
 import safety_gate
 from conversation_memory import clean_summary, sanitize_resume, sanitize_turns
 from llm_service import LlmService, _clean_line, polish_stream, sanitize_memory
@@ -284,6 +285,7 @@ class Session:
         self._stream_ids = iter(range(2001, 1 << 31))
         self._closed = False
         self._registered_id: Optional[str] = None  # the LIVE_SESSIONS key this connection was registered under
+        self._connected_at = time.monotonic()
 
         self.listener: Optional[Listener] = None
         # Bumped whenever a call starts or ends: work begun for an earlier call
@@ -335,6 +337,8 @@ class Session:
         await self.ws.accept()
         LIVE_SESSIONS[self.session_id] = self  # a reconnect with the same id replaces the old connection
         self._registered_id = self.session_id
+        self._connected_at = time.monotonic()
+        consent_monitor.record("session", "connected", session_id=self.session_id, detail="WebSocket session opened")
         logger.info(f"WebSocket client connected. Session ID: {self.session_id}")
         try:
             while True:
@@ -368,6 +372,7 @@ class Session:
         self.listener = None
         if self.config.get("emotion"):  # forget this session's smoothing state; fire and forget, never blocks the shutdown
             asyncio.ensure_future(self.emotion.reset(self.session_id))
+        consent_monitor.record("session", "disconnected", session_id=self.session_id, detail="WebSocket session closed")
 
     # ------------------------------------------------------------------- emotion cue (optional)
 
@@ -675,6 +680,23 @@ class Session:
         if (was_emotion and not self.config["emotion"]) or (was_face and not self.face_allowed()):
             # Revoking emotion or face consent mid-session immediately flushes buffered frames, vectors, and state.
             self._spawn(self.emotion.reset(self.session_id))
+            consent_monitor.record(
+                "emotion",
+                "revoked_flushed",
+                session_id=self.session_id,
+                detail=f"emotion={'ON' if self.config['emotion'] else 'OFF'}, face={'ON' if self.face_allowed() else 'OFF'} · RAM flushed",
+            )
+        else:
+            consent_monitor.record(
+                "session",
+                "configured",
+                session_id=self.session_id,
+                detail=(
+                    f"emotion={'ON' if self.config['emotion'] else 'OFF'}, "
+                    f"face={'ON' if self.face_allowed() else 'OFF'}, "
+                    f"memory={'ON' if self.config.get('memory') else 'OFF'}"
+                ),
+            )
         await self._send(ready)
 
     async def _h_ping(self, data: Dict[str, Any]) -> None:
@@ -699,6 +721,7 @@ class Session:
     async def _h_facts_extract(self, data: Dict[str, Any]) -> None:
         request_id = str(data.get("request_id", ""))[:64]
         if not self.config.get("memory"):
+            consent_monitor.record("memory", "refused_no_consent", session_id=self.session_id, detail="WS facts.extract refused (memory consent OFF)")
             await self._send({
                 "type": "facts.result",
                 "request_id": request_id,
