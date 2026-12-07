@@ -138,7 +138,7 @@ void main() {
     ) async {
       await pumpCard(tester);
 
-      expect(find.text('A GENTLE NOTICING'), findsOneWidget);
+      expect(key('break-prompt'), findsOneWidget);
       expect(
         find.text('Your days looked a little different lately.'),
         findsOneWidget,
@@ -338,12 +338,12 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('A GENTLE NOTICING'), findsOneWidget);
+    expect(key('break-prompt'), findsOneWidget);
 
     await tester.ensureVisible(key('break-not-now'));
     await tester.tap(key('break-not-now'));
     await tester.pumpAndSettle();
 
-    expect(find.text('A GENTLE NOTICING'), findsNothing);
+    expect(key('break-prompt'), findsNothing);
   });
 }

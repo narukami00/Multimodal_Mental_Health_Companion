@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../../core/models/consent.dart';
-import '../../core/models/memory_moment.dart';
 import '../../core/widgets/visual_kit.dart';
 import '../consent/consent_controller.dart';
 import 'moments_controller.dart';
@@ -66,66 +65,74 @@ class _MomentProposalCardState extends State<MomentProposalCard> {
     return Container(
       key: const ValueKey('moment-consent'),
       margin: const EdgeInsets.only(top: 14),
-      padding: const EdgeInsets.fromLTRB(18, 16, 18, 12),
+      padding: const EdgeInsets.fromLTRB(18, 16, 18, 14),
       decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.94),
         borderRadius: BorderRadius.circular(24),
-        gradient: const LinearGradient(
-          colors: [Color(0xFFFFF6E6), Color(0xFFFCE9EA)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        border: Border.all(color: const Color(0x1F3B2F26)),
+        border: Border.all(color: kitLine),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x107A5A28),
+            blurRadius: 16,
+            spreadRadius: -6,
+            offset: Offset(0, 6),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Row(
             children: [
-              Icon(
-                Icons.check_circle_rounded,
-                size: 15,
-                color: Color(0xFF3F823B),
+              IconTile(
+                icon: Icons.check_circle_rounded,
+                color: Color(0xFF4F8A52),
+                size: 34,
               ),
-              SizedBox(width: 7),
-              Text(
-                'KEPT',
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: 1.2,
-                  color: Color(0xFF3F823B),
+              SizedBox(width: 11),
+              Expanded(
+                child: Text(
+                  'Should Sol know about moments you keep?',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                    height: 1.25,
+                    color: kitInk,
+                  ),
                 ),
               ),
             ],
           ),
           const SizedBox(height: 10),
           const Text(
-            'Should Sol know about moments you keep?',
-            style: TextStyle(
-              fontSize: 17,
-              fontWeight: FontWeight.w800,
-              height: 1.25,
-              color: Color(0xFF3A3125),
-            ),
-          ),
-          const SizedBox(height: 6),
-          const Text(
             'Sol would see your latest kept moments, word for word, to gently bring up good things. '
-            'Otherwise they stay on this phone. Change any time in What Sol remembers.',
+            'Otherwise they stay on this phone.',
             style: TextStyle(
-              fontSize: 12.5,
+              fontSize: 13,
               fontWeight: FontWeight.w600,
               height: 1.45,
               color: Color(0xFF6B5B43),
             ),
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 14),
           Wrap(
             spacing: 8,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              FilledButton(
+              ElevatedButton(
                 key: const ValueKey('moment-consent-yes'),
                 onPressed: () => answer(true),
+                style: ElevatedButton.styleFrom(
+                  minimumSize: const Size(0, 42),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 10,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
                 child: const Text(
                   'Yes, let Sol know',
                   style: TextStyle(fontWeight: FontWeight.w800),
@@ -136,8 +143,16 @@ class _MomentProposalCardState extends State<MomentProposalCard> {
                 onPressed: () => answer(false),
                 style: TextButton.styleFrom(
                   foregroundColor: const Color(0xFF7B6A55),
+                  minimumSize: const Size(0, 42),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 10,
+                  ),
                 ),
-                child: const Text('Keep them private'),
+                child: const Text(
+                  'Keep them private',
+                  style: TextStyle(fontWeight: FontWeight.w700),
+                ),
               ),
             ],
           ),
@@ -162,58 +177,40 @@ class _MomentProposalCardState extends State<MomentProposalCard> {
         return Container(
           key: const ValueKey('moment-proposal'),
           margin: const EdgeInsets.only(top: 14),
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+          padding: const EdgeInsets.fromLTRB(18, 16, 18, 12),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(26),
-            gradient: const LinearGradient(
-              colors: [Color(0xFFFFF6E6), Color(0xFFFCE9EA)],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
-            border: Border.all(color: const Color(0x1F3B2F26)),
+            color: Colors.white.withValues(alpha: 0.94),
+            borderRadius: BorderRadius.circular(24),
+            border: Border.all(color: kitLine),
             boxShadow: const [
               BoxShadow(
-                color: Color(0x14B0782A),
-                blurRadius: 18,
-                spreadRadius: -8,
-                offset: Offset(0, 8),
+                color: Color(0x107A5A28),
+                blurRadius: 16,
+                spreadRadius: -6,
+                offset: Offset(0, 6),
               ),
             ],
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
+              const Row(
                 children: [
-                  const IconTile(
-                    icon: Icons.bookmark_added_rounded,
-                    color: Color(0xFFB5586A),
-                    size: 38,
+                  IconTile(
+                    icon: Icons.bookmark_rounded,
+                    color: Color(0xFFD98A12),
+                    size: 36,
                   ),
-                  const SizedBox(width: 12),
-                  const Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'A MOMENT WORTH KEEPING?',
-                          style: TextStyle(
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: 1.2,
-                            color: Color(0xFFB5586A),
-                          ),
-                        ),
-                        Text(
-                          'Want me to remember this?',
-                          style: TextStyle(
-                            fontSize: 17,
-                            fontWeight: FontWeight.w800,
-                            height: 1.25,
-                            color: Color(0xFF3A3125),
-                          ),
-                        ),
-                      ],
+                  SizedBox(width: 11),
+                  Expanded(
+                    child: Text(
+                      'Want me to remember this?',
+                      style: TextStyle(
+                        fontSize: 16.5,
+                        fontWeight: FontWeight.w800,
+                        height: 1.25,
+                        color: kitInk,
+                      ),
                     ),
                   ),
                 ],
@@ -229,61 +226,64 @@ class _MomentProposalCardState extends State<MomentProposalCard> {
                   style: const TextStyle(
                     fontSize: 14.5,
                     fontWeight: FontWeight.w600,
-                    color: Color(0xFF3A3125),
+                    color: kitInk,
                   ),
                   decoration: InputDecoration(
                     filled: true,
-                    fillColor: Colors.white,
+                    fillColor: const Color(0xFFFFF8EC),
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 12,
+                    ),
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(16),
-                      borderSide: BorderSide.none,
+                      borderSide: const BorderSide(color: Color(0x33D98A12)),
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(16),
+                      borderSide: const BorderSide(color: Color(0x33D98A12)),
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(16),
+                      borderSide: const BorderSide(
+                        color: Color(0xFFFFB534),
+                        width: 1.5,
+                      ),
                     ),
                   ),
                 )
               else
                 Container(
                   width: double.infinity,
-                  padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+                  padding: const EdgeInsets.fromLTRB(15, 12, 15, 12),
                   decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.8),
-                    borderRadius: BorderRadius.circular(18),
-                    border: const Border(
-                      left: BorderSide(color: Color(0xFFFFB534), width: 4),
+                    color: const Color(0xFFFFF5E6),
+                    borderRadius: const BorderRadius.only(
+                      topLeft: Radius.circular(18),
+                      topRight: Radius.circular(18),
+                      bottomRight: Radius.circular(18),
+                      bottomLeft: Radius.circular(6),
                     ),
+                    border: Border.all(color: const Color(0x28FFB534)),
                   ),
                   child: Text(
                     '\u201c${moment.text}\u201d',
                     key: const ValueKey('moment-text'),
                     style: const TextStyle(
-                      fontSize: 15.5,
+                      fontSize: 14.5,
                       fontWeight: FontWeight.w700,
-                      height: 1.4,
-                      color: Color(0xFF3A3125),
+                      height: 1.42,
+                      color: kitInk,
                     ),
                   ),
                 ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 14),
               Wrap(
                 spacing: 8,
-                runSpacing: 6,
-                children: [
-                  StatusPill(
-                    _sourceLabel(moment),
-                    color: const Color(0xFF8A6A1C),
-                  ),
-                  const StatusPill(
-                    'Only on this phone',
-                    color: Color(0xFF4F9D76),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              Wrap(
-                spacing: 8,
-                runSpacing: 4,
+                runSpacing: 8,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  FilledButton(
+                  ElevatedButton(
                     key: const ValueKey('moment-yes'),
                     onPressed: () {
                       widget.controller.confirm(
@@ -301,20 +301,49 @@ class _MomentProposalCardState extends State<MomentProposalCard> {
                                 ConsentStatus.notAsked;
                       });
                     },
+                    style: ElevatedButton.styleFrom(
+                      minimumSize: const Size(0, 42),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 10,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
                     child: Text(
                       editing ? 'Save it' : 'Yes, remember it',
                       style: const TextStyle(fontWeight: FontWeight.w800),
                     ),
                   ),
                   if (!editing)
-                    TextButton.icon(
+                    OutlinedButton.icon(
                       key: const ValueKey('moment-edit'),
                       onPressed: () => setState(() {
                         _editingId = moment.id;
                         _text.text = moment.text;
                       }),
-                      icon: const Icon(Icons.edit_outlined, size: 16),
-                      label: const Text('Change it'),
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size(0, 42),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 10,
+                        ),
+                        backgroundColor: const Color(0xFFFFFBF2),
+                        foregroundColor: kitInk,
+                        side: const BorderSide(color: Color(0x243B2F26)),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                      ),
+                      icon: const Icon(Icons.edit_outlined, size: 15),
+                      label: const Text(
+                        'Change it',
+                        style: TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
                     ),
                   TextButton(
                     key: const ValueKey('moment-no'),
@@ -324,41 +353,51 @@ class _MomentProposalCardState extends State<MomentProposalCard> {
                     },
                     style: TextButton.styleFrom(
                       foregroundColor: const Color(0xFF7B6A55),
+                      minimumSize: const Size(0, 42),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 10,
+                      ),
                     ),
-                    child: const Text('Not this'),
+                    child: const Text(
+                      'Not this',
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
                   ),
                 ],
               ),
-              if (widget.onStopAsking != null)
+              if (widget.onStopAsking != null) ...[
+                const SizedBox(height: 10),
+                const Divider(height: 1, color: kitLine),
+                const SizedBox(height: 4),
                 TextButton(
                   key: const ValueKey('moment-stop'),
                   onPressed: widget.onStopAsking,
                   style: TextButton.styleFrom(
-                    foregroundColor: const Color(0xFFA2988A),
-                    padding: EdgeInsets.zero,
+                    foregroundColor: const Color(0xFF9C8F7F),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 2,
+                      vertical: 4,
+                    ),
                     minimumSize: const Size(0, 30),
                     tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   ),
                   child: const Text(
                     'Stop asking me this',
                     style: TextStyle(
-                      fontSize: 11.5,
+                      fontSize: 12,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
                 ),
+              ],
             ],
           ),
         );
       },
     );
   }
-
-  static String _sourceLabel(MemoryMoment m) => switch (m.source) {
-    MomentSource.chat => 'From your chat',
-    MomentSource.journal => 'From your journal',
-    MomentSource.checkIn => 'From a check-in',
-    MomentSource.review => 'From a review',
-    MomentSource.manual => 'Added by you',
-  };
 }

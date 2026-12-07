@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../core/widgets/visual_kit.dart';
 import '../../domain/footprint/pattern_features.dart';
 import 'break_prompt_controller.dart';
 
@@ -51,49 +52,45 @@ class BreakPromptCard extends StatelessWidget {
     return Container(
       key: const ValueKey('break-prompt'),
       margin: const EdgeInsets.only(top: 14),
-      padding: const EdgeInsets.fromLTRB(18, 16, 18, 14),
+      padding: const EdgeInsets.fromLTRB(18, 16, 18, 12),
       decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.94),
         borderRadius: BorderRadius.circular(24),
-        gradient: const LinearGradient(
-          colors: [Color(0xFFFFF4DE), Color(0xFFFFE9DC)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        border: Border.all(color: const Color(0x1F3B2F26)),
+        border: Border.all(color: kitLine),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x107A5A28),
+            blurRadius: 16,
+            spreadRadius: -6,
+            offset: Offset(0, 6),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Row(
             children: [
-              Icon(
-                Icons.auto_awesome_rounded,
-                size: 15,
-                color: Color(0xFFB57A12),
+              IconTile(
+                icon: Icons.auto_awesome_rounded,
+                color: Color(0xFFD98A12),
+                size: 36,
               ),
-              SizedBox(width: 7),
-              Text(
-                'A GENTLE NOTICING',
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: 1.2,
-                  color: Color(0xFFB57A12),
+              SizedBox(width: 11),
+              Expanded(
+                child: Text(
+                  'Your days looked a little different lately.',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                    height: 1.25,
+                    color: kitInk,
+                  ),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 10),
-          const Text(
-            'Your days looked a little different lately.',
-            style: TextStyle(
-              fontSize: 17,
-              fontWeight: FontWeight.w800,
-              height: 1.25,
-              color: Color(0xFF3A3125),
-            ),
-          ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 8),
           Text(
             'Lately, $what looked different from usual. Anything going on?',
             key: const ValueKey('break-prompt-body'),
@@ -114,8 +111,11 @@ class BreakPromptCard extends StatelessWidget {
                   key: ValueKey('break-theme-$theme'),
                   label: Text(themeLabel(theme)),
                   onPressed: () => controller.answer(theme),
-                  backgroundColor: Colors.white,
-                  side: const BorderSide(color: Color(0xFFEBDCC0)),
+                  backgroundColor: const Color(0xFFFFF6E8),
+                  side: const BorderSide(color: Color(0x33FFB534)),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
                   labelStyle: const TextStyle(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w700,
@@ -126,8 +126,11 @@ class BreakPromptCard extends StatelessWidget {
                 key: const ValueKey('break-nothing'),
                 label: const Text('Nothing in particular'),
                 onPressed: () => controller.answer(null),
-                backgroundColor: Colors.transparent,
-                side: const BorderSide(color: Color(0xFFD9C9A8)),
+                backgroundColor: const Color(0xFFFAF7F2),
+                side: const BorderSide(color: Color(0x243B2F26)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
                 labelStyle: const TextStyle(
                   fontSize: 12.5,
                   fontWeight: FontWeight.w700,
@@ -136,6 +139,8 @@ class BreakPromptCard extends StatelessWidget {
               ),
             ],
           ),
+          const SizedBox(height: 10),
+          const Divider(height: 1, color: kitLine),
           const SizedBox(height: 4),
           Row(
             children: [
@@ -144,8 +149,8 @@ class BreakPromptCard extends StatelessWidget {
                 onPressed: controller.dismiss,
                 style: TextButton.styleFrom(
                   foregroundColor: const Color(0xFF7B6A55),
-                  padding: EdgeInsets.zero,
-                  minimumSize: const Size(0, 34),
+                  padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 4),
+                  minimumSize: const Size(0, 30),
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 ),
                 child: const Text(
@@ -154,15 +159,18 @@ class BreakPromptCard extends StatelessWidget {
                 ),
               ),
               const Spacer(),
+              const Flexible(
+                child: Text(
+                  'Turn these questions off in My phone patterns.',
+                  textAlign: TextAlign.right,
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: Color(0xFFA2988A),
+                  ),
+                ),
+              ),
             ],
-          ),
-          const Text(
-            'Turn these questions off in My phone patterns.',
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w600,
-              color: Color(0xFFA2988A),
-            ),
           ),
         ],
       ),
