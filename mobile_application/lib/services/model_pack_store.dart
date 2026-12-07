@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 import 'companion_auth.dart';
+import 'pairing_key_store.dart';
 
 /// How a model download ended.
 enum ModelDownload {
@@ -210,8 +211,9 @@ class ModelPackStore extends ChangeNotifier {
 
   Future<HttpClientResponse> _get(HttpClient client, Uri uri) async {
     _transportPolicy.requireSecure(uri);
+    final pairedKey = await PairingKeyStore.instance.keyForOrigin(uri);
     for (var attempt = 0; attempt < 2; attempt++) {
-      final token = await _tokenProvider(forceRefresh: attempt == 1);
+      final token = pairedKey ?? await _tokenProvider(forceRefresh: attempt == 1);
       if (token == null || token.isEmpty) throw const CompanionSignInRequired();
       final request = await client
           .getUrl(uri)

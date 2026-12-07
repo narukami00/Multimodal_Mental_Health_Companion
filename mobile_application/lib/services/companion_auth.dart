@@ -12,7 +12,37 @@ class CompanionSignInRequired implements Exception {
   const CompanionSignInRequired();
 
   @override
-  String toString() => 'Sign in to use the companion server.';
+  String toString() =>
+      'Sign in to your Solace account, or scan a Single-User server QR code in Connection.';
+}
+
+/// Structured authentication / authorization failure returned by the companion
+/// server (e.g., Single-User key rotated, server switched between Single-User
+/// and Firebase modes, or server auth misconfigured).
+class CompanionAuthRejected implements Exception {
+  const CompanionAuthRejected({
+    required this.status,
+    required this.detail,
+    this.code = '',
+  });
+
+  final int status;
+  final String detail;
+  final String code;
+
+  /// True when retrying with the same credentials cannot succeed without user action.
+  bool get isTerminal =>
+      status == 401 ||
+      status == 403 ||
+      code == 'pairing_key_invalid' ||
+      code == 'single_user_key_required' ||
+      code == 'firebase_signin_required' ||
+      code == 'auth_required' ||
+      code == 'missing_firebase_project' ||
+      code == 'weak_pairing_key';
+
+  @override
+  String toString() => detail.isNotEmpty ? detail : 'Authentication failed ($status).';
 }
 
 class CompanionSecureConnectionRequired implements Exception {
@@ -20,7 +50,7 @@ class CompanionSecureConnectionRequired implements Exception {
 
   @override
   String toString() =>
-      'Use an HTTPS companion server or connect through USB localhost. A private tunnel must be explicitly trusted in this app build.';
+      'Use an HTTPS companion server (Tailscale HTTPS on port 443).';
 }
 
 /// Bearer credentials may travel only over TLS, loopback, or an explicitly

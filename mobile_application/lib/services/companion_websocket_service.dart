@@ -7,6 +7,7 @@ import 'package:web_socket_channel/io.dart';
 import 'account_service.dart';
 import 'companion_auth.dart';
 import 'companion_http.dart';
+import 'pairing_key_store.dart';
 import '../core/constants/companion_server_config.dart';
 import '../core/models/user_fact.dart';
 
@@ -27,11 +28,14 @@ class CompanionWebSocketService {
     CompanionTransportPolicy? transportPolicy,
     CompanionHttpTransport? transport,
     String? Function()? userId,
+    PairingKeyStore? keyStore,
   }) : _tokenProvider = tokenProvider ?? companionIdToken,
+       _keyStore = keyStore ?? PairingKeyStore.instance,
        _http = CompanionHttp(
          transport: transport,
          tokenProvider: tokenProvider,
          transportPolicy: transportPolicy,
+         keyStore: keyStore,
        ),
        _transportPolicy = transportPolicy ?? CompanionTransportPolicy(),
        _userId = userId ?? (() => AccountService.instance.identity?.uid) {
@@ -91,7 +95,16 @@ class CompanionWebSocketService {
   }
 
   AccountService? _account;
+  bool _authBlocked = false;
   void _onAccountChanged() {
+    // Signing in to Firebase clears a prior Firebase-required auth block.
+    if (_authBlocked && _userId() != null) {
+      _authBlocked = false;
+    }
+    // Single-User paired sessions are owned by the host-bound pairing key, not Firebase.
+    if (_sessionOwner != null && _sessionOwner!.startsWith('pair:')) {
+      return;
+    }
     if (_sessionOwner != null && _userId() != _sessionOwner) {
       _sessionId = null;
       _sessionOwner = null;
@@ -104,6 +117,7 @@ class CompanionWebSocketService {
   String host;
   int port;
   final CompanionTokenProvider _tokenProvider;
+  final PairingKeyStore _keyStore;
   final CompanionTransportPolicy _transportPolicy;
   Uri? _connectedBase;
   final CompanionHttp _http;
@@ -439,6 +453,7 @@ class CompanionWebSocketService {
     if (threadId != null) _threadId = threadId;
 
     _manualDisconnect = false;
+    _authBlocked = false;
     _wasConnected = false;
     _lastErrorMessage = null;
     _threadId ??= 'thread_main';
@@ -507,10 +522,13 @@ class CompanionWebSocketService {
 
       final base = companionHttpBase(candidateHost, candidatePort);
       _transportPolicy.requireSecure(base);
-      final uid = _userId();
-      if (uid == null) throw const CompanionSignInRequired();
+      final initialPaired = await _keyStore.hasKeyForOrigin(base);
+      final initialUid = initialPaired
+          ? 'pair:${PairingKeyStore.originKey(base)}'
+          : _userId();
+      if (initialUid == null) throw const CompanionSignInRequired();
       if (_sessionId == null ||
-          _sessionOwner != uid ||
+          _sessionOwner != initialUid ||
           _connectedHost != candidateHost ||
           _connectedPort != candidatePort ||
           _sessionExpiry == null ||
@@ -518,13 +536,23 @@ class CompanionWebSocketService {
             DateTime.now().add(const Duration(seconds: 5)),
           )) {
         final lease = await _http.createSession(base, 'chat');
-        if (_userId() != uid) throw const CompanionSignInRequired();
+        // createSession may have evicted a stale pairing key and switched to Firebase JWT.
+        final postPaired = await _keyStore.hasKeyForOrigin(base);
+        final postUid = postPaired
+            ? 'pair:${PairingKeyStore.originKey(base)}'
+            : _userId();
+        if (postUid == null) throw const CompanionSignInRequired();
         _sessionId = lease.id;
-        _sessionOwner = uid;
+        _sessionOwner = postUid;
         _sessionExpiry = lease.expiresAt;
       }
-      final token = await _tokenProvider(forceRefresh: false);
-      if (token == null || token.isEmpty || _userId() != uid) {
+      final cred = await _http.resolveCredential(base, forceRefresh: false);
+      final expectedOwner = (cred?.isPairingKey ?? false)
+          ? 'pair:${PairingKeyStore.originKey(base)}'
+          : _userId();
+      if (cred == null ||
+          expectedOwner == null ||
+          _sessionOwner != expectedOwner) {
         throw const CompanionSignInRequired();
       }
       final uri = base.replace(
@@ -535,7 +563,7 @@ class CompanionWebSocketService {
       _transportPolicy.requireSecure(uri);
       var channel = IOWebSocketChannel.connect(
         uri,
-        headers: {'Authorization': 'Bearer $token'},
+        headers: {'Authorization': 'Bearer ${cred.token}'},
       );
       _channel = channel;
 
@@ -545,14 +573,16 @@ class CompanionWebSocketService {
       try {
         await channel.ready.timeout(timeoutDuration);
       } catch (error) {
-        // A rejected expired ID token gets exactly one forced refresh.
-        if (!(error.toString().contains('401') ||
-            error.toString().contains('403'))) {
+        // A rejected expired Firebase ID token gets one forced refresh;
+        // a rejected Single-User pairing key fails immediately without looping.
+        if (cred.isPairingKey ||
+            !(error.toString().contains('401') ||
+                error.toString().contains('403'))) {
           rethrow;
         }
         _safeClose(channel);
         final fresh = await _tokenProvider(forceRefresh: true);
-        if (fresh == null || fresh.isEmpty || _userId() != uid) {
+        if (fresh == null || fresh.isEmpty || _userId() != expectedOwner) {
           throw const CompanionSignInRequired();
         }
         channel = IOWebSocketChannel.connect(
@@ -563,7 +593,10 @@ class CompanionWebSocketService {
         await channel.ready.timeout(timeoutDuration);
       }
 
-      if (seq != _connectSequence || _isDisposed || _userId() != uid) {
+      final activeOwner = cred.isPairingKey
+          ? 'pair:${PairingKeyStore.originKey(base)}'
+          : _userId();
+      if (seq != _connectSequence || _isDisposed || activeOwner != expectedOwner) {
         _safeClose(channel);
         return false;
       }
@@ -601,12 +634,27 @@ class CompanionWebSocketService {
       debugPrint(
         '[CompanionWS] Attempt failed on $candidateHost:$candidatePort: ${e.runtimeType}',
       );
-      _lastErrorMessage = e is TimeoutException
-          ? 'Timed out connecting to $candidateHost:$candidatePort'
-          : e is CompanionSignInRequired ||
-                e is CompanionSecureConnectionRequired
-          ? e.toString()
-          : 'Companion server unavailable. Try again when connected.';
+      if (e is CompanionAuthRejected) {
+        _lastErrorMessage = e.detail;
+        if (e.isTerminal) {
+          _authBlocked = true;
+          _wasConnected = false;
+          _sessionId = null;
+          _sessionOwner = null;
+          _sessionExpiry = null;
+        }
+      } else if (e is CompanionSignInRequired) {
+        _lastErrorMessage = e.toString();
+        _authBlocked = true;
+        _wasConnected = false;
+      } else if (e is CompanionSecureConnectionRequired) {
+        _lastErrorMessage = e.toString();
+        _authBlocked = true;
+      } else if (e is TimeoutException) {
+        _lastErrorMessage = 'Timed out connecting to $candidateHost:$candidatePort';
+      } else {
+        _lastErrorMessage = 'Companion server unavailable. Try again when connected.';
+      }
       return false;
     }
   }
@@ -1375,7 +1423,7 @@ class CompanionWebSocketService {
   }
 
   void _scheduleReconnect() {
-    if (_manualDisconnect || _isDisposed || !_wasConnected) return;
+    if (_manualDisconnect || _authBlocked || _isDisposed || !_wasConnected) return;
     _updateStatus(CompanionConnectionStatus.connecting);
     _heartbeatTimer?.cancel();
     _reconnectTimer?.cancel();

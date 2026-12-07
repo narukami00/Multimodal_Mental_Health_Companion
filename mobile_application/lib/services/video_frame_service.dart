@@ -7,6 +7,7 @@ import 'package:web_socket_channel/web_socket_channel.dart';
 import 'package:web_socket_channel/io.dart';
 import 'companion_auth.dart';
 import 'account_service.dart';
+import 'pairing_key_store.dart';
 
 /// Where upright camera frames come from. The real source (the phone camera) is
 /// platform code; tests and previews use a fake. A frame is ONE upright JPEG,
@@ -54,10 +55,14 @@ class VideoFrameService extends ChangeNotifier {
 
   AccountService? _account;
   String? _connectedUid;
-  bool get _hasSameAccount =>
-      _account == null ||
-      (_connectedUid != null && _account!.identity?.uid == _connectedUid);
+  bool get _hasSameAccount {
+    if (_connectedUid != null && _connectedUid!.startsWith('pair:')) return true;
+    return _account == null ||
+        (_connectedUid != null && _account!.identity?.uid == _connectedUid);
+  }
+
   void _onAccountChanged() {
+    if (_connectedUid != null && _connectedUid!.startsWith('pair:')) return;
     if (_connectedUid != null && _account?.identity?.uid != _connectedUid) {
       _connectedUid = null;
       unawaited(stop());
@@ -172,9 +177,12 @@ class VideoFrameService extends ChangeNotifier {
   Future<WebSocketChannel> _open(Uri uri) async {
     if (_connect != null) return _connect(uri);
     _transportPolicy.requireSecure(uri);
-    _connectedUid = _account?.identity?.uid;
+    final pairedKey = await PairingKeyStore.instance.keyForOrigin(uri);
+    _connectedUid = pairedKey != null
+        ? 'pair:${PairingKeyStore.originKey(uri)}'
+        : _account?.identity?.uid;
     for (var attempt = 0; attempt < 2; attempt++) {
-      final token = await _tokenProvider(forceRefresh: attempt == 1);
+      final token = pairedKey ?? await _tokenProvider(forceRefresh: attempt == 1);
       if (token == null ||
           token.isEmpty ||
           !consentGranted() ||
@@ -190,7 +198,8 @@ class VideoFrameService extends ChangeNotifier {
         return channel;
       } catch (error) {
         unawaited(channel.sink.close());
-        if (attempt == 1 ||
+        if (pairedKey != null ||
+            attempt == 1 ||
             !(error.toString().contains('401') ||
                 error.toString().contains('403'))) {
           rethrow;
