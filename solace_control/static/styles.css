@@ -395,6 +395,8 @@ html, body {
   border-radius: 999px;
   font-size: 12px;
   font-weight: 800;
+  white-space: nowrap;
+  flex-shrink: 0;
   background: var(--surface-alt);
   color: var(--ink-soft);
   border: 1px solid var(--border);
