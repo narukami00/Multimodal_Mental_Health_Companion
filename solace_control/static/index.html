@@ -536,6 +536,15 @@
               <input type="number" name="companion_port" min="1024" max="65535" />
             </div>
             <div class="field full">
+              <div class="switch-row">
+                <div>
+                  <div class="switch-title">Firebase Token Revocation Check</div>
+                  <div class="switch-sub">Requires GCP service account (GOOGLE_APPLICATION_CREDENTIALS). Leave off for self-hosting.</div>
+                </div>
+                <input type="checkbox" class="jelly-switch" name="firebase_check_revoked" />
+              </div>
+            </div>
+            <div class="field full">
               <label>Emulator Host (Dev Mode Only)</label>
               <input type="text" name="firebase_emulator_host" />
             </div>

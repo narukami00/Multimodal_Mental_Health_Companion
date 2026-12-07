@@ -140,6 +140,7 @@ class ProcessManager:
 
             auth_mode = cfg.get("auth_mode") or "firebase"
             env["SOLACE_AUTH_MODE"] = auth_mode
+            env["SOLACE_FIREBASE_CHECK_REVOKED"] = "1" if cfg.get("firebase_check_revoked", False) else "0"
             if cfg.get("firebase_project_id"):
                 env["SOLACE_FIREBASE_PROJECT_ID"] = cfg["firebase_project_id"]
             if auth_mode == "emulator" and cfg.get("firebase_emulator_host"):

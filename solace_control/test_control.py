@@ -95,6 +95,7 @@ def test_process_manager_builds_companion_env_correctly(tmp_path: Path):
     assert env["SOLACE_WHISPER_MODEL"] == "base.en"
     assert env["SOLACE_TTS"] == "kokoro"
     assert env["SOLACE_FIREBASE_PROJECT_ID"] == "solace-self-care-ada87"
+    assert env["SOLACE_FIREBASE_CHECK_REVOKED"] == "0"
 
 
 def test_control_panel_api_and_csrf_protection(tmp_path: Path):

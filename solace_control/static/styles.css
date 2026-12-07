@@ -915,7 +915,6 @@ body::before {
   justify-content: space-between;
   gap: 16px;
   padding: 16px 20px;
-  border-left: 3px solid var(--sage);
 }
 
 .privacy-grid {

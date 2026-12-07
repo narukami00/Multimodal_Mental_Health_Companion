@@ -44,6 +44,7 @@
     phone_face_dir: ["companion"],
     auth_mode: ["companion"],
     firebase_project_id: ["companion"],
+    firebase_check_revoked: ["companion"],
     firebase_emulator_host: ["companion"],
     companion_port: ["companion"],
     cors_origins: ["companion"],

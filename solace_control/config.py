@@ -196,6 +196,7 @@ def discover_defaults(repo_root: Path = REPO_ROOT) -> Dict[str, Any]:
         "organization_name": "Solace Self-Hosted",
         "auth_mode": os.environ.get("SOLACE_AUTH_MODE", "firebase"),
         "firebase_project_id": _read_firebase_project_id(repo_root),
+        "firebase_check_revoked": bool(os.environ.get("GOOGLE_APPLICATION_CREDENTIALS", "").strip()),
         "firebase_emulator_host": os.environ.get("FIREBASE_AUTH_EMULATOR_HOST", "127.0.0.1:9099"),
         "companion_host": "0.0.0.0",
         "companion_port": 8000,
@@ -249,7 +250,7 @@ def load_config(config_path: Path = CONFIG_PATH, repo_root: Path = REPO_ROOT) ->
 def save_config(updates: Dict[str, Any], config_path: Path = CONFIG_PATH, repo_root: Path = REPO_ROOT) -> Dict[str, Any]:
     current = load_config(config_path, repo_root)
     int_fields = {"companion_port", "emotion_port", "llm_port", "llama_ngl", "llama_ctx", "tts_threads"}
-    bool_fields = {"emotion_enabled", "emotion_face_enabled", "llm_use_llamacpp", "tts_local_only"}
+    bool_fields = {"emotion_enabled", "emotion_face_enabled", "llm_use_llamacpp", "tts_local_only", "firebase_check_revoked"}
     for key, val in updates.items():
         if key not in ALLOWED_CONFIG_KEYS:
             continue
