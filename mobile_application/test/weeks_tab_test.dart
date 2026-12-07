@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:solace_mobile/core/models/emotion_result.dart';
 import 'package:solace_mobile/core/models/session_input.dart';
 import 'package:solace_mobile/core/models/session_record.dart';
 import 'package:solace_mobile/core/theme/app_theme.dart';
@@ -17,13 +18,57 @@ void main() {
     for (final r in records) {
       await repository.save(r);
     }
-    final sessions = SessionController(repository: repository, emotionAnalyzer: const MockEmotionAnalyzer());
+    final sessions = SessionController(
+      repository: repository,
+      emotionAnalyzer: const MockEmotionAnalyzer(),
+    );
     await sessions.load();
     return sessions;
   }
 
-  SessionRecord entry(DateTime at, String mood) =>
-      SessionRecord(id: at.toIso8601String(), createdAt: at, mode: CaptureMode.text, mood: mood);
+  SessionRecord entry(
+    DateTime at,
+    String mood, {
+    String? text,
+    CaptureMode mode = CaptureMode.text,
+  }) => SessionRecord(
+    id: at.toIso8601String(),
+    createdAt: at,
+    mode: mode,
+    text: text,
+    mood: mood,
+  );
+
+  SessionRecord correctedEntry(
+    DateTime at, {
+    required String engineReadingMood,
+    required String correctedMood,
+    String? text,
+  }) {
+    final reading = EmotionResult(
+      sessionId: at.toIso8601String(),
+      modality: EmotionModality.voice,
+      timestamp: at,
+      modelVersion: 'v1',
+      classes: const {'neutral': 0.2, 'sadness': 0.8},
+      mood: engineReadingMood,
+      tier: 'hint',
+      pattern: 'AT',
+    );
+    return SessionRecord(
+      id: at.toIso8601String(),
+      createdAt: at,
+      mode: CaptureMode.voice,
+      text: text,
+      emotionResults: [reading],
+      moodReview: MoodReview.fromReading(
+        reading,
+        status: MoodReviewStatus.corrected,
+        correctedMood: correctedMood,
+        reviewedAt: at.add(const Duration(minutes: 2)),
+      ),
+    );
+  }
 
   Future<void> pumpTab(WidgetTester tester, SessionController sessions) async {
     tester.view.physicalSize = const Size(1080, 2400);
@@ -32,44 +77,115 @@ void main() {
       tester.view.resetPhysicalSize();
       tester.view.resetDevicePixelRatio();
     });
-    await tester.pumpWidget(MaterialApp(
-      theme: AppTheme.light(),
-      home: Scaffold(body: SingleChildScrollView(child: WeeksTab(sessionController: sessions, clock: () => now))),
-    ));
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light(),
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: WeeksTab(sessionController: sessions, clock: () => now),
+          ),
+        ),
+      ),
+    );
     await tester.pump();
   }
 
-  testWidgets('before any week is over it says what will appear, and asks for nothing', (tester) async {
-    await pumpTab(tester, await controller([entry(DateTime(2026, 3, 17), 'Steady')])); // this week only
-    expect(find.text('Your first week shows here'), findsOneWidget);
+  testWidgets('with no entries yet shows a calm empty state', (tester) async {
+    await pumpTab(tester, await controller(const []));
+    expect(find.text('Your mood graph grows here'), findsOneWidget);
   });
 
-  testWidgets('shows the bigger picture and a card for each finished week, newest first', (tester) async {
+  testWidgets('shows current growing week right away with graphical cards', (
+    tester,
+  ) async {
+    final sessions = await controller([
+      entry(DateTime(2026, 3, 17, 9), 'Steady', text: 'Calm morning start.'),
+      correctedEntry(
+        DateTime(2026, 3, 17, 20),
+        engineReadingMood: 'tense or upset',
+        correctedMood: 'Tender',
+        text: 'Mostly tired after a long day.',
+      ),
+    ]);
+    await pumpTab(tester, sessions);
+
+    expect(find.byKey(const ValueKey('weeks-hero-card')), findsOneWidget);
+    expect(find.text('THIS WEEK'), findsOneWidget);
+    expect(find.text('GROWING'), findsOneWidget);
+    expect(find.byKey(const ValueKey('weeks-mood-graph-canvas')), findsOneWidget);
+
+    // Inspector pre-selects the corrected entry and shows both engine & user mood
+    expect(find.text('Engine read'), findsOneWidget);
+    expect(find.text('You set'), findsOneWidget);
+    expect(find.text('Corrections (1)'), findsOneWidget);
+
+    // Multi-entry day switcher pills are visible for Tuesday's 2 entries
+    expect(find.textContaining('2 entries'), findsOneWidget);
+
+    // Graphical At-a-Glance cards are present
+    expect(find.byKey(const ValueKey('weeks-emotion-mix')), findsOneWidget);
+    expect(find.byKey(const ValueKey('weeks-things-tried')), findsOneWidget);
+    expect(find.byKey(const ValueKey('weeks-phone-goals')), findsOneWidget);
+    expect(find.byKey(const ValueKey('weeks-checkin-rhythm')), findsOneWidget);
+  });
+
+  testWidgets('navigates between weeks, ranges, mood filter, and entry steppers', (
+    tester,
+  ) async {
     final sessions = await controller([
       entry(DateTime(2026, 3, 3, 9), 'Steady'),
       entry(DateTime(2026, 3, 4, 9), 'Bright'),
       entry(DateTime(2026, 3, 10, 9), 'Steady'),
+      entry(DateTime(2026, 3, 10, 14), 'Steady'),
+      entry(DateTime(2026, 3, 10, 19), 'Steady'),
     ]);
     await pumpTab(tester, sessions);
-    expect(find.byKey(const ValueKey('weeks-overall')), findsOneWidget);
-    final overview = find.byKey(const ValueKey('weeks-overall'));
-    expect(find.descendant(of: overview, matching: find.text('2')), findsOneWidget);
-    expect(find.descendant(of: overview, matching: find.text('3')), findsOneWidget);
-    expect(find.text('Weeks with entries'), findsOneWidget);
-    expect(find.text('9 to 15 Mar'), findsOneWidget);
-    expect(find.text('2 to 8 Mar'), findsOneWidget);
-    expect(tester.getTopLeft(find.byKey(const ValueKey('week-2026-03-09'))).dy,
-        lessThan(tester.getTopLeft(find.byKey(const ValueKey('week-2026-03-02'))).dy));
+
+    // Defaults to newest week (9–15 Mar) with 3 entries
+    expect(find.text('9–15 Mar'), findsOneWidget);
+    expect(find.text('3/3'), findsOneWidget);
+
+    // Step backward through entries using the inline ‹ stepper
+    await tester.tap(find.byKey(const ValueKey('weeks-entry-prev')));
+    await tester.pump();
+    expect(find.text('2/3'), findsOneWidget);
+
+    // Tap previous week arrow -> jumps to 2–8 Mar
+    await tester.tap(find.byKey(const ValueKey('weeks-prev-period')));
+    await tester.pump();
+    expect(find.text('2–8 Mar'), findsOneWidget);
+
+    // Switch to Growing (All) range
+    await tester.tap(find.byKey(const ValueKey('weeks-range-all')));
+    await tester.pump();
+    expect(find.text('GROWING JOURNEY'), findsOneWidget);
+    expect(find.text('2 weeks of entries'), findsOneWidget);
+
+    // Tap mood rail to filter and clear filter
+    await tester.tap(find.byKey(const ValueKey('mood-rail-Bright')));
+    await tester.pump();
+    expect(find.byKey(const ValueKey('weeks-clear-mood-filter')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('weeks-clear-mood-filter')));
+    await tester.pump();
+    expect(find.byKey(const ValueKey('weeks-clear-mood-filter')), findsNothing);
   });
 
   testWidgets('is a tab on the Insights page', (tester) async {
-    final sessions = await controller([entry(DateTime(2026, 3, 3, 9), 'Steady')]);
-    await tester.pumpWidget(MaterialApp(theme: AppTheme.light(), home: InsightsPage(sessionController: sessions, clock: () => now)));
+    final sessions = await controller([
+      entry(DateTime(2026, 3, 3, 9), 'Steady'),
+    ]);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light(),
+        home: InsightsPage(sessionController: sessions, clock: () => now),
+      ),
+    );
     await tester.pump();
     await tester.tap(find.byKey(const ValueKey('insights-section-switcher')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('insights-tab-weeks')));
     await tester.pumpAndSettle();
-    expect(find.text('THE BIGGER PICTURE'), findsOneWidget);
+    expect(find.byKey(const ValueKey('weeks-hero-card')), findsOneWidget);
+    expect(find.text('MOOD GRAPH'), findsOneWidget);
   });
 }

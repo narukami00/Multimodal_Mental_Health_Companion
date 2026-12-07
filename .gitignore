@@ -29,6 +29,7 @@ android/**/GeneratedPluginRegistrant.java
 .env.*
 !.env.example
 firebase_options.dart
+mobile_application/android/app/google-services.json
 
 # Test and tool output
 *.log
