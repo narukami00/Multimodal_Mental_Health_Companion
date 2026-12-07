@@ -6,8 +6,45 @@
     activeLog: "companion",
     guideAudience: "personal",
     configDirty: false,
+    pendingRestart: new Set(),
+    modalTargets: [],
     lastQrUrl: "",
     ws: null,
+  };
+
+  // Map each config key to the service(s) that must restart when that key changes.
+  // Keys omitted from this map (like organization_name or deployment_mode) apply live with zero restart!
+  const RESTART_IMPACT = {
+    emotion_enabled: ["emotion", "companion"],
+    emotion_face_enabled: ["emotion", "companion"],
+    emotion_port: ["emotion", "companion"],
+    emotion_python: ["emotion"],
+    emotion_models_dir: ["emotion"],
+    llm_use_llamacpp: ["llm", "companion"],
+    llm_model_file: ["llm"],
+    llama_server_exe: ["llm"],
+    llama_ngl: ["llm"],
+    llama_ctx: ["llm"],
+    llm_port: ["llm", "companion"],
+    llm_fallback_hf_model: ["companion"],
+    stt_model: ["companion"],
+    tts_engine: ["companion"],
+    tts_local_only: ["companion"],
+    tts_threads: ["companion"],
+    kokoro_dir: ["companion"],
+    phone_stt_dir: ["companion"],
+    phone_face_dir: ["companion"],
+    auth_mode: ["companion"],
+    firebase_project_id: ["companion"],
+    firebase_emulator_host: ["companion"],
+    companion_port: ["companion"],
+    cors_origins: ["companion"],
+  };
+
+  const SERVICE_LABELS = {
+    emotion: "Emotion Engine",
+    llm: "Language Model (llama.cpp)",
+    companion: "Companion Server",
   };
 
   const $ = (sel) => document.querySelector(sel);
@@ -249,6 +286,9 @@
       pills.push(`<span class="pill">TTS: ${esc(h.tts_engine || cfg.tts_engine || "auto")}</span>`);
       if (h.llm_model) pills.push(`<span class="pill ok">LLM: ${esc(h.llm_model)}</span>`);
     }
+    if (state.pendingRestart.has(name) && (svc.status === "running" || svc.status === "external" || svc.status === "starting")) {
+      pills.unshift(`<span class="pill warn">Restart needed to apply config</span>`);
+    }
     metaEl.innerHTML = pills.join("");
   }
 
@@ -465,6 +505,9 @@
       btn.disabled = true;
       try {
         const res = await api(`/api/services/${svc}/${act}`, { method: "POST" });
+        if (res.ok !== false && (act === "restart" || act === "stop")) {
+          state.pendingRestart.delete(svc);
+        }
         toast(res.message || `${svc} ${act} requested`, res.ok === false);
         await pollOnce();
         await refreshLogs();
@@ -565,29 +608,112 @@
     state.configDirty = true;
   });
 
+  function closeRestartModal() {
+    $("#restart-modal").classList.remove("open");
+    state.modalTargets = [];
+  }
+
+  function openRestartModal(targets, hasExternal) {
+    state.modalTargets = targets;
+    $("#restart-modal-services").innerHTML = targets
+      .map((name) => `<span class="pill coral">${esc(SERVICE_LABELS[name] || name)}</span>`)
+      .join("");
+    $("#restart-modal-body").textContent = hasExternal
+      ? "Your configuration has been saved. One or more affected engines were started outside this Control Panel — restart managed engines below and manually restart external ones."
+      : "Your configuration has been saved. Because you changed model or engine settings while services are running, the engine(s) below need a restart to apply your changes:";
+    $("#restart-modal").classList.add("open");
+  }
+
+  $("#btn-modal-later").addEventListener("click", () => {
+    state.modalTargets.forEach((s) => state.pendingRestart.add(s));
+    closeRestartModal();
+    toast("Saved! Affected service cards are marked 'Restart needed'.");
+    if (state.snapshot) renderSnapshot(state.snapshot);
+  });
+
+  $("#btn-modal-restart").addEventListener("click", async () => {
+    const targets = [...state.modalTargets];
+    const btn = $("#btn-modal-restart");
+    btn.disabled = true;
+    try {
+      const restarted = [];
+      const warnings = [];
+      for (const name of targets) {
+        const res = await api(`/api/services/${name}/restart`, { method: "POST" });
+        if (res.ok) {
+          state.pendingRestart.delete(name);
+          restarted.push(SERVICE_LABELS[name] || name);
+        } else {
+          warnings.push(res.message || `${name} could not restart`);
+        }
+      }
+      closeRestartModal();
+      if (warnings.length) {
+        toast(warnings[0], true);
+      } else {
+        toast(`Restarting: ${restarted.join(", ")}`);
+      }
+      await pollOnce();
+      await refreshLogs();
+    } catch (e) {
+      toast(e.message, true);
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  $("#restart-modal").addEventListener("click", (ev) => {
+    if (ev.target === $("#restart-modal")) {
+      state.modalTargets.forEach((s) => state.pendingRestart.add(s));
+      closeRestartModal();
+      if (state.snapshot) renderSnapshot(state.snapshot);
+    }
+  });
+
   $("#btn-save-cfg").addEventListener("click", async () => {
     const form = $("#config-form");
-    const payload = { _restart: ["emotion", "llm", "companion"] };
+    const prevCfg = state.snapshot?.config || {};
+    const svcs = state.snapshot?.services || {};
+    const payload = {};
+    const impacted = new Set();
+
     for (const el of form.elements) {
       if (!el.name) continue;
+      let val;
       if (el.type === "checkbox") {
-        payload[el.name] = el.checked;
+        val = el.checked;
       } else if (el.type === "number") {
-        payload[el.name] = Number(el.value);
+        val = Number(el.value);
       } else {
-        payload[el.name] = el.value;
+        val = el.value;
+      }
+      payload[el.name] = val;
+      if (prevCfg[el.name] !== val && RESTART_IMPACT[el.name]) {
+        RESTART_IMPACT[el.name].forEach((s) => impacted.add(s));
       }
     }
+
     try {
-      const res = await api("/api/config", { method: "PUT", body: JSON.stringify(payload) });
+      await api("/api/config", { method: "PUT", body: JSON.stringify(payload) });
       state.configDirty = false;
-      const restarted = Object.keys(res.restarted || {});
-      toast(
-        restarted.length
-          ? `Configuration saved & restarted: ${restarted.join(", ")}`
-          : "Configuration saved (takes effect next service start)."
-      );
       await pollOnce();
+
+      // Only prompt to restart services that are ACTUALLY currently running!
+      const runningImpacted = [...impacted].filter((name) => {
+        const st = svcs[name]?.status;
+        return st === "running" || st === "starting" || st === "external";
+      });
+
+      if (runningImpacted.length === 0) {
+        toast(
+          impacted.size > 0
+            ? "Configuration saved! Changes will apply when you start the server."
+            : "Configuration saved and applied live — no restart needed."
+        );
+      } else {
+        const hasExternal = runningImpacted.some((n) => svcs[n]?.external);
+        openRestartModal(runningImpacted, hasExternal);
+      }
     } catch (e) {
       toast(e.message, true);
     }

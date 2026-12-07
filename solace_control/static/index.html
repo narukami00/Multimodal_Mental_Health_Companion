@@ -345,7 +345,7 @@
           <div class="header-actions">
             <button class="btn btn-soft" id="btn-export-cfg">Export JSON</button>
             <button class="btn btn-soft" id="btn-reset-cfg">Auto-Detect Defaults</button>
-            <button class="btn btn-primary" id="btn-save-cfg">Save &amp; Apply Changes</button>
+            <button class="btn btn-primary" id="btn-save-cfg">Save Changes</button>
           </div>
         </div>
 
@@ -638,6 +638,25 @@ tailscale serve --bg 8000</div>
         </div>
       </section>
     </main>
+  </div>
+
+  <div class="modal-backdrop" id="restart-modal" role="dialog" aria-modal="true" aria-labelledby="restart-modal-title">
+    <div class="modal-card">
+      <div style="display:flex; align-items:center; gap:12px;">
+        <div class="service-icon amber">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+        </div>
+        <h2 class="modal-title" id="restart-modal-title">Restart Required to Apply Changes</h2>
+      </div>
+      <p class="modal-body" id="restart-modal-body">
+        Your configuration has been saved. Because you changed model or engine settings while services are running, the following engine(s) need to restart for the new settings to take effect:
+      </p>
+      <div class="modal-pills" id="restart-modal-services"></div>
+      <div class="modal-actions">
+        <button class="btn btn-soft" id="btn-modal-later">Save Only (Restart Later)</button>
+        <button class="btn btn-primary" id="btn-modal-restart">Restart Affected Now</button>
+      </div>
+    </div>
   </div>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
