@@ -578,66 +578,24 @@
         </div>
       </div>
 
-      <!-- Compact Live Host Readiness Strip -->
-      <div class="glass glass-pad" style="display:flex; flex-direction:column; gap:12px;">
-        <div style="display:flex; align-items:center; justify-content:space-between;">
+      <!-- Live Host Readiness Progress Panel -->
+      <div class="glass glass-pad" style="display:flex; flex-direction:column; gap:14px;">
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:12px;">
           <div class="group-title" style="margin:0;">Live Host Readiness</div>
           <span class="node-status-text ok" id="guide-ready-summary">Checking…</span>
+        </div>
+        <div class="readiness-bar-track">
+          <div class="readiness-bar-fill" id="guide-ready-bar" style="width:0%"></div>
         </div>
         <div class="checks-strip" id="setup-checks-grid"></div>
       </div>
 
-      <!-- Split Interactive Walkthrough + Live Mini Phone Preview -->
+      <!-- Split Interactive Walkthrough + Live Mini Phone Preview (dynamically tailored per mode) -->
       <div class="walkthrough-split">
-        <div class="step-nav-list" id="walkthrough-steps">
-          <button class="walk-step active" data-step="1">
-            <span class="walk-num">01</span>
-            <div>
-              <div class="walk-title">Verify Models &amp; Firebase ID</div>
-              <p class="walk-desc">Confirm your GGUF model, Kokoro voice, and Firebase Project ID in <strong>Configure</strong>.</p>
-            </div>
-            <span class="spec-k">SERVER</span>
-          </button>
-
-          <button class="walk-step" data-step="2">
-            <span class="walk-num">02</span>
-            <div>
-              <div class="walk-title">Connect PC &amp; Phone with Tailscale</div>
-              <p class="walk-desc">Install free <strong>Tailscale</strong> on your PC &amp; phone, sign in to the same account, and turn on HTTPS Certificates once in Tailscale Admin.</p>
-            </div>
-            <span class="spec-k">PRIVATE VPN</span>
-          </button>
-
-          <button class="walk-step" data-step="3">
-            <span class="walk-num">03</span>
-            <div>
-              <div class="walk-title">Wake Solace on the Core Screen</div>
-              <p class="walk-desc">Click <strong>Wake Solace</strong>. Watch the living Sol blob warm up and filaments light up green.</p>
-            </div>
-            <span class="spec-k">ENGINES</span>
-          </button>
-
-          <button class="walk-step" data-step="4">
-            <span class="walk-num">04</span>
-            <div>
-              <div class="walk-title">Scan QR or Paste Link in Solace</div>
-              <p class="walk-desc">Open Solace &rarr; Connection, tap <strong>Scan QR code</strong> (pointing at the Pairing tab) or <strong>Paste pairing link</strong> &rarr; <strong>Connect</strong>.</p>
-            </div>
-            <span class="spec-k">PHONE</span>
-          </button>
-
-          <button class="walk-step" data-step="5">
-            <span class="walk-num">05</span>
-            <div>
-              <div class="walk-title">Confirm Live Privacy &amp; Consent</div>
-              <p class="walk-desc">Toggle <em>Notice how I sound</em> or <em>Notice my face</em> on your phone and watch the 4-arc ring &amp; RAM flush update live.</p>
-            </div>
-            <span class="spec-k">VERIFY</span>
-          </button>
-        </div>
+        <div class="step-nav-list" id="walkthrough-steps"></div>
 
         <div class="glass phone-stage">
-          <div class="group-title" style="margin:0;" id="phone-preview-caption">STEP 01 · HOST &amp; AUTH CHECK</div>
+          <div class="group-title" style="margin:0;" id="phone-preview-caption">STEP 01</div>
           <div class="phone-bezel">
             <div class="phone-notch"></div>
             <div class="phone-screen" id="phone-screen"></div>

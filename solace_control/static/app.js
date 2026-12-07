@@ -191,33 +191,130 @@
   });
 
   /* -----------------------------------------------------------------------
-   * Interactive Mini Phone Preview (Guide Tab)
+   * Interactive Guide Walkthrough (Distinct Personal vs Organization flows)
    * --------------------------------------------------------------------- */
+  const GUIDE_FLOWS = {
+    personal: [
+      {
+        num: "01",
+        tag: "SINGLE-USER",
+        title: "Zero-Firebase Single-User Setup",
+        desc: "Fresh installs default to Single-User Personal mode with an auto-generated 256-bit QR key. Drop any GGUF model or Kokoro voice folder in Configure whenever you want.",
+        caption: "STEP 01 · SINGLE-USER HOST",
+      },
+      {
+        num: "02",
+        tag: "PRIVATE VPN",
+        title: "Connect PC & Phone with Tailscale",
+        desc: "Install free Tailscale on this PC and your phone, sign in to the same account, and turn on MagicDNS & HTTPS Certificates once in Tailscale Admin.",
+        caption: "STEP 02 · TAILSCALE HTTPS",
+      },
+      {
+        num: "03",
+        tag: "ENGINES",
+        title: "Wake Solace on the Core Screen",
+        desc: "Click Wake Solace. Your local engines warm up and Tailscale automatically links encrypted HTTPS to your server.",
+        caption: "STEP 03 · WAKE SOLACE",
+      },
+      {
+        num: "04",
+        tag: "SCAN QR",
+        title: "Scan the QR Code in Solace",
+        desc: "Open Solace → Chat → Connection → Scan QR and point at the Pairing tab. Pairs your address and private 256-bit key in one scan.",
+        caption: "STEP 04 · QR PAIRING",
+      },
+      {
+        num: "05",
+        tag: "PRIVACY",
+        title: "Verify Live Privacy & RAM Flushes",
+        desc: "Toggle Notice how I sound or Notice my face on your phone and watch the 4-arc Consent Ring & RAM flush update in real time.",
+        caption: "STEP 05 · LIVE PRIVACY",
+      },
+    ],
+    organization: [
+      {
+        num: "01",
+        tag: "FIREBASE",
+        title: "Set Up Firebase Auth (Multi-User)",
+        desc: "Register com.sysmentalhealth.solace_mobile in Firebase, enable Email/Password + Google Sign-In, add Android SHA-1 & SHA-256 signing fingerprints, place google-services.json in android/app/, and select Multi-User (Firebase Auth) in Configure.",
+        caption: "STEP 01 · FIREBASE CONSOLE",
+      },
+      {
+        num: "02",
+        tag: "NETWORK",
+        title: "Expose Server via Tailscale ACLs or Org TLS",
+        desc: "Share only this workstation node to group members via Tailscale ACLs (with HTTPS Certificates enabled), or front port 8000 with your organization's HTTPS reverse proxy.",
+        caption: "STEP 02 · GROUP ACCESS",
+      },
+      {
+        num: "03",
+        tag: "CAPACITY",
+        title: "Tune Shared GPU & Models, Then Wake Solace",
+        desc: "Choose your shared GGUF weights and GPU layers (-ngl) in Configure (toggle Server Face off if VRAM is tight), then click Wake Solace.",
+        caption: "STEP 03 · SHARED HOST",
+      },
+      {
+        num: "04",
+        tag: "ONBOARD",
+        title: "Share the Pairing QR with Group Members",
+        desc: "Each member installs Solace, signs in with their own Firebase account, and scans the Pairing QR. Journals & history stay strictly on each person's phone.",
+        caption: "STEP 04 · MEMBER SIGN-IN",
+      },
+      {
+        num: "05",
+        tag: "AUDIT",
+        title: "Monitor Consent Live Without Seeing User Data",
+        desc: "Use the Privacy tab to audit anonymized session consent flags (#xxxx) and RAM flushes — user transcripts, messages, and identities never appear here.",
+        caption: "STEP 05 · ZERO-PII AUDIT",
+      },
+    ],
+  };
+
+  function renderGuideSteps() {
+    const steps = GUIDE_FLOWS[state.guideAudience] || GUIDE_FLOWS.personal;
+    const list = $("#walkthrough-steps");
+    list.innerHTML = steps
+      .map(
+        (s, idx) => `
+        <button class="walk-step ${state.guideStep === idx + 1 ? "active" : ""}" data-step="${idx + 1}">
+          <span class="walk-num">${s.num}</span>
+          <div>
+            <div class="walk-title">${esc(s.title)}</div>
+            <p class="walk-desc">${esc(s.desc)}</p>
+          </div>
+          <span class="spec-k">${s.tag}</span>
+        </button>`
+      )
+      .join("");
+    list.querySelectorAll(".walk-step").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.guideStep = Number(btn.dataset.step);
+        renderGuideSteps();
+        renderPhonePreview();
+      });
+    });
+  }
+
   function renderPhonePreview() {
     const step = state.guideStep;
+    const isOrg = state.guideAudience === "organization";
+    const steps = GUIDE_FLOWS[state.guideAudience] || GUIDE_FLOWS.personal;
     const tsUrl = state.snapshot?.network?.tailscale?.https_url || "https://your-pc.tailnet.ts.net";
-    const captions = {
-      1: "STEP 01 · HOST & AUTH CHECK",
-      2: "STEP 02 · TAILSCALE HTTPS (PORT 443)",
-      3: "STEP 03 · WAKE SOLACE ENGINES",
-      4: "STEP 04 · SOLACE CONNECTION SHEET",
-      5: "STEP 05 · LIVE PRIVACY VERIFICATION",
-    };
-    $("#phone-preview-caption").textContent = captions[step] || "";
+    $("#phone-preview-caption").textContent = (steps[step - 1] && steps[step - 1].caption) || "";
 
-    const screens = {
+    const personalScreens = {
       1: `
-        <div style="font-weight:800; font-size:13px;">Ready on Host PC</div>
+        <div style="font-weight:800; font-size:13px;">Single-User Ready</div>
         <div class="phone-card">
-          <div style="font-weight:800; margin-bottom:4px;">Auto-Detected Stack</div>
+          <div style="font-weight:800; margin-bottom:4px;">No Firebase Needed</div>
           <div style="color:#6f614e; line-height:1.5;">
-            ✓ Local LLM (GGUF or fallback)<br/>
-            ✓ Whisper STT + Kokoro Voice<br/>
-            ✓ Firebase Project ID linked
+            ✓ 256-bit QR Pairing Key<br/>
+            ✓ Auto-detected Local LLM<br/>
+            ✓ Whisper STT + Local TTS
           </div>
         </div>
-        <div class="phone-card" style="background:#f7f2e7;">
-          <div style="font-size:11px; color:#6f614e;">Fresh machine? Open <strong>Configure</strong> to select your own model folder or Firebase Project ID.</div>
+        <div class="phone-card" style="background:#f7f2e7; font-size:11px; color:#6f614e;">
+          Want to swap GGUF weights or Kokoro voices? Pick them in <strong>Configure</strong>.
         </div>
         <div style="margin-top:auto;">
           <button class="phone-btn" data-jump="config">Open Configure &rarr;</button>
@@ -229,13 +326,12 @@
           <span style="font-size:11px; font-weight:800; color:#2f8f6f;">● Active</span>
         </div>
         <div class="phone-card">
-          <div style="font-weight:800;">Private HTTPS Tunnel</div>
-          <div style="font-family:var(--font-mono); font-size:10px; color:#6f614e; margin-top:4px; word-break:break-all;">${esc(tsUrl)}</div>
-          <div style="font-size:10.5px; color:#2f8f6f; font-weight:700; margin-top:6px;">TLS Port 443 &rarr; 127.0.0.1:8000</div>
+          <div style="font-weight:800;">Private HTTPS Link</div>
+          <div style="font-family:var(--font-mono); font-size:10px; color:#6f614e; margin-top:4px; overflow-wrap:anywhere;">${esc(tsUrl)}</div>
+          <div style="font-size:10.5px; color:#2f8f6f; font-weight:700; margin-top:6px;">Encrypted end-to-end</div>
         </div>
         <div class="phone-card" style="background:#f7f2e7; font-size:11px; color:#6f614e;">
-          1. Enable <strong>MagicDNS</strong> &amp; <strong>HTTPS Certificates</strong> in Tailscale Admin.<br/>
-          2. Click <strong>Enable Tailscale HTTPS</strong> in Pairing.
+          Enable <strong>MagicDNS</strong> &amp; <strong>HTTPS Certificates</strong> once in Tailscale Admin.
         </div>
         <div style="margin-top:auto;">
           <button class="phone-btn" data-jump="pairing">Open Pairing &rarr;</button>
@@ -245,12 +341,12 @@
         <div style="text-align:center; padding-top:8px;">
           <div class="phone-pulse-ring"></div>
           <div style="font-weight:800; font-size:13.5px; margin-top:8px;">Sol is Waking Up</div>
-          <div style="font-size:11px; color:#6f614e; margin-top:2px;">All 3 local engines spinning up</div>
+          <div style="font-size:11px; color:#6f614e; margin-top:2px;">Local engines starting cleanly</div>
         </div>
         <div class="phone-card" style="display:flex; flex-direction:column; gap:5px; font-family:var(--font-mono); font-size:10.5px;">
-          <div><span style="color:#2f8f6f;">●</span> Companion :8000 · Ready</div>
-          <div><span style="color:#2f8f6f;">●</span> Language Model :8081 · Ready</div>
-          <div><span style="color:#2f8f6f;">●</span> Emotion Engine :8766 · Ready</div>
+          <div><span style="color:#2f8f6f;">●</span> Companion Gateway · Ready</div>
+          <div><span style="color:#2f8f6f;">●</span> Language Model · Ready</div>
+          <div><span style="color:#2f8f6f;">●</span> Tailscale HTTPS · Ready</div>
         </div>
         <div style="margin-top:auto;">
           <button class="phone-btn" data-jump="core">Go to Core &rarr;</button>
@@ -261,16 +357,15 @@
           <strong style="font-size:13px;">Connection</strong>
           <span style="font-size:10.5px; font-weight:800; color:#2f8f6f;">Live · 12 ms</span>
         </div>
-        <div class="phone-card">
-          <div style="font-weight:800; color:#b84b27;">◉ Tailscale HTTPS</div>
-          <div style="font-family:var(--font-mono); font-size:9.5px; color:#6f614e; margin-top:2px; word-break:break-all;">${esc(tsUrl)}</div>
-          <div style="font-size:10px; color:#6f614e; margin-top:3px;">Port <strong>443</strong> · Encrypted</div>
+        <div class="phone-card" style="text-align:center; background:#ffeae1; border-color:#ffcdb9; color:#a53c17; font-weight:800;">
+          Scan QR Code
         </div>
-        <div class="phone-card" style="text-align:center; background:#f7f2e7; font-weight:800; font-size:11px;">
-          📋 Paste pairing link from Server GUI
+        <div class="phone-card">
+          <div style="font-weight:800; color:#1f6951;">Single-User key saved</div>
+          <div style="font-family:var(--font-mono); font-size:9.5px; color:#6f614e; margin-top:3px; overflow-wrap:anywhere;">${esc(tsUrl)}</div>
         </div>
         <div style="margin-top:auto;">
-          <div class="phone-btn">Connect</div>
+          <div class="phone-btn">Connected</div>
         </div>
       `,
       5: `
@@ -289,34 +384,88 @@
       `,
     };
 
+    const orgScreens = {
+      1: `
+        <div style="font-weight:800; font-size:13px;">Firebase Checklist</div>
+        <div class="phone-card" style="line-height:1.55; color:#5a4d3d;">
+          <strong>1. Auth Providers:</strong><br/>
+          ✓ Email / Password enabled<br/>
+          ✓ Google Sign-In enabled<br/>
+          <strong>2. Android App Setup:</strong><br/>
+          ✓ Package <code style="font-size:9.5px;">com.sysmentalhealth.solace_mobile</code><br/>
+          ✓ SHA-1 &amp; SHA-256 added<br/>
+          ✓ <code style="font-size:9.5px;">google-services.json</code> placed
+        </div>
+        <div style="margin-top:auto;">
+          <button class="phone-btn" data-jump="config">Select Firebase Mode &rarr;</button>
+        </div>
+      `,
+      2: `
+        <div style="font-weight:800; font-size:13px;">Group Access Policy</div>
+        <div class="phone-card" style="line-height:1.5; color:#5a4d3d;">
+          Share only this server node via <strong>Tailscale ACLs</strong> or an internal HTTPS proxy on port 443.
+        </div>
+        <div class="phone-card" style="background:#f7f2e7; font-family:var(--font-mono); font-size:9.5px; overflow-wrap:anywhere;">
+          ${esc(tsUrl)}
+        </div>
+        <div style="margin-top:auto;">
+          <button class="phone-btn" data-jump="pairing">Open Pairing &rarr;</button>
+        </div>
+      `,
+      3: `
+        <div style="font-weight:800; font-size:13px;">Shared GPU Budget</div>
+        <div class="phone-card" style="line-height:1.55; color:#5a4d3d;">
+          • Turn off Server Face if VRAM &lt; 8 GB<br/>
+          • Export JSON config to replicate across clinic machines
+        </div>
+        <div style="margin-top:auto;">
+          <button class="phone-btn" data-jump="core">Go to Core &rarr;</button>
+        </div>
+      `,
+      4: `
+        <div style="font-weight:800; font-size:13px;">Member Onboarding</div>
+        <div class="phone-card" style="line-height:1.5; color:#5a4d3d;">
+          1. Member signs into Solace with their own Google or Email account.<br/>
+          2. Scans the shared Pairing QR.<br/>
+          3. Journals stay 100% private on their own phone.
+        </div>
+        <div style="margin-top:auto;">
+          <button class="phone-btn" data-jump="pairing">Show Shared QR &rarr;</button>
+        </div>
+      `,
+      5: `
+        <div style="font-weight:800; font-size:13px;">Zero-PII Clinic Audit</div>
+        <div class="phone-card" style="line-height:1.5; color:#5a4d3d;">
+          Admins see anonymized tags (<code style="font-size:10px;">#4f9c</code>) and consent toggles only &mdash; never user identities, chat text, or voice recordings.
+        </div>
+        <div style="margin-top:auto;">
+          <button class="phone-btn" data-jump="privacy">Open Live Privacy &rarr;</button>
+        </div>
+      `,
+    };
+
     const screen = $("#phone-screen");
-    screen.innerHTML = screens[step] || "";
+    screen.innerHTML = (isOrg ? orgScreens : personalScreens)[step] || "";
     screen.querySelectorAll("[data-jump]").forEach((btn) => {
       btn.addEventListener("click", () => switchTab(btn.dataset.jump));
     });
 
-    $("#guide-audience-tip").innerHTML =
-      state.guideAudience === "organization"
-        ? "<strong>Organization mode:</strong> Share this node via Tailscale ACLs and send members the Pairing QR. Every user keeps private on-device journals."
-        : "<strong>Personal mode:</strong> Everything stays on your PC. Next time, double-click <code>launch_solace_gui.bat</code> to launch directly in your browser.";
+    $("#guide-audience-tip").innerHTML = isOrg
+      ? "Each member signs in with their own account and controls their own privacy toggles."
+      : "Next time, double-click <code>launch_solace_gui.bat</code> to open directly in your browser.";
   }
-
-  $$("#walkthrough-steps .walk-step").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      state.guideStep = Number(btn.dataset.step);
-      $$("#walkthrough-steps .walk-step").forEach((b) => b.classList.toggle("active", b === btn));
-      renderPhonePreview();
-    });
-  });
 
   $$("#guide-mode-tabs .console-tab").forEach((chip) => {
     chip.addEventListener("click", () => {
       state.guideAudience = chip.dataset.audience;
+      state.guideStep = 1;
       $$("#guide-mode-tabs .console-tab").forEach((c) => c.classList.toggle("active", c === chip));
+      renderGuideSteps();
       renderPhonePreview();
     });
   });
 
+  renderGuideSteps();
   renderPhonePreview();
 
   /* -----------------------------------------------------------------------
@@ -617,20 +766,40 @@
         .join("");
     }
 
-    // Guide Live Checks
+    // Guide Live Readiness Panel (progress bar + clean rows with 1-click jump links)
+    const jumpMap = {
+      llm: ["config", "Configure →"],
+      emotion: ["config", "Configure →"],
+      voice: ["config", "Configure →"],
+      auth: ["config", "Configure →"],
+      tailscale_https: ["pairing", "Pairing →"],
+      companion: ["core", "Core →"],
+    };
+    const pctReady = checks.length ? Math.round((okChecks / checks.length) * 100) : 0;
     $("#guide-ready-summary").textContent = `${okChecks} / ${checks.length} READY`;
-    $("#setup-checks-grid").innerHTML = checks
-      .map(
-        (c) => `
-        <div class="check-tile ${c.ok ? "ok" : ""}">
-          <span class="check-icon">${c.ok ? "✓" : "!"}</span>
-          <div>
-            <div style="font-size:12.5px; font-weight:700;">${esc(c.title)}</div>
-            <div style="font-size:11px; color:var(--ink-muted); margin-top:2px;">${esc(c.detail)}</div>
-          </div>
-        </div>`
-      )
+    const readyBar = $("#guide-ready-bar");
+    if (readyBar) readyBar.style.width = `${pctReady}%`;
+
+    const checksGrid = $("#setup-checks-grid");
+    checksGrid.innerHTML = checks
+      .map((c) => {
+        const jump = !c.ok && jumpMap[c.id] ? jumpMap[c.id] : null;
+        return `
+          <div class="check-tile">
+            <div class="check-left">
+              <span class="led ${c.ok ? "ok" : "warn"}"></span>
+              <div class="check-body">
+                <div class="check-title">${esc(c.title)}</div>
+                <div class="check-detail" title="${esc(c.detail)}">${esc(c.detail)}</div>
+              </div>
+            </div>
+            ${jump ? `<button class="check-jump" data-jump-tab="${jump[0]}">${jump[1]}</button>` : ""}
+          </div>`;
+      })
       .join("");
+    checksGrid.querySelectorAll("[data-jump-tab]").forEach((btn) => {
+      btn.addEventListener("click", () => switchTab(btn.dataset.jumpTab));
+    });
 
     // Config Form
     if (!state.configDirty) populateConfigForm(cfg, snap.catalog || {});
