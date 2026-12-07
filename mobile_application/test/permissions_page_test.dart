@@ -97,12 +97,11 @@ void main() {
     );
   });
 
-  testWidgets('the camera is reported like the other permissions, and location is never asked', (tester) async {
+  testWidgets('the camera is reported like the other permissions, without a location row', (tester) async {
     await pumpPage(tester, camera: true);
     expect(find.text('Allowed'), findsOneWidget);
     expect(find.textContaining('Frames are read live and never saved'), findsOneWidget);
-    expect(find.byKey(const ValueKey('permission-location')), findsOneWidget);
-    expect(find.text('Never asked'), findsOneWidget);
+    expect(find.byKey(const ValueKey('permission-location')), findsNothing);
   });
 
   testWidgets('says plainly that the app cannot change these itself', (
@@ -143,22 +142,22 @@ void main() {
   ) async {
     await pumpPage(tester);
 
-    expect(find.text('WHAT LEAVES THIS DEVICE'), findsOneWidget);
+    expect(find.text('WHERE YOUR DATA GOES'), findsOneWidget);
     expect(
-      find.textContaining('encrypted on this device'),
+      find.textContaining('Encrypted on this device'),
       findsOneWidget,
     );
     // Audio genuinely leaves the device, so the page must not claim otherwise.
     expect(
-      find.textContaining('send audio to your server'),
+      find.textContaining('Sends audio to your server'),
       findsOneWidget,
     );
     expect(
-      find.textContaining('sends text to your companion server'),
+      find.textContaining('Sends text to your companion server'),
       findsOneWidget,
     );
     expect(
-      find.textContaining('Local-only voice keeps speech'),
+      find.textContaining('Local-only voice skips third-party cloud TTS'),
       findsOneWidget,
     );
     // Live camera frames genuinely leave the device when face reading is on, so it says so too.
@@ -170,13 +169,13 @@ void main() {
   ) async {
     await pumpPage(tester);
 
-    expect(find.text('WHAT SOLACE DOES NOT COLLECT'), findsOneWidget);
+    expect(find.text('NEVER COLLECTED'), findsOneWidget);
     expect(
-      find.textContaining('Your location, contacts, messages or call history'),
+      find.textContaining('Location, contacts & call logs'),
       findsOneWidget,
     );
     expect(
-      find.textContaining('Advertising identifiers'),
+      find.textContaining('Ad IDs & third-party analytics'),
       findsOneWidget,
     );
   });

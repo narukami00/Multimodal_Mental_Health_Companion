@@ -189,8 +189,6 @@ class _PermissionsPageState extends State<PermissionsPage> {
                     granted: _camera,
                     onOpenSettings: _openSettings,
                   ),
-                  const SizedBox(height: 10),
-                  const _NeverAskedRow(),
                   if (widget.phonePatterns != null) ...[
                     const SizedBox(height: 10),
                     PhonePatternsCard(controller: widget.phonePatterns!),
@@ -207,9 +205,7 @@ class _PermissionsPageState extends State<PermissionsPage> {
                   choice: widget.faceChoice ?? PhoneFace.choice,
                 ),
                 const KitLabel('WHERE YOUR DATA GOES'),
-                const _LeavesDevice(),
-                const SizedBox(height: 12),
-                const _NotCollected(),
+                const _DataFlowCard(),
                 const DataOwnershipSection(),
                 const SizedBox(height: 22),
                 const Text(
@@ -374,7 +370,7 @@ class _ConsentCard extends StatelessWidget {
                 Icons.graphic_eq_rounded,
                 const Color(0xFFD9674A),
                 'Notice how I sound',
-                'Voice and words, read in memory.',
+                'Reads voice & text for mood in memory. Off keeps journals local; chat still works.',
                 ConsentKey.emotionEstimate,
               ),
               const Divider(height: 8, color: kitLine),
@@ -382,7 +378,7 @@ class _ConsentCard extends StatelessWidget {
                 Icons.face_retouching_natural_rounded,
                 const Color(0xFF6E73C8),
                 'Notice my face',
-                'Only with the camera on, never saved. Also turns on "Notice how I sound".',
+                'Camera only when active, never saved. Also turns on "Notice how I sound".',
                 ConsentKey.faceFeatures,
               ),
               const Divider(height: 8, color: kitLine),
@@ -390,7 +386,7 @@ class _ConsentCard extends StatelessWidget {
                 Icons.person_outline_rounded,
                 const Color(0xFF4F8A52),
                 'Share a short profile with Sol',
-                'So replies can fit you.',
+                'Shares your brief profile and learned facts so replies fit you.',
                 ConsentKey.profileSnippet,
               ),
               const Divider(height: 8, color: kitLine),
@@ -398,7 +394,7 @@ class _ConsentCard extends StatelessWidget {
                 Icons.bookmark_border_rounded,
                 const Color(0xFFB57A12),
                 'Let Sol remember moments',
-                'Only the ones you chose to keep.',
+                'Shares only the kept moments you chose, when relevant to chat.',
                 ConsentKey.memoryMoments,
               ),
             ],
@@ -409,92 +405,115 @@ class _ConsentCard extends StatelessWidget {
   }
 }
 
-/// A tile for something Solace never asks for.
-class _NeverAskedRow extends StatelessWidget {
-  const _NeverAskedRow();
+/// Compact, scannable map of what stays on the phone, what reaches the server,
+/// and what Solace never collects.
+class _DataFlowCard extends StatelessWidget {
+  const _DataFlowCard();
 
   @override
   Widget build(BuildContext context) {
-    return const KitCard(
-      key: ValueKey('permission-location'),
-      padding: EdgeInsets.fromLTRB(16, 14, 16, 14),
-      child: Row(
-        children: [
-          IconTile(icon: Icons.location_off_outlined, color: Color(0xFF4F8A52)),
-          SizedBox(width: 14),
-          Expanded(
-            child: Text(
-              'Location',
-              style: TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w800,
-                color: kitInk,
-              ),
-            ),
-          ),
-          StatusPill('Never asked', color: Color(0xFF4F8A52)),
-        ],
-      ),
-    );
-  }
-}
-
-/// The honest half: what genuinely leaves the device, as a short list with a symbol on each line.
-class _LeavesDevice extends StatelessWidget {
-  const _LeavesDevice();
-
-  @override
-  Widget build(BuildContext context) {
-    return const KitCard(
-      key: ValueKey('leaves-device'),
+    return KitCard(
+      key: const ValueKey('leaves-device'),
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            'WHAT LEAVES THIS DEVICE',
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w800,
-              letterSpacing: 1.2,
-              color: Color(0xFFBCAC8E),
-            ),
-          ),
-          SizedBox(height: 12),
-          _FlowLine(
+          const _FlowLine(
             icon: Icons.smartphone_rounded,
             color: Color(0xFF4F8A52),
+            title: 'Journal & history',
             tag: 'STAYS',
-            text:
-                'Check-ins, journal, chat and mood history are encrypted on this device and left out of cloud backups.',
+            text: 'Encrypted on this device; left out of cloud backups.',
           ),
-          _FlowLine(
+          const Divider(height: 18, color: kitLine),
+          const _FlowLine(
             icon: Icons.chat_bubble_outline_rounded,
             color: Color(0xFFD98A12),
+            title: 'Online chat',
             tag: 'SENT',
             text:
-                'Online chat sends text to your companion server. Local-only voice keeps speech off third-party cloud TTS.',
+                'Sends text to your companion server. Local-only voice skips third-party cloud TTS.',
           ),
-          _FlowLine(
+          const Divider(height: 18, color: kitLine),
+          const _FlowLine(
             icon: Icons.mic_none_rounded,
             color: Color(0xFFD9674A),
+            title: 'Voice & calls',
             tag: 'SENT',
             text:
-                'Voice check-ins and calls send audio to your server, unless offline speech recognition is downloaded.',
+                'Sends audio to your server unless offline speech is downloaded.',
           ),
-          _FlowLine(
+          const Divider(height: 18, color: kitLine),
+          const _FlowLine(
             icon: Icons.videocam_outlined,
             color: Color(0xFF6E73C8),
+            title: 'Face reading',
             tag: 'LIVE',
             text:
-                'With face reading on, video calls and journals send live frames unless offline face reading is on. Nothing is saved on the server.',
+                'Sends live frames (or on-phone features) only while on; never saved.',
           ),
-          _FlowLine(
+          const Divider(height: 18, color: kitLine),
+          const _FlowLine(
             icon: Icons.groups_2_outlined,
             color: Color(0xFF4F8A52),
+            title: 'External sharing',
             tag: 'NEVER',
             text:
-                'Remote servers need HTTPS/WSS. Nothing is shared with anyone else; no clinician is connected.',
-            last: true,
+                'HTTPS/WSS only. Never shared with third parties or clinicians.',
+          ),
+          const SizedBox(height: 14),
+          Container(
+            key: const ValueKey('not-collected'),
+            width: double.infinity,
+            padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+            decoration: BoxDecoration(
+              color: const Color(0xFFEBF7EB),
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: const Color(0xFFD3E8D3)),
+            ),
+            child: const Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Icon(
+                      Icons.shield_outlined,
+                      size: 15,
+                      color: Color(0xFF3F823B),
+                    ),
+                    SizedBox(width: 6),
+                    Text(
+                      'NEVER COLLECTED',
+                      style: TextStyle(
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 1.1,
+                        color: Color(0xFF3F823B),
+                      ),
+                    ),
+                  ],
+                ),
+                SizedBox(height: 8),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    _NeverChip(
+                      icon: Icons.location_off_outlined,
+                      label: 'Location, contacts & call logs',
+                    ),
+                    _NeverChip(
+                      icon: Icons.visibility_off_outlined,
+                      label: 'App, message & notification contents',
+                    ),
+                    _NeverChip(
+                      icon: Icons.ads_click_outlined,
+                      label: 'Ad IDs & third-party analytics',
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
         ],
       ),
@@ -506,153 +525,89 @@ class _FlowLine extends StatelessWidget {
   const _FlowLine({
     required this.icon,
     required this.color,
+    required this.title,
     required this.tag,
     required this.text,
-    this.last = false,
   });
 
   final IconData icon;
   final Color color;
+  final String title;
   final String tag;
   final String text;
-  final bool last;
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: EdgeInsets.only(bottom: last ? 0 : 12),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          IconTile(icon: icon, color: color, size: 36),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  tag,
-                  style: TextStyle(
-                    fontSize: 10,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 1.2,
-                    color: color,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  text,
-                  style: const TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w600,
-                    height: 1.4,
-                    color: Color(0xFF6E5F4A),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// The other honest half: what we deliberately do not take.
-class _NotCollected extends StatelessWidget {
-  const _NotCollected();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      key: const ValueKey('not-collected'),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: const Color(0xFFEBF7EB),
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: const Color(0xFFD3E8D3)),
-      ),
-      child: const Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        IconTile(icon: icon, color: color, size: 36),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(Icons.shield_outlined, size: 17, color: Color(0xFF3F823B)),
-              SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  'WHAT SOLACE DOES NOT COLLECT',
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 1.1,
-                    color: Color(0xFF3F823B),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      title,
+                      style: const TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w800,
+                        color: kitInk,
+                      ),
+                    ),
                   ),
+                  const SizedBox(width: 8),
+                  StatusPill(tag, color: color),
+                ],
+              ),
+              const SizedBox(height: 3),
+              Text(
+                text,
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  height: 1.38,
+                  color: Color(0xFF6E5F4A),
                 ),
               ),
             ],
           ),
-          SizedBox(height: 12),
-          _NotLine(
-            icon: Icons.location_off_outlined,
-            text: 'Your location, contacts, messages or call history',
-          ),
-          _NotLine(
-            icon: Icons.visibility_off_outlined,
-            text:
-                'Inside any app, message or notification, even with phone patterns on',
-          ),
-          _NotLine(
-            icon: Icons.ads_click_outlined,
-            text: 'Advertising identifiers or third-party analytics',
-          ),
-          SizedBox(height: 2),
-          Text(
-            'Off by design. Phone patterns (screen time, app kind) are off '
-            'unless you turn them on, and stay on this phone.',
-            style: TextStyle(
-              fontSize: 11.5,
-              fontWeight: FontWeight.w600,
-              height: 1.45,
-              color: Color(0xFF4F7A4B),
-            ),
-          ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
 
-class _NotLine extends StatelessWidget {
-  const _NotLine({required this.icon, required this.text});
+class _NeverChip extends StatelessWidget {
+  const _NeverChip({required this.icon, required this.label});
 
   final IconData icon;
-  final String text;
+  final String label;
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.78),
+        borderRadius: BorderRadius.circular(11),
+        border: Border.all(color: const Color(0xFFCDE3CD)),
+      ),
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
         children: [
-          SizedBox(
-            width: 24,
-            height: 30,
-            child: Center(child: Icon(icon, size: 20, color: const Color(0xFF3F823B))),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.only(top: 6),
-              child: Text(
-                text,
-                style: const TextStyle(
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w700,
-                  height: 1.35,
-                  color: Color(0xFF3F6B3C),
-                ),
+          Icon(icon, size: 14, color: const Color(0xFF3F823B)),
+          const SizedBox(width: 6),
+          Flexible(
+            child: Text(
+              label,
+              style: const TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w700,
+                color: Color(0xFF365E33),
               ),
             ),
           ),
