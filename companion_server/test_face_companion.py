@@ -162,3 +162,60 @@ async def test_face_read_client_is_fail_safe_and_uses_the_shared_breaker():
     assert await c.face_now("s") is None
     assert c.usable is False  # like the other estimate calls, two failures open the breaker
     await c.aclose()
+
+
+@pytest.mark.asyncio
+async def test_mid_session_face_or_emotion_revocation_flushes_ram_and_suppresses_inflight_face(monkeypatch):
+    import asyncio
+    monkeypatch.setattr(session_module, "FACE_SERVER_ENABLED", True)
+
+    class SlowFaceNow(LiveFace):
+        def __init__(self):
+            super().__init__()
+            self.started = asyncio.Event()
+            self.release = asyncio.Event()
+
+        async def face_now(self, session_id):
+            self.face_now_calls += 1
+            self.started.set()
+            await self.release.wait()
+            return self.face_now_value
+
+    async with Call(["unused"]) as call:
+        fake = with_emotion(call, SlowFaceNow())
+        await enable_face(call)
+        await call.session.video_frame(b"x" * 500)
+        await asyncio.wait_for(fake.started.wait(), timeout=2.0)
+
+        # Revoke face consent while face_now() is still in flight.
+        call.ws.put_json({"type": "session.configure", "emotion": {"enabled": True, "face_features": False}})
+        await call.until("session.ready", count=2)
+        await call.settle(0.1)
+        assert fake.resets == [call.session.session_id]
+
+        # Now release the in-flight face_now(); it MUST NOT emit emotion.face after revocation.
+        fake.release.set()
+        await call.settle(0.1)
+        assert call.ws.of("emotion.face") == []
+
+        # Also revoking emotion consent triggers another reset.
+        call.ws.put_json({"type": "session.configure", "emotion": {"enabled": False, "face_features": False}})
+        await call.until("session.ready", count=3)
+        await call.settle(0.1)
+        assert len(fake.resets) == 2
+
+
+@pytest.mark.asyncio
+async def test_ws_facts_extract_refuses_without_memory_consent():
+    async with Call(["unused"]) as call:
+        call.ws.put_json({"type": "session.configure", "mode": "text_chat"})
+        await call.until("session.ready")
+        call.ws.put_json({
+            "type": "facts.extract",
+            "request_id": "req-1",
+            "messages": [{"role": "user", "text": "My name is Alex and I study CS."}],
+        })
+        res = await call.until("facts.result")
+        assert res["request_id"] == "req-1"
+        assert res["facts"] == []
+        assert res["method"] == "no_consent"

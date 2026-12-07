@@ -402,8 +402,10 @@ class Session:
 
     async def _push_face(self) -> None:
         try:
+            if not self.face_allowed():
+                return
             face = await self.emotion.face_now(self.session_id)
-            if not face:
+            if not face or not self.face_allowed():
                 return
             await self._send({"type": "emotion.face", "face": {"lv": face.get("lv"), "la": face.get("la"), "l7": face.get("l7"),
                                                               "mood": face.get("mood")}})
@@ -436,7 +438,7 @@ class Session:
         except Exception as e:  # the client already swallows errors; this is belt and braces
             logger.warning(f"emotion cue failed: {e}")
             return ""
-        if not res or not res.get("decision"):
+        if not res or not res.get("decision") or not self._emotion_on():
             return ""
         cue = res.get("cue") or ""
         await self._send(self._emotion_update(turn_id, res, "voice" if use_audio else "text", cue))
@@ -465,12 +467,16 @@ class Session:
         self._spawn(self._send_face_only_turn(turn_id, face_window))
 
     async def _send_face_only_turn(self, turn_id: str, face_window: Tuple[float, float]) -> None:
+        if not (self._emotion_on() and self.face_allowed()):
+            return
         try:
-            res = await self.emotion.finalize(self.session_id, turn_id, "", use_audio=False, face_window=list(face_window))
+            res = await self.emotion.finalize(
+                self.session_id, turn_id, "", use_audio=False, face_window=list(face_window), use_face=True,
+            )
         except Exception as e:
             logger.warning(f"face-only reading failed: {e}")
             return
-        if not res or not res.get("decision"):
+        if not res or not res.get("decision") or not (self._emotion_on() and self.face_allowed()):
             return
         await self._send(self._emotion_update(turn_id, res, "face", ""))
 
@@ -651,6 +657,8 @@ class Session:
             "tts": self._tts_info(),
             "vad": self.vad_config,
         }
+        was_emotion = bool(self.config.get("emotion"))
+        was_face = self.face_allowed()
         emotion_opts = data.get("emotion")
         # Authoritative on every configure, like memory consent: a configure without the block revokes both.
         # The opt-in is the app's call; it takes effect only if the service is switched on server-side.
@@ -662,6 +670,11 @@ class Session:
             self.config["emotion_face"] = bool(emotion_opts.get("face_features")) and FACE_SERVER_ENABLED
             ready["emotion"] = {"enabled": self.config["emotion"], "server_enabled": self.emotion.enabled,
                                "face": self.face_allowed()}
+        if was_emotion and not self.config["emotion"]:
+            self._emotion_audio.clear()
+        if (was_emotion and not self.config["emotion"]) or (was_face and not self.face_allowed()):
+            # Revoking emotion or face consent mid-session immediately flushes buffered frames, vectors, and state.
+            self._spawn(self.emotion.reset(self.session_id))
         await self._send(ready)
 
     async def _h_ping(self, data: Dict[str, Any]) -> None:
@@ -685,6 +698,15 @@ class Session:
 
     async def _h_facts_extract(self, data: Dict[str, Any]) -> None:
         request_id = str(data.get("request_id", ""))[:64]
+        if not self.config.get("memory"):
+            await self._send({
+                "type": "facts.result",
+                "request_id": request_id,
+                "facts": [],
+                "identity_summary": "",
+                "method": "no_consent",
+            })
+            return
         turns = sanitize_turns(data.get("messages"), max_turns=24)
         existing_raw = data.get("existing_facts")
         existing = (
