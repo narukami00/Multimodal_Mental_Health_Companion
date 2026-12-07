@@ -665,5 +665,26 @@ void main() {
       expect(find.text("Couldn't open the camera."), findsOneWidget);
       expect(find.text('VOICE ONLY · CAMERA OFF'), findsOneWidget);
     });
+
+    testWidgets('fails closed when CallPage.consent is unwired (never opens camera or shows face hint)', (
+      tester,
+    ) async {
+      await pumpWith(tester, _FakeVideo());
+      CallPage.consent = null;
+
+      await tester.tap(find.byIcon(Icons.videocam_outlined).last);
+      await tester.pump(const Duration(milliseconds: 500));
+
+      expect(video.starts, 0);
+      expect(find.text('VOICE ONLY · CAMERA OFF'), findsOneWidget);
+      ws.serverFace(const {
+        'lv': {'negative': 0.7, 'neutral': 0.2, 'positive': 0.1},
+        'la': {'low': 0.6, 'mid': 0.3, 'high': 0.1},
+        'l7': {'sad': 0.5, 'neutral': 0.5},
+        'mood': 'tired or low',
+      });
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.byKey(const ValueKey('face-hint')), findsNothing);
+    });
   });
 }

@@ -916,7 +916,7 @@ class _CallPageState extends State<CallPage> with WidgetsBindingObserver {
   /// The camera is a separate, explicit yes. Asked once here; the same switch lives in "What Sol remembers".
   Future<bool> _ensureFaceConsent() async {
     final consent = CallPage.consent;
-    if (consent == null) return true;
+    if (consent == null) return false;
     return askFaceConsent(context, consent);
   }
 
@@ -1327,7 +1327,7 @@ class _CallPageState extends State<CallPage> with WidgetsBindingObserver {
             face: _face,
             consented:
                 _camera &&
-                (CallPage.consent?.isGranted(ConsentKey.faceFeatures) ?? true),
+                (CallPage.consent?.isGranted(ConsentKey.faceFeatures) ?? false),
           ),
         ),
       ],
