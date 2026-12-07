@@ -21,8 +21,11 @@ import '../../core/widgets/page_back_button.dart';
 import '../../services/companion_websocket_service.dart';
 import '../../services/journal_analysis_client.dart';
 import '../../services/pcm_audio_recorder_service.dart';
+import '../../services/phone_speech.dart';
+import '../../services/phone_transcriber.dart';
 import '../../services/tts_playback_service.dart';
 import '../call/call_page.dart';
+import '../profile/permissions_page.dart';
 import '../profile/profile_controller.dart';
 import '../safety/safety_controller.dart';
 import '../safety/support_resources_page.dart';
@@ -48,6 +51,7 @@ class ChatPage extends StatefulWidget {
     this.customStarters,
     this.initialDraft,
     this.seedContext,
+    this.transcriberFor,
     super.key,
   });
 
@@ -68,6 +72,9 @@ class ChatPage extends StatefulWidget {
 
   /// Optional one-turn handoff context sent on `session.configure` (e.g. from Home check-in or Insights).
   final String? seedContext;
+
+  /// Injectable (tests): returns the on-device speech transcriber when installed.
+  final Future<PhoneTranscriber?> Function()? transcriberFor;
 
   /// The moments the person chose to keep, shown on the conversation breakdown. Set once in main.dart.
   static List<MemoryMoment> Function()? keptMoments;
@@ -235,6 +242,8 @@ class _ChatPageState extends State<ChatPage> {
   StreamSubscription<Map<String, dynamic>>? _wsTranscriptFailedSub;
 
   final List<Uint8List> _recordedAudioChunks = [];
+  bool _localOnlyVoiceRecording = false;
+  PhoneTranscriber? _activeLocalTranscriber;
   double _currentAmplitude = 0.0;
   String? _activeAudioTurnId;
   Offset? _pointerDownPos;
@@ -821,7 +830,174 @@ class _ChatPageState extends State<ChatPage> {
     super.dispose();
   }
 
+  Future<void> _showOfflineSpeechPrompt() async {
+    if (!mounted) return;
+    final openPerms = await showModalBottomSheet<bool>(
+      context: context,
+      backgroundColor: const Color(0xFFFFFDF8),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          key: const ValueKey('offline-speech-required-sheet'),
+          padding: const EdgeInsets.fromLTRB(22, 18, 22, 22),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text(
+                'Keep your voice on this phone',
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w800,
+                  color: Color(0xFF2B2118),
+                ),
+              ),
+              const SizedBox(height: 10),
+              const Text(
+                'Notice how I sound is off, so raw audio is not sent to your server. '
+                'Download the offline speech model to use voice messages privately on this phone, '
+                'or turn on "Notice how I sound" in Permissions & privacy.',
+                style: TextStyle(
+                  fontSize: 13.5,
+                  height: 1.45,
+                  fontWeight: FontWeight.w600,
+                  color: Color(0xFF6B5B4A),
+                ),
+              ),
+              const SizedBox(height: 18),
+              FilledButton(
+                key: const ValueKey('offline-speech-open-perms'),
+                onPressed: () => Navigator.of(ctx).pop(true),
+                style: FilledButton.styleFrom(
+                  backgroundColor: const Color(0xFFE09F24),
+                  foregroundColor: const Color(0xFF2B2118),
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                ),
+                child: const Text(
+                  'Download offline speech model',
+                  style: TextStyle(fontWeight: FontWeight.w800),
+                ),
+              ),
+              const SizedBox(height: 8),
+              TextButton(
+                key: const ValueKey('offline-speech-cancel'),
+                onPressed: () => Navigator.of(ctx).pop(false),
+                child: const Text(
+                  'Not now',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFF7B6A55),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (openPerms == true && mounted) {
+      await Navigator.of(
+        context,
+      ).push(MaterialPageRoute<void>(builder: (_) => const PermissionsPage()));
+    }
+  }
+
+  Future<bool> _confirmCallWhenVoiceReadingOff() async {
+    if (CompanionWebSocketService.emotionProvider?.call() != false) return true;
+    if (!mounted) return false;
+    final proceed = await showModalBottomSheet<bool>(
+      context: context,
+      backgroundColor: const Color(0xFFFFFDF8),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          key: const ValueKey('call-audio-notice-sheet'),
+          padding: const EdgeInsets.fromLTRB(22, 18, 22, 22),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text(
+                'Live call streams audio to your server',
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w800,
+                  color: Color(0xFF2B2118),
+                ),
+              ),
+              const SizedBox(height: 10),
+              const Text(
+                'Notice how I sound is off, so emotion analysis is strictly turned off. '
+                'Live calls still send audio to your server for speech-to-text only '
+                '(offline speech works in Chat voice messages and Journals). '
+                'Do you still want to continue?',
+                style: TextStyle(
+                  fontSize: 13.5,
+                  height: 1.45,
+                  fontWeight: FontWeight.w600,
+                  color: Color(0xFF6B5B4A),
+                ),
+              ),
+              const SizedBox(height: 18),
+              FilledButton(
+                key: const ValueKey('call-audio-continue'),
+                onPressed: () => Navigator.of(ctx).pop(true),
+                style: FilledButton.styleFrom(
+                  backgroundColor: const Color(0xFFE09F24),
+                  foregroundColor: const Color(0xFF2B2118),
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                ),
+                child: const Text(
+                  'Continue without emotion reading',
+                  style: TextStyle(fontWeight: FontWeight.w800),
+                ),
+              ),
+              const SizedBox(height: 8),
+              TextButton(
+                key: const ValueKey('call-audio-cancel'),
+                onPressed: () => Navigator.of(ctx).pop(false),
+                child: const Text(
+                  'Cancel',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFF7B6A55),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    return proceed == true;
+  }
+
   Future<void> _startRecording() async {
+    final allowServerAudio =
+        CompanionWebSocketService.emotionProvider?.call() ?? false;
+    PhoneTranscriber? localTranscriber;
+    if (!allowServerAudio) {
+      localTranscriber =
+          await (widget.transcriberFor ?? PhoneSpeech.transcriber)();
+      if (!mounted) return;
+      if (localTranscriber == null) {
+        await _showOfflineSpeechPrompt();
+        return;
+      }
+    }
+
+    _localOnlyVoiceRecording = !allowServerAudio;
+    _activeLocalTranscriber = localTranscriber;
     _recordingTimer?.cancel();
     final turnId =
         'turn_${DateTime.now().millisecondsSinceEpoch.toRadixString(16)}';
@@ -862,7 +1038,8 @@ class _ChatPageState extends State<ChatPage> {
       return;
     }
 
-    if (_wsStatus == CompanionConnectionStatus.connected) {
+    if (!_localOnlyVoiceRecording &&
+        _wsStatus == CompanionConnectionStatus.connected) {
       _wsService.sendAudioStart(
         turnId: turnId,
         sampleRate: 16000,
@@ -874,7 +1051,8 @@ class _ChatPageState extends State<ChatPage> {
     _audioFrameSub = _audioRecorder.audioStream.listen((chunk) {
       if (!_isRecording) return;
       _recordedAudioChunks.add(chunk);
-      if (_wsStatus == CompanionConnectionStatus.connected) {
+      if (!_localOnlyVoiceRecording &&
+          _wsStatus == CompanionConnectionStatus.connected) {
         _wsService.sendAudioChunk(chunk);
       }
     });
@@ -882,14 +1060,20 @@ class _ChatPageState extends State<ChatPage> {
 
   Future<void> _cancelRecording() async {
     final turnId = _activeAudioTurnId;
+    final wasLocalOnly = _localOnlyVoiceRecording;
     _activeAudioTurnId = null;
+    _localOnlyVoiceRecording = false;
+    _activeLocalTranscriber = null;
     _recordedAudioChunks.clear();
     _recordingTimer?.cancel();
-    await _audioFrameSub?.cancel();
+    final sub = _audioFrameSub;
     _audioFrameSub = null;
+    if (sub != null) unawaited(sub.cancel());
     await _audioRecorder.cancelRecording();
 
-    if (turnId != null && _wsStatus == CompanionConnectionStatus.connected) {
+    if (!wasLocalOnly &&
+        turnId != null &&
+        _wsStatus == CompanionConnectionStatus.connected) {
       _wsService.sendAudioCancel(turnId: turnId);
     }
 
@@ -905,10 +1089,15 @@ class _ChatPageState extends State<ChatPage> {
 
   Future<void> _sendRecording() async {
     final turnId = _activeAudioTurnId;
+    final localOnly = _localOnlyVoiceRecording;
+    final localTranscriber = _activeLocalTranscriber;
     _activeAudioTurnId = null;
+    _localOnlyVoiceRecording = false;
+    _activeLocalTranscriber = null;
     _recordingTimer?.cancel();
-    await _audioFrameSub?.cancel();
+    final sub = _audioFrameSub;
     _audioFrameSub = null;
+    if (sub != null) unawaited(sub.cancel());
     await _audioRecorder.stopRecording();
 
     // Accumulate all recorded PCM chunks
@@ -918,6 +1107,34 @@ class _ChatPageState extends State<ChatPage> {
     }
     final allPcm = pcmBytes.toBytes();
     _recordedAudioChunks.clear();
+
+    if (localOnly) {
+      if (mounted) {
+        setState(() {
+          _isRecording = false;
+          _isLocked = false;
+          _dragOffset = 0.0;
+          _cancelTriggered = false;
+          _currentAmplitude = 0.0;
+        });
+      }
+      final spoken =
+          (await localTranscriber?.transcribe(allPcm))?.trim() ?? '';
+      if (!mounted) return;
+      if (spoken.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text("Couldn't make out any words. Try again."),
+            duration: Duration(seconds: 2),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+        return;
+      }
+      // Only the transcribed text is sent to the companion LLM; raw audio stays on this phone.
+      await _send(spoken);
+      return;
+    }
 
     String? localAudioPath;
     List<double>? waveform;
@@ -1391,7 +1608,9 @@ class _ChatPageState extends State<ChatPage> {
             child: InkWell(
               key: const ValueKey('chat-call'),
               borderRadius: BorderRadius.circular(999),
-              onTap: () {
+              onTap: () async {
+                if (!await _confirmCallWhenVoiceReadingOff()) return;
+                if (!mounted) return;
                 setState(() => _callActive = true);
                 Navigator.of(context)
                     .push(
@@ -1633,6 +1852,10 @@ class _ChatPageState extends State<ChatPage> {
               },
               onPointerUp: (e) {
                 if (_pointerDownPos == null) return;
+                if (!_isRecording) {
+                  _pointerDownPos = null;
+                  return;
+                }
                 final held = DateTime.now().difference(_pointerDownTime!);
                 if (_cancelTriggered) {
                   _cancelRecording();
@@ -1647,6 +1870,10 @@ class _ChatPageState extends State<ChatPage> {
                 _pointerDownPos = null;
               },
               onPointerCancel: (e) {
+                if (!_isRecording) {
+                  _pointerDownPos = null;
+                  return;
+                }
                 if (_cancelTriggered) {
                   _cancelRecording();
                 } else if (!_isLocked) {
@@ -1764,9 +1991,9 @@ class _ChatPageState extends State<ChatPage> {
               minimumSize: const Size(38, 38),
             ),
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: 4),
           const _RecordingDot(),
-          const SizedBox(width: 8),
+          const SizedBox(width: 6),
           Text(
             _formatSeconds(_recordingSeconds),
             style: const TextStyle(
@@ -1776,13 +2003,13 @@ class _ChatPageState extends State<ChatPage> {
               fontFeatures: [FontFeature.tabularFigures()],
             ),
           ),
-          const SizedBox(width: 10),
+          const SizedBox(width: 6),
           Expanded(
             child: ClipRect(
               child: _AnimatedAudioWave(amplitude: _currentAmplitude),
             ),
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: 6),
           if (!_isLocked) ...[
             Transform.translate(
               offset: Offset(_dragOffset.clamp(-30.0, 30.0), 0),
@@ -1790,7 +2017,7 @@ class _ChatPageState extends State<ChatPage> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    _cancelTriggered ? 'Release to cancel' : '‹ Slide left',
+                    _cancelTriggered ? 'Release' : '‹ Slide',
                     style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w700,
@@ -1799,7 +2026,7 @@ class _ChatPageState extends State<ChatPage> {
                           : const Color(0xFF9E8A72),
                     ),
                   ),
-                  const SizedBox(width: 6),
+                  const SizedBox(width: 4),
                   GestureDetector(
                     onTap: () => setState(() => _isLocked = true),
                     child: Container(
@@ -1839,6 +2066,7 @@ class _ChatPageState extends State<ChatPage> {
             Material(
               type: MaterialType.transparency,
               child: InkWell(
+                key: const ValueKey('recording-send'),
                 onTap: _sendRecording,
                 borderRadius: BorderRadius.circular(20),
                 child: Container(
