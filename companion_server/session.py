@@ -428,8 +428,9 @@ class Session:
                         accepted = bool(await asyncio.wait_for(asyncio.shield(upload), 1.5))
                     except Exception:
                         accepted = False
-                extra = {"face_window": list(face_window)} if face_window and self.face_allowed() else {}
-                res = await self.emotion.finalize(self.session_id, turn_id, text, use_audio=accepted, **extra)
+                face_ok = self.face_allowed()
+                extra = {"face_window": list(face_window)} if face_window and face_ok else {}
+                res = await self.emotion.finalize(self.session_id, turn_id, text, use_audio=accepted, use_face=face_ok, **extra)
             else:
                 res = await self.emotion.text(self.session_id, text)
         except Exception as e:  # the client already swallows errors; this is belt and braces

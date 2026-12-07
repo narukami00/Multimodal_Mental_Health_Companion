@@ -43,9 +43,9 @@ class FakeEmotion:
         self.audio.append((turn_id, len(pcm)))
         return True
 
-    async def finalize(self, session_id, turn_id, text, use_audio=True, max_audio_wait_ms=500, face_window=None, timeout_s=None):
-        self.finalized.append({"text": text, "use_audio": use_audio, "face_window": face_window})
-        return estimate(pattern="ATV" if face_window else "AT")
+    async def finalize(self, session_id, turn_id, text, use_audio=True, max_audio_wait_ms=500, face_window=None, timeout_s=None, use_face=True):
+        self.finalized.append({"text": text, "use_audio": use_audio, "face_window": face_window, "use_face": use_face})
+        return estimate(pattern="ATV" if (face_window and use_face) else "AT")
 
     async def text(self, session_id, text):
         self.texts.append(text)
@@ -255,10 +255,11 @@ class FaceEmotion(FakeEmotion):
         super().__init__()
         self.face_now_value, self.silent_pattern = face_now, silent_pattern
 
-    async def finalize(self, session_id, turn_id, text, use_audio=True, max_audio_wait_ms=500, face_window=None, timeout_s=None):
-        self.finalized.append({"text": text, "use_audio": use_audio, "face_window": face_window})
-        res = estimate(pattern="ATV" if face_window else "AT")
-        res["face"] = {"pattern": "V", "lv": FACE["lv"], "la": FACE["la"], "l7": FACE["l7"]}
+    async def finalize(self, session_id, turn_id, text, use_audio=True, max_audio_wait_ms=500, face_window=None, timeout_s=None, use_face=True):
+        self.finalized.append({"text": text, "use_audio": use_audio, "face_window": face_window, "use_face": use_face})
+        res = estimate(pattern="ATV" if (face_window and use_face) else "AT")
+        if use_face:
+            res["face"] = {"pattern": "V", "lv": FACE["lv"], "la": FACE["la"], "l7": FACE["l7"]}
         return res
 
     async def frame(self, session_id, t, jpeg):
@@ -288,6 +289,9 @@ def test_a_reading_includes_how_the_face_read_only_when_face_consent_allows():
     assert "pattern" not in with_face["emotion"]["face"]
     without = c.post("/v1/journal/audio?session_id=f3", headers={"X-Solace-Consent-Face": "0"}, content=PCM_2S).json()
     assert "face" not in without["emotion"] and without["emotion"]["pattern"] == "AT"
+    assert emo.finalized[0]["use_face"] is True
+    assert emo.finalized[1]["use_face"] is False
+    assert emo.finalized[1]["face_window"] is None
 
 
 def test_a_silent_video_journal_still_gets_a_reading_that_includes_the_face(monkeypatch):
@@ -325,7 +329,7 @@ def test_face_read_requires_emotion_and_face_consent_and_usable_service():
 
 def test_audio_forwards_window_summaries_with_word_counts():
     class _WindowEmotion(FakeEmotion):
-        async def finalize(self, session_id, turn_id, text, use_audio=True, max_audio_wait_ms=500, face_window=None, timeout_s=None):
+        async def finalize(self, session_id, turn_id, text, use_audio=True, max_audio_wait_ms=500, face_window=None, timeout_s=None, use_face=True):
             res = estimate(pattern="AT")
             res["windows"] = [
                 {"index": 0, "mood": "calm", "valence": 0.4, "arousal": -0.2, "speech_ratio": 0.8, "n_words": 12, "extra": "drop"},

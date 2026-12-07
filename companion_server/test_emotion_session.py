@@ -47,9 +47,9 @@ class FakeEmotion:
         self.order.append("audio_done")
         return self.accept_audio
 
-    async def finalize(self, session_id, turn_id, text, use_audio=True, face_window=None):
+    async def finalize(self, session_id, turn_id, text, use_audio=True, face_window=None, use_face=True):
         self.order.append("finalize")
-        self.finalized.append({"turn_id": turn_id, "text": text, "use_audio": use_audio, "face_window": face_window})
+        self.finalized.append({"turn_id": turn_id, "text": text, "use_audio": use_audio, "face_window": face_window, "use_face": use_face})
         if self.delay:
             await asyncio.sleep(self.delay)
         return self.res

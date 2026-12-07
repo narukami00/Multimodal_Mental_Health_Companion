@@ -163,6 +163,7 @@ class Finalize(BaseModel):
     turn_id: str
     text: str = ""
     use_audio: bool = True
+    use_face: bool = True  # when False (face consent off), drop any cached phone vector and skip face fusion
     max_audio_wait_ms: int = 500  # how long to wait for the audio features before answering from the text alone
     face_window: Optional[List[float]] = None  # [t0, t1] on the clock of the /frame calls: pool the frames inside it
 
@@ -237,9 +238,13 @@ def audio_job(pcm: bytes, sr: int, chunk_s: float = 0.0):
     return {"raws": raws, "speech_ratios": speech_ratios}, int(1000 * (time.time() - t))
 
 
-def face_vector(session_id, window, baseline: Optional[UserBaselineTracker] = None):
+def face_vector(session_id, window, baseline: Optional[UserBaselineTracker] = None, use_face: bool = True):
     """Normalised face vector and structured quality report. Two sources: phone-computed
-    1,400-d vector (wins), or quality-weighted pooled camera frames inside [window]."""
+    1,400-d vector (wins), or quality-weighted pooled camera frames inside [window].
+    When [use_face] is False, any stored phone vector is purged and no face signal is used."""
+    if not use_face:
+        PHONE_FACES.pop(session_id, None)
+        return None, None
     stored = PHONE_FACES.get(session_id)
     phone = None
     if stored is not None:
@@ -525,7 +530,9 @@ async def finalize(req: Finalize):
             raw_a = None  # audio features failed: continue with text only
             log.warning("audio features failed for a turn: %s", type(exc).__name__)
     loop = asyncio.get_running_loop()
-    xv, face_quality = await loop.run_in_executor(POOL, face_vector, req.session_id, req.face_window, baseline)
+    xv, face_quality = await loop.run_in_executor(
+        POOL, face_vector, req.session_id, req.face_window if req.use_face else None, baseline, req.use_face
+    )
     if raw_a is None and not req.text.strip() and xv is not None:
         # face-only turn: no usable speech and no words, but a face window with enough usable frames
         est, decision, ms_text, windows = await loop.run_in_executor(POOL, face_only_job, xv, state)

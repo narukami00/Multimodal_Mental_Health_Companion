@@ -191,7 +191,7 @@ def build_router(stt: Any, emotion: Any, *, authorize=None) -> APIRouter:
             if face and consent_face and FACE_SERVER_ENABLED and start is not None:
                 window = [start - 0.5, time.monotonic()]
             res = await emotion.finalize(session_id, turn_id, text, use_audio=accepted, max_audio_wait_ms=15000, face_window=window,
-                                         timeout_s=30.0)  # a long recording is read window by window
+                                         timeout_s=30.0, use_face=bool(consent_face))  # a long recording is read window by window
             await emotion.reset(session_id)
         else:
             first_frame_at.pop(session_id, None)

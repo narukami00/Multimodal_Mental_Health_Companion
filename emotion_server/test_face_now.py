@@ -178,6 +178,17 @@ class FaceOnlyFinalizeTests(unittest.TestCase):
         self.assertIsNone(out["estimate"])
         self.assertNotIn("face", out)
 
+    def test_use_face_false_blocks_and_purges_cached_phone_vector_and_frames(self):
+        import time as _time
+        emotion_api.PHONE_FACES["face-only"] = (_time.time(), np.ones(4, dtype=np.float32))
+        emotion_api.FACES["face-only"] = deque([_frame_row(10.0), _frame_row(10.5), _frame_row(11.0)])
+        req = Finalize(session_id="face-only", turn_id="t3", text="", face_window=[8.0, 11.5], use_face=False)
+        out = asyncio.run(emotion_api.finalize(req))
+        self.assertIsNone(out["estimate"])
+        self.assertNotIn("face", out)
+        self.assertNotIn("face_quality", out)
+        self.assertNotIn("face-only", emotion_api.PHONE_FACES)
+
 
 class FaceReadTests(unittest.TestCase):
     def setUp(self):
