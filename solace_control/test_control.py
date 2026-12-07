@@ -170,3 +170,96 @@ def test_control_panel_api_loopback_hardening_and_rotation(tmp_path: Path):
     assert client.get("/static/solace-canvas.js", headers={"Host": "127.0.0.1:8787"}).status_code == 200
     assert client.get("/static/app.js", headers={"Host": "127.0.0.1:8787"}).status_code == 200
     assert client.get("/static/solace-mark.png", headers={"Host": "127.0.0.1:8787"}).status_code == 200
+
+    # PUT /api/config and POST /api/config/reset must NEVER leak raw pairing_token
+    r_put = client.put(
+        "/api/config",
+        json={"stt_model": "small.en"},
+        headers={"Host": "127.0.0.1:8787", "Origin": "http://127.0.0.1:8787"},
+    )
+    assert r_put.status_code == 200
+    assert "pairing_token" not in r_put.json()["config"]
+    assert r_put.json()["config"]["has_pairing_token"] is True
+
+    r_reset = client.post(
+        "/api/config/reset",
+        headers={"Host": "127.0.0.1:8787", "Origin": "http://127.0.0.1:8787"},
+    )
+    assert r_reset.status_code == 200
+    assert "pairing_token" not in r_reset.json()["config"]
+    assert r_reset.json()["config"]["has_pairing_token"] is True
+
+    # /api/logs must enforce loopback origin/host
+    assert client.get("/api/logs/control", headers={"Host": "evil.example"}).status_code == 403
+    assert client.get(
+        "/api/logs/control",
+        headers={"Host": "127.0.0.1:8787", "Origin": "https://evil.example"},
+    ).status_code == 403
+    assert client.get("/api/logs/control", headers={"Host": "127.0.0.1:8787"}).status_code == 200
+
+    # /ws/live must reject cross-origin WebSocket hijacking (CSWSH)
+    with pytest.raises(Exception):
+        with client.websocket_connect(
+            "/ws/live",
+            headers={"Host": "127.0.0.1:8787", "Origin": "https://evil.example"},
+        ):
+            pass
+
+
+def test_config_concurrent_reads_and_writes_never_corrupt_or_reset_pairing_token(tmp_path: Path):
+    import concurrent.futures
+
+    cfg_path = tmp_path / "config.json"
+    initial = load_config(cfg_path, tmp_path)
+    original_token = initial["pairing_token"]
+
+    def writer(i: int):
+        save_config({"organization_name": f"Clinic {i}", "llama_ngl": 20 + (i % 10)}, cfg_path, tmp_path)
+
+    def reader(_: int):
+        loaded = load_config(cfg_path, tmp_path)
+        assert loaded["pairing_token"] == original_token
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
+        futs = []
+        for idx in range(40):
+            futs.append(pool.submit(writer, idx))
+            futs.append(pool.submit(reader, idx))
+        for f in futs:
+            f.result()
+
+    final = load_config(cfg_path, tmp_path)
+    assert final["pairing_token"] == original_token
+
+
+@pytest.mark.asyncio
+async def test_process_manager_restart_is_atomic_under_lock(tmp_path: Path):
+    import asyncio
+
+    pm = ProcessManager(repo_root=tmp_path)
+    events = []
+
+    async def fake_stop_unlocked(name, cfg):
+        events.append("stop_start")
+        await asyncio.sleep(0.05)
+        events.append("stop_end")
+        return {"ok": True, "message": "stopped", "service": pm.service_snapshot(name, cfg)}
+
+    async def fake_start_unlocked(name, cfg):
+        events.append("start_start")
+        await asyncio.sleep(0.02)
+        events.append("start_end")
+        return {"ok": True, "message": "started", "service": pm.service_snapshot(name, cfg)}
+
+    pm._stop_unlocked = fake_stop_unlocked  # type: ignore[method-assign]
+    pm._start_unlocked = fake_start_unlocked  # type: ignore[method-assign]
+    cfg = load_config(tmp_path / "config.json", tmp_path)
+
+    t1 = asyncio.create_task(pm.restart("companion", cfg))
+    await asyncio.sleep(0.01)
+    t2 = asyncio.create_task(pm.stop("companion", cfg))
+    await asyncio.gather(t1, t2)
+
+    # Full restart (stop -> start) must complete atomically before the queued stop runs!
+    assert events == ["stop_start", "stop_end", "start_start", "start_end", "stop_start", "stop_end"]
+    await pm.aclose()

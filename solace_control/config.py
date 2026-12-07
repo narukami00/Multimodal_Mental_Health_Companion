@@ -8,10 +8,32 @@ import re
 import secrets
 import shutil
 import sys
+import tempfile
+import threading
 from typing import Any, Dict, List, Optional
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 CONFIG_PATH = Path(__file__).resolve().parent / "config.json"
+_CONFIG_LOCK = threading.RLock()
+
+
+def _write_config_atomic(config_path: Path, data: Dict[str, Any]) -> None:
+    """Atomically persist config.json so concurrent readers never see a half-written file."""
+    config_path.parent.mkdir(parents=True, exist_ok=True)
+    payload = json.dumps(data, indent=2)
+    fd, tmp_name = tempfile.mkstemp(prefix=".solace_cfg_", suffix=".tmp", dir=str(config_path.parent))
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            fh.write(payload)
+            fh.flush()
+            os.fsync(fh.fileno())
+        os.replace(tmp_name, config_path)
+    except Exception:
+        try:
+            os.unlink(tmp_name)
+        except OSError:
+            pass
+        raise
 
 
 def _parse_env_file(path: Path) -> Dict[str, str]:
@@ -254,78 +276,78 @@ ALLOWED_CONFIG_KEYS = frozenset(discover_defaults().keys())
 
 
 def load_config(config_path: Path = CONFIG_PATH, repo_root: Path = REPO_ROOT) -> Dict[str, Any]:
-    defaults = discover_defaults(repo_root)
-    needs_persist = False
-    if config_path.is_file():
-        try:
-            stored = json.loads(config_path.read_text(encoding="utf-8"))
-            if isinstance(stored, dict):
-                for k, v in stored.items():
-                    if k in defaults:
-                        defaults[k] = v
-        except Exception:
-            # Corrupted config.json: fall back cleanly to discovered defaults.
+    with _CONFIG_LOCK:
+        defaults = discover_defaults(repo_root)
+        needs_persist = False
+        if config_path.is_file():
+            try:
+                stored = json.loads(config_path.read_text(encoding="utf-8"))
+                if isinstance(stored, dict):
+                    for k, v in stored.items():
+                        if k in defaults:
+                            defaults[k] = v
+            except Exception:
+                # Corrupted config.json: fall back cleanly to discovered defaults.
+                needs_persist = True
+        else:
             needs_persist = True
-    else:
-        needs_persist = True
 
-    if not _is_strong_pairing_token(defaults.get("pairing_token")):
-        defaults["pairing_token"] = generate_pairing_token()
-        needs_persist = True
-    if defaults.get("auth_mode") not in ("single_user", "firebase", "emulator"):
-        defaults["auth_mode"] = "firebase" if defaults.get("firebase_project_id") else "single_user"
-        needs_persist = True
+        if not _is_strong_pairing_token(defaults.get("pairing_token")):
+            defaults["pairing_token"] = generate_pairing_token()
+            needs_persist = True
+        if defaults.get("auth_mode") not in ("single_user", "firebase", "emulator"):
+            defaults["auth_mode"] = "firebase" if defaults.get("firebase_project_id") else "single_user"
+            needs_persist = True
 
-    if needs_persist:
-        try:
-            config_path.parent.mkdir(parents=True, exist_ok=True)
-            config_path.write_text(json.dumps(defaults, indent=2), encoding="utf-8")
-        except OSError:
-            pass
-    return defaults
+        if needs_persist:
+            try:
+                _write_config_atomic(config_path, defaults)
+            except OSError:
+                pass
+        return defaults
 
 
 def rotate_pairing_token(config_path: Path = CONFIG_PATH, repo_root: Path = REPO_ROOT) -> Dict[str, Any]:
-    current = load_config(config_path, repo_root)
-    current["pairing_token"] = generate_pairing_token()
-    config_path.parent.mkdir(parents=True, exist_ok=True)
-    config_path.write_text(json.dumps(current, indent=2), encoding="utf-8")
-    return current
+    with _CONFIG_LOCK:
+        current = load_config(config_path, repo_root)
+        current["pairing_token"] = generate_pairing_token()
+        _write_config_atomic(config_path, current)
+        return current
 
 
 def save_config(updates: Dict[str, Any], config_path: Path = CONFIG_PATH, repo_root: Path = REPO_ROOT) -> Dict[str, Any]:
-    current = load_config(config_path, repo_root)
-    int_fields = {"companion_port", "emotion_port", "llm_port", "llama_ngl", "llama_ctx", "tts_threads"}
-    bool_fields = {"emotion_enabled", "emotion_face_enabled", "llm_use_llamacpp", "tts_local_only", "firebase_check_revoked"}
-    for key, val in updates.items():
-        if key not in ALLOWED_CONFIG_KEYS or key == "pairing_token":
-            continue
-        if key in int_fields:
-            try:
-                current[key] = int(val)
-            except (TypeError, ValueError):
+    with _CONFIG_LOCK:
+        current = load_config(config_path, repo_root)
+        int_fields = {"companion_port", "emotion_port", "llm_port", "llama_ngl", "llama_ctx", "tts_threads"}
+        bool_fields = {"emotion_enabled", "emotion_face_enabled", "llm_use_llamacpp", "tts_local_only", "firebase_check_revoked"}
+        for key, val in updates.items():
+            if key not in ALLOWED_CONFIG_KEYS or key == "pairing_token":
                 continue
-        elif key in bool_fields:
-            current[key] = bool(val)
-        else:
-            current[key] = "" if val is None else str(val).strip()
+            if key in int_fields:
+                try:
+                    current[key] = int(val)
+                except (TypeError, ValueError):
+                    continue
+            elif key in bool_fields:
+                current[key] = bool(val)
+            else:
+                current[key] = "" if val is None else str(val).strip()
 
-    if current.get("auth_mode") not in ("single_user", "firebase", "emulator"):
-        current["auth_mode"] = "single_user"
-    if not _is_strong_pairing_token(current.get("pairing_token")):
-        current["pairing_token"] = generate_pairing_token()
+        if current.get("auth_mode") not in ("single_user", "firebase", "emulator"):
+            current["auth_mode"] = "single_user"
+        if not _is_strong_pairing_token(current.get("pairing_token")):
+            current["pairing_token"] = generate_pairing_token()
 
-    # Clamp ports to valid user range
-    for pkey, default_port in (("companion_port", 8000), ("emotion_port", 8766), ("llm_port", 8081)):
-        if not (1024 <= current[pkey] <= 65535):
-            current[pkey] = default_port
-    current["llama_ngl"] = max(0, min(999, current["llama_ngl"]))
-    current["llama_ctx"] = max(512, min(32768, current["llama_ctx"]))
-    current["tts_threads"] = max(1, min(32, current["tts_threads"]))
+        # Clamp ports to valid user range
+        for pkey, default_port in (("companion_port", 8000), ("emotion_port", 8766), ("llm_port", 8081)):
+            if not (1024 <= current[pkey] <= 65535):
+                current[pkey] = default_port
+        current["llama_ngl"] = max(0, min(999, current["llama_ngl"]))
+        current["llama_ctx"] = max(512, min(32768, current["llama_ctx"]))
+        current["tts_threads"] = max(1, min(32, current["tts_threads"]))
 
-    config_path.parent.mkdir(parents=True, exist_ok=True)
-    config_path.write_text(json.dumps(current, indent=2), encoding="utf-8")
-    return current
+        _write_config_atomic(config_path, current)
+        return current
 
 
 def discovery_catalog(cfg: Dict[str, Any]) -> Dict[str, Any]:

@@ -15,6 +15,7 @@
     modalTargets: [],
     lastQrUrl: "",
     lastFlushEventId: 0,
+    logSeq: 0,
     gpuHistory: [],
     ramHistory: [],
     ws: null,
@@ -919,8 +920,11 @@
    * Logs
    * --------------------------------------------------------------------- */
   async function refreshLogs() {
+    const seq = ++state.logSeq;
+    const requestedLog = state.activeLog;
     try {
-      const data = await api(`/api/logs/${state.activeLog}?limit=200`);
+      const data = await api(`/api/logs/${requestedLog}?limit=200`);
+      if (seq !== state.logSeq || requestedLog !== state.activeLog) return;
       const box = $("#log-box");
       const lines = data.lines || [];
       if (!lines.length) {
@@ -1021,6 +1025,7 @@
    * Config Save + Smart Restart Confirmation Modal
    * --------------------------------------------------------------------- */
   $("#config-form").addEventListener("input", () => { state.configDirty = true; });
+  $("#config-form").addEventListener("change", () => { state.configDirty = true; });
 
   function closeRestartModal() {
     $("#restart-modal").classList.remove("open");
@@ -1079,9 +1084,10 @@
   });
 
   $("#btn-save-cfg").addEventListener("click", async () => {
+    const saveBtn = $("#btn-save-cfg");
+    saveBtn.disabled = true;
     const form = $("#config-form");
     const prev = state.snapshot?.config || {};
-    const svcs = state.snapshot?.services || {};
     const payload = {};
     const impacted = new Set();
 
@@ -1099,8 +1105,9 @@
       state.configDirty = false;
       await pollOnce();
 
+      const latestSvcs = state.snapshot?.services || {};
       const runningImpacted = [...impacted].filter((name) => {
-        const st = svcs[name]?.status;
+        const st = latestSvcs[name]?.status;
         return st === "running" || st === "starting" || st === "external";
       });
 
@@ -1111,14 +1118,18 @@
             : "Saved and applied live — no restart needed."
         );
       } else {
-        openRestartModal(runningImpacted, runningImpacted.some((n) => svcs[n]?.external));
+        openRestartModal(runningImpacted, runningImpacted.some((n) => latestSvcs[n]?.external));
       }
     } catch (e) {
       toast(e.message, true);
+    } finally {
+      saveBtn.disabled = false;
     }
   });
 
   $("#btn-reset-cfg").addEventListener("click", async () => {
+    const resetBtn = $("#btn-reset-cfg");
+    resetBtn.disabled = true;
     try {
       await api("/api/config/reset", { method: "POST" });
       state.configDirty = false;
@@ -1126,6 +1137,8 @@
       await pollOnce();
     } catch (e) {
       toast(e.message, true);
+    } finally {
+      resetBtn.disabled = false;
     }
   });
 

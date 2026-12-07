@@ -179,11 +179,13 @@ class ProcessManager:
 
     async def probe_health(self, name: str, cfg: Dict[str, Any]) -> Dict[str, Any]:
         svc = self.services[name]
-        # Check if managed process exited
-        if svc.proc is not None and svc.proc.returncode is not None:
-            svc.last_exit_code = svc.proc.returncode
+        # Never mutate managed process handles while start/stop/restart holds the service lock.
+        proc = svc.proc
+        if not self._locks[name].locked() and proc is not None and proc.returncode is not None:
+            svc.last_exit_code = proc.returncode
             svc.proc = None
             svc.started_at = None
+            proc = None
             if svc.status in ("starting", "running"):
                 svc.status = "error" if svc.last_exit_code not in (0, -15, 15) else "stopped"
                 self._append_log(name, f"[process exited with code {svc.last_exit_code}]", "warn")
@@ -210,7 +212,8 @@ class ProcessManager:
 
         svc.healthy = healthy
         svc.health_detail = detail
-        if svc.proc is not None and svc.proc.returncode is None:
+        current_proc = svc.proc
+        if current_proc is not None and current_proc.returncode is None:
             svc.external = False
             svc.status = "running" if healthy else "starting"
         elif healthy:
@@ -245,95 +248,107 @@ class ProcessManager:
             "log_count": len(svc.logs),
         }
 
+    async def _start_unlocked(self, name: str, cfg: Dict[str, Any]) -> Dict[str, Any]:
+        await self.probe_health(name, cfg)
+        svc = self.services[name]
+        if svc.proc is not None and svc.proc.returncode is None:
+            return {"ok": True, "message": f"{svc.label} is already running.", "service": self.service_snapshot(name, cfg)}
+        if svc.external and svc.healthy:
+            return {
+                "ok": True,
+                "message": f"{svc.label} is already answering on port (started externally).",
+                "service": self.service_snapshot(name, cfg),
+            }
+
+        try:
+            cmd, cwd, env = self._build_command(name, cfg)
+        except RuntimeError as exc:
+            svc.status = "error"
+            self._append_log(name, f"[cannot start] {exc}", "error")
+            return {"ok": False, "message": str(exc), "service": self.service_snapshot(name, cfg)}
+
+        self._append_log(name, f"[starting] {' '.join(cmd)}", "info")
+        self._append_log("control", f"Starting {svc.label} on port {self.service_snapshot(name, cfg)['port']}", "info")
+        try:
+            proc = await asyncio.create_subprocess_exec(
+                *cmd,
+                cwd=str(cwd),
+                env=env,
+                stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.STDOUT,
+                creationflags=_NO_WINDOW,
+            )
+        except Exception as exc:
+            svc.status = "error"
+            self._append_log(name, f"[spawn failed] {exc}", "error")
+            return {"ok": False, "message": f"Failed to launch {svc.label}: {exc}", "service": self.service_snapshot(name, cfg)}
+
+        svc.proc = proc
+        svc.started_at = time.monotonic()
+        svc.last_exit_code = None
+        svc.status = "starting"
+        svc.external = False
+        svc.reader_tasks = [asyncio.create_task(self._pump_stream(name, proc.stdout))]
+        return {"ok": True, "message": f"{svc.label} starting (PID {proc.pid}).", "service": self.service_snapshot(name, cfg)}
+
     async def start(self, name: str, cfg: Dict[str, Any]) -> Dict[str, Any]:
         if name not in self.services:
             raise ValueError(f"Unknown service: {name}")
         async with self._locks[name]:
-            await self.probe_health(name, cfg)
-            svc = self.services[name]
-            if svc.proc is not None and svc.proc.returncode is None:
-                return {"ok": True, "message": f"{svc.label} is already running.", "service": self.service_snapshot(name, cfg)}
-            if svc.external and svc.healthy:
-                return {
-                    "ok": True,
-                    "message": f"{svc.label} is already answering on port (started externally).",
-                    "service": self.service_snapshot(name, cfg),
-                }
+            return await self._start_unlocked(name, cfg)
 
+    async def _stop_unlocked(self, name: str, cfg: Dict[str, Any]) -> Dict[str, Any]:
+        svc = self.services[name]
+        proc = svc.proc
+        if proc is not None and proc.returncode is None:
+            pid = proc.pid
+            self._append_log(name, f"[stopping PID {pid}]", "info")
+            self._append_log("control", f"Stopping {svc.label} (PID {pid})", "info")
             try:
-                cmd, cwd, env = self._build_command(name, cfg)
-            except RuntimeError as exc:
-                svc.status = "error"
-                self._append_log(name, f"[cannot start] {exc}", "error")
-                return {"ok": False, "message": str(exc), "service": self.service_snapshot(name, cfg)}
+                proc.terminate()
+                await asyncio.wait_for(proc.wait(), timeout=6.0)
+            except asyncio.TimeoutError:
+                proc.kill()
+                await proc.wait()
+            except ProcessLookupError:
+                pass
+            for t in svc.reader_tasks:
+                t.cancel()
+            svc.reader_tasks.clear()
+            svc.last_exit_code = proc.returncode
+            svc.proc = None
+            svc.started_at = None
+            svc.healthy = False
+            svc.status = "stopped"
+            return {"ok": True, "message": f"{svc.label} stopped.", "service": self.service_snapshot(name, cfg)}
 
-            self._append_log(name, f"[starting] {' '.join(cmd)}", "info")
-            self._append_log("control", f"Starting {svc.label} on port {self.service_snapshot(name, cfg)['port']}", "info")
-            try:
-                proc = await asyncio.create_subprocess_exec(
-                    *cmd,
-                    cwd=str(cwd),
-                    env=env,
-                    stdout=asyncio.subprocess.PIPE,
-                    stderr=asyncio.subprocess.STDOUT,
-                    creationflags=_NO_WINDOW,
-                )
-            except Exception as exc:
-                svc.status = "error"
-                self._append_log(name, f"[spawn failed] {exc}", "error")
-                return {"ok": False, "message": f"Failed to launch {svc.label}: {exc}", "service": self.service_snapshot(name, cfg)}
-
-            svc.proc = proc
-            svc.started_at = time.monotonic()
-            svc.last_exit_code = None
-            svc.status = "starting"
-            svc.external = False
-            svc.reader_tasks = [asyncio.create_task(self._pump_stream(name, proc.stdout))]
-            return {"ok": True, "message": f"{svc.label} starting (PID {proc.pid}).", "service": self.service_snapshot(name, cfg)}
+        await self.probe_health(name, cfg)
+        if svc.external:
+            return {
+                "ok": False,
+                "message": f"{svc.label} was started outside the Control Panel. Stop it from its own terminal, or close that window first.",
+                "service": self.service_snapshot(name, cfg),
+            }
+        svc.status = "stopped"
+        return {"ok": True, "message": f"{svc.label} is already stopped.", "service": self.service_snapshot(name, cfg)}
 
     async def stop(self, name: str, cfg: Dict[str, Any]) -> Dict[str, Any]:
         if name not in self.services:
             raise ValueError(f"Unknown service: {name}")
         async with self._locks[name]:
-            svc = self.services[name]
-            if svc.proc is not None and svc.proc.returncode is None:
-                pid = svc.proc.pid
-                self._append_log(name, f"[stopping PID {pid}]", "info")
-                self._append_log("control", f"Stopping {svc.label} (PID {pid})", "info")
-                try:
-                    svc.proc.terminate()
-                    await asyncio.wait_for(svc.proc.wait(), timeout=6.0)
-                except asyncio.TimeoutError:
-                    svc.proc.kill()
-                    await svc.proc.wait()
-                except ProcessLookupError:
-                    pass
-                for t in svc.reader_tasks:
-                    t.cancel()
-                svc.reader_tasks.clear()
-                svc.last_exit_code = svc.proc.returncode
-                svc.proc = None
-                svc.started_at = None
-                svc.healthy = False
-                svc.status = "stopped"
-                return {"ok": True, "message": f"{svc.label} stopped.", "service": self.service_snapshot(name, cfg)}
-
-            await self.probe_health(name, cfg)
-            if svc.external:
-                return {
-                    "ok": False,
-                    "message": f"{svc.label} was started outside the Control Panel. Stop it from its own terminal, or close that window first.",
-                    "service": self.service_snapshot(name, cfg),
-                }
-            svc.status = "stopped"
-            return {"ok": True, "message": f"{svc.label} is already stopped.", "service": self.service_snapshot(name, cfg)}
+            return await self._stop_unlocked(name, cfg)
 
     async def restart(self, name: str, cfg: Dict[str, Any]) -> Dict[str, Any]:
-        stop_res = await self.stop(name, cfg)
-        if not stop_res["ok"] and self.services[name].external:
-            return stop_res
-        await asyncio.sleep(0.35)
-        return await self.start(name, cfg)
+        if name not in self.services:
+            raise ValueError(f"Unknown service: {name}")
+        # Hold the per-service lock across the full stop -> sleep -> start sequence
+        # so concurrent stop_all / double-restart calls cannot interleave mid-restart.
+        async with self._locks[name]:
+            stop_res = await self._stop_unlocked(name, cfg)
+            if not stop_res["ok"] and self.services[name].external:
+                return stop_res
+            await asyncio.sleep(0.35)
+            return await self._start_unlocked(name, cfg)
 
     async def start_all(self, cfg: Dict[str, Any]) -> Dict[str, Any]:
         async with self._all_lock:

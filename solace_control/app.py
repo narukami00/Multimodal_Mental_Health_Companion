@@ -35,7 +35,7 @@ _LOOPBACK_HOSTS = frozenset({"127.0.0.1", "localhost", "::1"})
 
 
 def _verify_local_origin(request: Request) -> None:
-    """Block cross-site browser requests from mutating the local control panel."""
+    """Block cross-site browser requests from mutating or reading the local control panel."""
     host = (request.headers.get("host") or "").strip()
     if host:
         hname = (urlsplit(f"http://{host}").hostname or "").lower()
@@ -45,7 +45,31 @@ def _verify_local_origin(request: Request) -> None:
     if origin:
         oname = (urlsplit(origin).hostname or "").lower()
         if oname not in _LOOPBACK_HOSTS:
-            raise HTTPException(403, "cross-origin mutation refused")
+            raise HTTPException(403, "cross-origin request refused")
+
+
+def _is_local_ws(websocket: WebSocket) -> bool:
+    """Block Cross-Site WebSocket Hijacking (CSWSH) from non-loopback browser tabs."""
+    host = (websocket.headers.get("host") or "").strip()
+    if host:
+        hname = (urlsplit(f"http://{host}").hostname or "").lower()
+        if hname not in _LOOPBACK_HOSTS:
+            return False
+    origin = (websocket.headers.get("origin") or "").strip()
+    if origin:
+        oname = (urlsplit(origin).hostname or "").lower()
+        if oname not in _LOOPBACK_HOSTS:
+            return False
+    return True
+
+
+def _public_config(cfg: Dict[str, Any]) -> Dict[str, Any]:
+    """Return a copy of config with raw pairing_token stripped and replaced by safe metadata."""
+    public_cfg = dict(cfg)
+    tok = str(public_cfg.pop("pairing_token", "") or "")
+    public_cfg["has_pairing_token"] = len(tok) >= 32
+    public_cfg["pairing_token_hint"] = f"{tok[:10]}…{tok[-4:]}" if len(tok) >= 16 else ""
+    return public_cfg
 
 
 def create_app(config_path: Path = CONFIG_PATH, repo_root: Path = REPO_ROOT) -> FastAPI:
@@ -74,10 +98,7 @@ def create_app(config_path: Path = CONFIG_PATH, repo_root: Path = REPO_ROOT) -> 
         )
         checks = build_setup_checks(cfg, tailscale, services, metrics)
         # Never leak raw pairing_token in generic config payload; Pairing QR reads tailscale.pairing_uri only.
-        public_cfg = dict(cfg)
-        tok = str(public_cfg.pop("pairing_token", "") or "")
-        public_cfg["has_pairing_token"] = len(tok) >= 32
-        public_cfg["pairing_token_hint"] = f"{tok[:10]}…{tok[-4:]}" if len(tok) >= 16 else ""
+        public_cfg = _public_config(cfg)
         return {
             "config": public_cfg,
             "catalog": discovery_catalog(cfg),
@@ -107,11 +128,7 @@ def create_app(config_path: Path = CONFIG_PATH, repo_root: Path = REPO_ROOT) -> 
     async def api_get_config(request: Request):
         _verify_local_origin(request)
         cfg = load_config(config_path, repo_root)
-        public_cfg = dict(cfg)
-        tok = str(public_cfg.pop("pairing_token", "") or "")
-        public_cfg["has_pairing_token"] = len(tok) >= 32
-        public_cfg["pairing_token_hint"] = f"{tok[:10]}…{tok[-4:]}" if len(tok) >= 16 else ""
-        return {"config": public_cfg, "catalog": discovery_catalog(cfg)}
+        return {"config": _public_config(cfg), "catalog": discovery_catalog(cfg)}
 
     @app.post("/api/config/rotate_key")
     async def api_rotate_key(request: Request):
@@ -136,15 +153,15 @@ def create_app(config_path: Path = CONFIG_PATH, repo_root: Path = REPO_ROOT) -> 
             for name in restart_targets:
                 if name in SERVICE_NAMES and pm.services[name].proc is not None:
                     restarted[name] = await pm.restart(name, updated)
-        return {"ok": True, "config": updated, "catalog": discovery_catalog(updated), "restarted": restarted}
+        return {"ok": True, "config": _public_config(updated), "catalog": discovery_catalog(updated), "restarted": restarted}
 
     @app.post("/api/config/reset")
     async def api_reset_config(request: Request):
         _verify_local_origin(request)
         if config_path.is_file():
             config_path.unlink()
-        cfg = discover_defaults(repo_root)
-        return {"ok": True, "config": cfg, "catalog": discovery_catalog(cfg)}
+        cfg = load_config(config_path, repo_root)
+        return {"ok": True, "config": _public_config(cfg), "catalog": discovery_catalog(cfg)}
 
     @app.post("/api/services/all/{action}")
     async def api_services_all(action: str, request: Request):
@@ -171,7 +188,8 @@ def create_app(config_path: Path = CONFIG_PATH, repo_root: Path = REPO_ROOT) -> 
         raise HTTPException(400, f"Unsupported action: {action}")
 
     @app.get("/api/logs/{name}")
-    async def api_logs(name: str, limit: int = Query(default=200, ge=1, le=400)):
+    async def api_logs(name: str, request: Request, limit: int = Query(default=200, ge=1, le=400)):
+        _verify_local_origin(request)
         if name not in (*SERVICE_NAMES, "control"):
             raise HTTPException(404, f"Unknown log stream: {name}")
         return {"service": name, "lines": pm.get_logs(name, limit)}
@@ -198,6 +216,9 @@ def create_app(config_path: Path = CONFIG_PATH, repo_root: Path = REPO_ROOT) -> 
 
     @app.websocket("/ws/live")
     async def ws_live(websocket: WebSocket):
+        if not _is_local_ws(websocket):
+            await websocket.close(code=4403)
+            return
         await websocket.accept()
         try:
             while True:

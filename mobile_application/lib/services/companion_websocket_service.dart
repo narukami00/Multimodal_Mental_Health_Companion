@@ -609,6 +609,7 @@ class CompanionWebSocketService {
       _subscription = channel.stream.listen(
         _handleIncomingMessage,
         onError: (dynamic error) {
+          if (seq != _connectSequence || _isDisposed) return;
           debugPrint(
             '[CompanionWS] WebSocket stream error on $candidateHost: $error',
           );
@@ -617,7 +618,18 @@ class CompanionWebSocketService {
           _scheduleReconnect();
         },
         onDone: () {
-          debugPrint('[CompanionWS] WebSocket stream done on $candidateHost');
+          if (seq != _connectSequence || _isDisposed) return;
+          final closeCode = channel.closeCode;
+          debugPrint(
+            '[CompanionWS] WebSocket stream done on $candidateHost (code: $closeCode)',
+          );
+          if (closeCode == 4401) {
+            // Lease or credential rejected mid-session: force fresh createSession
+            // so CompanionHttp handles mode-switch recovery or terminal guidance.
+            _sessionId = null;
+            _sessionOwner = null;
+            _sessionExpiry = null;
+          }
           if (!_manualDisconnect) {
             _scheduleReconnect();
           } else {
