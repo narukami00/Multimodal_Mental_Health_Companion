@@ -795,9 +795,15 @@ class _ChatPageState extends State<ChatPage> {
           );
           final savedHost =
               configuredHost == null || configuredHost.trim().isEmpty
-              ? '127.0.0.1'
+              ? (CompanionServerConfig.isTestEnvironment
+                    ? CompanionServerConfig.defaultLocalhost
+                    : CompanionServerConfig.defaultTailscaleHttps)
               : configuredHost;
-          final savedPort = prefs.getInt(CompanionServerConfig.prefKeyPort);
+          final savedPort =
+              prefs.getInt(CompanionServerConfig.prefKeyPort) ??
+              (savedHost.trim().toLowerCase().startsWith('https://')
+                  ? CompanionServerConfig.defaultHttpsPort
+                  : CompanionServerConfig.defaultPort);
           _ttsEnabled = prefs.getBool('companion_tts_enabled') ?? true;
           _localOnlyTts = prefs.getBool('companion_tts_local_only') ?? true;
           _selectedVoiceId =
@@ -805,7 +811,7 @@ class _ChatPageState extends State<ChatPage> {
           _ttsSpeed = prefs.getDouble('companion_tts_speed') ?? 0.96;
 
           _wsService.host = savedHost;
-          if (savedPort != null && savedPort > 0) {
+          if (savedPort > 0) {
             _wsService.port = savedPort;
           }
           if (mounted) setState(() {});

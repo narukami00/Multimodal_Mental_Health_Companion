@@ -12,6 +12,7 @@ Widget _sheet({
   void Function(String, int)? onConnect,
   ValueChanged<String>? onVoice,
   Future<String?> Function()? readClipboard,
+  Future<ParsedServerEndpoint?> Function()? scanQr,
   double keyboard = 0,
   Size size = const Size(360, 640),
   double textScale = 1,
@@ -32,13 +33,14 @@ Widget _sheet({
             status: status,
             latencyMs: 6,
             ttsEnabled: tts,
-            voiceId: 'af_heart',
+            voiceId: 'af_bella',
             onConnect: onConnect ?? (_, __) {},
             onDisconnect: () {},
             onPing: () {},
             onTtsChanged: (_) {},
             onVoiceChanged: onVoice ?? (_) {},
             readClipboard: readClipboard,
+            scanQr: scanQr,
           ),
         ),
       ),
@@ -47,7 +49,7 @@ Widget _sheet({
 }
 
 void main() {
-  test('parseServerPairingInput handles solace:// links, HTTPS URLs, bare ts.net, and USB localhost', () {
+  test('parseServerPairingInput handles solace:// QR links, HTTPS URLs, and bare ts.net', () {
     final fromPairing = parseServerPairingInput(
       'solace://connect?url=https%3A%2F%2Fclinic-host.tail1234.ts.net',
     );
@@ -62,62 +64,51 @@ void main() {
     final fromCustomHttps = parseServerPairingInput('https://solace.campus.edu:8443/');
     expect(fromCustomHttps!.host, 'https://solace.campus.edu');
     expect(fromCustomHttps.port, 8443);
-
-    final fromUsb = parseServerPairingInput('http://127.0.0.1:8000');
-    expect(fromUsb!.host, '127.0.0.1');
-    expect(fromUsb.port, 8000);
   });
 
-  testWidgets('shows the state, Tailscale HTTPS route, USB route and voice options', (tester) async {
+  testWidgets('shows Tailscale HTTPS pairing controls without legacy Route or USB sections', (tester) async {
     await tester.pumpWidget(_sheet(status: CompanionConnectionStatus.connected));
     expect(find.text('Connection'), findsOneWidget);
     expect(find.text('Live · 6 ms'), findsOneWidget);
-    expect(find.text('Tailscale HTTPS'), findsOneWidget);
-    expect(find.text('USB cable'), findsOneWidget);
-    expect(find.text('Recommended'), findsOneWidget);
+    expect(find.byKey(const ValueKey('connection-scan-qr')), findsOneWidget);
+    expect(find.byKey(const ValueKey('connection-paste-link')), findsOneWidget);
+    expect(find.text('USB cable'), findsNothing);
+    expect(find.text('ROUTE'), findsNothing);
     expect(find.byKey(const ValueKey('connection-disconnect')), findsOneWidget);
     expect(find.byKey(const ValueKey('voice-af_bella')), findsOneWidget);
   });
 
-  testWidgets('selecting Tailscale HTTPS sets port 443 and selecting USB sets 127.0.0.1:8000', (tester) async {
+  testWidgets('Scan QR fills Tailscale HTTPS address + port 443 and auto-connects', (tester) async {
     String? host;
     int? port;
     await tester.pumpWidget(
       _sheet(
-        initialHost: CompanionServerConfig.defaultLocalhost,
-        initialPort: 8000,
+        scanQr: () async => const ParsedServerEndpoint(
+          host: 'https://campus-solace.tail99.ts.net',
+          port: 443,
+        ),
         onConnect: (h, p) {
           host = h;
           port = p;
         },
       ),
     );
-    await tester.tap(find.byKey(const ValueKey('route-${CompanionServerConfig.defaultTailscaleHttps}')));
-    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('connection-scan-qr')));
+    await tester.pumpAndSettle();
+    expect(host, 'https://campus-solace.tail99.ts.net');
+    expect(port, 443);
     expect(
       tester.widget<TextField>(find.byKey(const ValueKey('connection-host'))).controller!.text,
-      CompanionServerConfig.defaultTailscaleHttps,
+      'https://campus-solace.tail99.ts.net',
     );
     expect(tester.widget<TextField>(find.byKey(const ValueKey('connection-port'))).controller!.text, '443');
-
-    await tester.tap(find.byKey(const ValueKey('connection-connect')));
-    expect(host, CompanionServerConfig.defaultTailscaleHttps);
-    expect(port, 443);
-
-    await tester.tap(find.byKey(const ValueKey('route-${CompanionServerConfig.defaultLocalhost}')));
-    await tester.pump();
-    await tester.tap(find.byKey(const ValueKey('connection-connect')));
-    expect(host, CompanionServerConfig.defaultLocalhost);
-    expect(port, 8000);
   });
 
-  testWidgets('Paste pairing link unwraps solace:// URL from clipboard and updates host + port 443', (tester) async {
+  testWidgets('Paste link unwraps solace:// URL from clipboard and updates host + port 443', (tester) async {
     String? host;
     int? port;
     await tester.pumpWidget(
       _sheet(
-        initialHost: '127.0.0.1',
-        initialPort: 8000,
         readClipboard: () async => 'solace://connect?url=https%3A%2F%2Fmy-org.tail99.ts.net',
         onConnect: (h, p) {
           host = h;
