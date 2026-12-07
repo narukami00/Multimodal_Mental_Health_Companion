@@ -186,6 +186,8 @@ class _CallPageState extends State<CallPage> with WidgetsBindingObserver {
     _ownsWsService = widget.webSocketService == null;
     _audioRecorder = widget.audioRecorderService;
     _ttsPlayback = widget.ttsPlaybackService;
+    _boundConsent = CallPage.consent;
+    _boundConsent?.addListener(_onConsentChanged);
 
     _wsStatus = _wsService!.status;
     _wsStatusSub = _wsService!.statusStream.listen(_onWsStatus);
@@ -462,20 +464,31 @@ class _CallPageState extends State<CallPage> with WidgetsBindingObserver {
     // fixed supportive reply). Either one opens Support; it opens only once.
     // The live face reading while the camera is on: a soft hint, never a mood line.
     _on(_wsService?.emotionFaceStream, (Map<String, dynamic> data) {
+      if (!(CallPage.consent?.isGranted(ConsentKey.faceFeatures) ?? false)) {
+        return;
+      }
       final face = FaceNow.fromJson(data['face']);
       if (face != null && mounted) setState(() => _face = face);
     });
 
     _on(_wsService?.emotionUpdateStream, (Map<String, dynamic> data) {
+      final consent = CallPage.consent;
       // A silent turn read from the face alone (pattern V) has no voice mood to say: its face reading goes to the hint.
       final faceOnly = data['pattern'] == 'V';
       if (faceOnly) {
+        if (!(consent?.isGranted(ConsentKey.faceFeatures) ?? false)) return;
         final face = FaceNow.fromJson(data['face'] ?? data['estimate']);
         if (face != null && mounted) setState(() => _face = face);
       } else {
+        if (consent != null && !consent.isGranted(ConsentKey.emotionEstimate)) {
+          return;
+        }
         _showMoodNote(
           moodNoteFor(data['mood'] as String?, data['tier'] as String?),
         );
+      }
+      if (consent != null && !consent.isGranted(ConsentKey.emotionEstimate)) {
+        return;
       }
       // The full reading of this turn (voice, words and, with consent, face) goes onto the person's
       // message, so its long-press card and the conversation breakdown can show it.
@@ -657,6 +670,8 @@ class _CallPageState extends State<CallPage> with WidgetsBindingObserver {
     _handTimer?.cancel();
     _moodTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
+    _boundConsent?.removeListener(_onConsentChanged);
+    _boundConsent = null;
     _video?.removeListener(_onVideoChanged);
     _video?.dispose();
     _commitAssistantTurn();
@@ -844,6 +859,23 @@ class _CallPageState extends State<CallPage> with WidgetsBindingObserver {
 
   /// The latest live face reading, shown as a soft hint only while the camera is on and face reading is agreed to.
   FaceNow? _face;
+  ConsentController? _boundConsent;
+
+  void _onConsentChanged() {
+    final consent = _boundConsent;
+    if (!mounted || consent == null) return;
+    final faceOk = consent.isGranted(ConsentKey.faceFeatures);
+    final emoOk = consent.isGranted(ConsentKey.emotionEstimate);
+    if (!faceOk && _camera) {
+      unawaited(_stopCamera());
+    }
+    if ((!faceOk && _face != null) || (!emoOk && _moodNote != null)) {
+      setState(() {
+        if (!faceOk) _face = null;
+        if (!emoOk) _moodNote = null;
+      });
+    }
+  }
 
   /// The camera pipeline, or null when nothing is wired (then the button is only an on-screen toggle).
   VideoFrameService? _videoService() {

@@ -388,6 +388,7 @@ Future<void> main() async {
       consentController.isGranted(ConsentKey.faceFeatures);
   CompanionWebSocketService.profileConsentProvider = () =>
       consentController.isGranted(ConsentKey.profileSnippet);
+  consentController.addListener(CompanionWebSocketService.notifyConsentChanged);
   CallPage.consent = consentController;
   CheckInModePage.consent = consentController;
   // Messages the live socket did not read (older chats, a server that was away) are read on request.

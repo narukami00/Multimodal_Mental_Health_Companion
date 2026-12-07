@@ -585,6 +585,7 @@ class _ChatPageState extends State<ChatPage> {
     // The server reads each turn as it happens (with its running memory of the conversation) when the
     // person has agreed; that reading belongs to the message they just sent.
     _wsEmotionSub = _wsService.emotionUpdateStream.listen((data) {
+      if (CompanionWebSocketService.emotionProvider?.call() == false) return;
       final reading = JournalAnalysis(transcript: '', emotion: data)
           .toResults(sessionId: data['turn_id'] as String? ?? '')
           .firstOrNull

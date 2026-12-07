@@ -35,10 +35,59 @@ class CompanionWebSocketService {
        ),
        _transportPolicy = transportPolicy ?? CompanionTransportPolicy(),
        _userId = userId ?? (() => AccountService.instance.identity?.uid) {
+    _instances.add(this);
     if (tokenProvider == null && userId == null) {
       _account = AccountService.instance;
       _account!.addListener(_onAccountChanged);
     }
+  }
+
+  static final Set<CompanionWebSocketService> _instances =
+      <CompanionWebSocketService>{};
+
+  ({
+    String mode,
+    bool ttsEnabled,
+    bool localOnlyTts,
+    String voiceId,
+    double speed,
+    int micSampleRate,
+    int playbackSampleRate,
+    String codec,
+    Map<String, dynamic>? vad,
+    String? seedContext,
+  })? _lastConfigure;
+
+  /// Pushes a fresh `session.configure` on every currently connected socket
+  /// whenever any consent toggle changes, so revoked memory, emotion, or face
+  /// permissions take effect immediately without requiring a reconnect.
+  static void notifyConsentChanged() {
+    for (final instance in List<CompanionWebSocketService>.of(_instances)) {
+      unawaited(instance.reconfigureForConsentChange());
+    }
+  }
+
+  /// Re-sends the last `session.configure` with freshly read consent providers
+  /// if this socket is connected and has already configured a session.
+  Future<void> reconfigureForConsentChange() async {
+    final last = _lastConfigure;
+    if (_isDisposed ||
+        status != CompanionConnectionStatus.connected ||
+        last == null) {
+      return;
+    }
+    await sendSessionConfigure(
+      mode: last.mode,
+      ttsEnabled: last.ttsEnabled,
+      localOnlyTts: last.localOnlyTts,
+      voiceId: last.voiceId,
+      speed: last.speed,
+      micSampleRate: last.micSampleRate,
+      playbackSampleRate: last.playbackSampleRate,
+      codec: last.codec,
+      vad: last.vad,
+      seedContext: last.seedContext,
+    );
   }
 
   AccountService? _account;
@@ -863,6 +912,18 @@ class CompanionWebSocketService {
     Map<String, Object?>? resume,
     String? seedContext,
   }) async {
+    _lastConfigure = (
+      mode: mode,
+      ttsEnabled: ttsEnabled,
+      localOnlyTts: localOnlyTts,
+      voiceId: voiceId,
+      speed: speed,
+      micSampleRate: micSampleRate,
+      playbackSampleRate: playbackSampleRate,
+      codec: codec,
+      vad: vad,
+      seedContext: seedContext,
+    );
     if (mode != 'duplex_call') {
       _heartbeatInterval = const Duration(seconds: 15);
     }
@@ -1379,6 +1440,7 @@ class CompanionWebSocketService {
   }
 
   void dispose() {
+    _instances.remove(this);
     _account?.removeListener(_onAccountChanged);
     _isDisposed = true;
     if (identical(_live, this)) _live = null;
