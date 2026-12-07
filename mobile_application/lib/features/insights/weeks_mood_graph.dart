@@ -770,7 +770,7 @@ class _GraphLegend extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 5),
-                Text('Same mood', style: textStyle),
+                Flexible(child: Text('Same mood', style: textStyle)),
               ],
             ),
             Row(
@@ -786,7 +786,7 @@ class _GraphLegend extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 5),
-                Text('Engine → Edit', style: textStyle),
+                Flexible(child: Text('Engine → Edit', style: textStyle)),
               ],
             ),
           ] else ...[

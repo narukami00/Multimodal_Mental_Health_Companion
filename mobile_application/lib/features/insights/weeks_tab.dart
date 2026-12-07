@@ -313,7 +313,11 @@ class _WeeksTabState extends State<WeeksTab> {
                 children: [
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 4),
-                    child: Row(
+                    child: Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 8,
+                      runSpacing: 6,
                       children: [
                         Text(
                           'MOOD GRAPH',
@@ -324,29 +328,33 @@ class _WeeksTabState extends State<WeeksTab> {
                             color: palette.mutedInk,
                           ),
                         ),
-                        const Spacer(),
-                        if (_focusedMood != null) ...[
-                          _FilterChipPill(
-                            label: Moods.display(_focusedMood),
-                            dotColor:
-                                moodColors[_focusedMood] ??
-                                const Color(0xFFB4ADD6),
-                            surface: palette.surface,
-                            onTap: () => _toggleMoodFilter(null, scope),
-                          ),
-                          const SizedBox(width: 6),
-                        ],
-                        _CorrectionsTogglePill(
-                          count: scope.correctedCount,
-                          enabled: _showCorrections,
-                          surface: palette.surface,
-                          muted: palette.mutedInk,
-                          onTap: () {
-                            HapticFeedback.selectionClick();
-                            setState(
-                              () => _showCorrections = !_showCorrections,
-                            );
-                          },
+                        Wrap(
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          spacing: 6,
+                          runSpacing: 6,
+                          children: [
+                            if (_focusedMood != null)
+                              _FilterChipPill(
+                                label: Moods.display(_focusedMood),
+                                dotColor:
+                                    moodColors[_focusedMood] ??
+                                    const Color(0xFFB4ADD6),
+                                surface: palette.surface,
+                                onTap: () => _toggleMoodFilter(null, scope),
+                              ),
+                            _CorrectionsTogglePill(
+                              count: scope.correctedCount,
+                              enabled: _showCorrections,
+                              surface: palette.surface,
+                              muted: palette.mutedInk,
+                              onTap: () {
+                                HapticFeedback.selectionClick();
+                                setState(
+                                  () => _showCorrections = !_showCorrections,
+                                );
+                              },
+                            ),
+                          ],
                         ),
                       ],
                     ),
@@ -438,16 +446,18 @@ class _WeeksTabState extends State<WeeksTab> {
               padding: const EdgeInsets.fromLTRB(2, 22, 2, 10),
               child: Row(
                 children: [
-                  Text(
-                    'YOUR GROWING WEEKS',
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 1.3,
-                      color: palette.mutedInk,
+                  Expanded(
+                    child: Text(
+                      'YOUR GROWING WEEKS',
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 1.3,
+                        color: palette.mutedInk,
+                      ),
                     ),
                   ),
-                  const Spacer(),
+                  const SizedBox(width: 8),
                   Text(
                     '${allWeeks.length} ${allWeeks.length == 1 ? 'week' : 'weeks'}',
                     style: TextStyle(
@@ -606,8 +616,11 @@ class _PeriodNavigator extends StatelessWidget {
         Expanded(
           child: Column(
             children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
+              Wrap(
+                alignment: WrapAlignment.center,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 6,
+                runSpacing: 4,
                 children: [
                   Text(
                     eyebrow,
@@ -618,8 +631,7 @@ class _PeriodNavigator extends StatelessWidget {
                       color: _plum,
                     ),
                   ),
-                  if (isGrowing) ...[
-                    const SizedBox(width: 6),
+                  if (isGrowing)
                     Container(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 6,
@@ -639,7 +651,6 @@ class _PeriodNavigator extends StatelessWidget {
                         ),
                       ),
                     ),
-                  ],
                 ],
               ),
               const SizedBox(height: 2),
@@ -763,12 +774,16 @@ class _CorrectionsTogglePill extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 5),
-            Text(
-              'Corrections ($count)',
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w800,
-                color: enabled ? _plum : muted,
+            Flexible(
+              child: Text(
+                'Corrections ($count)',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w800,
+                  color: enabled ? _plum : muted,
+                ),
               ),
             ),
           ],
@@ -806,12 +821,16 @@ class _FilterChipPill extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(
-              label,
-              style: const TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w800,
-                color: insightInk,
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w800,
+                  color: insightInk,
+                ),
               ),
             ),
             const SizedBox(width: 4),
@@ -957,37 +976,46 @@ class _EntryInspector extends StatelessWidget {
           // Mode + time + Open › action
           Row(
             children: [
-              Icon(_modeIcon(entry.session.mode), size: 15, color: effColor),
-              const SizedBox(width: 6),
-              if (dayEntries.length > 1) ...[
-                Text(
-                  formatTime(entry.session.createdAt),
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w800,
-                    color: ink,
-                  ),
-                ),
-                const SizedBox(width: 6),
-              ],
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                decoration: BoxDecoration(
-                  color: barTrack,
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                child: Text(
-                  pattern != null && pattern.isNotEmpty
-                      ? '${_modeName(entry.session.mode)} ($pattern)'
-                      : _modeName(entry.session.mode),
-                  style: TextStyle(
-                    fontSize: 10,
-                    fontWeight: FontWeight.w800,
-                    color: muted,
-                  ),
+              Expanded(
+                child: Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 6,
+                  runSpacing: 4,
+                  children: [
+                    Icon(_modeIcon(entry.session.mode), size: 15, color: effColor),
+                    if (dayEntries.length > 1)
+                      Text(
+                        formatTime(entry.session.createdAt),
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w800,
+                          color: ink,
+                        ),
+                      ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: barTrack,
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        pattern != null && pattern.isNotEmpty
+                            ? '${_modeName(entry.session.mode)} ($pattern)'
+                            : _modeName(entry.session.mode),
+                        style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w800,
+                          color: muted,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              const Spacer(),
+              const SizedBox(width: 8),
               GestureDetector(
                 key: const ValueKey('weeks-open-entry'),
                 behavior: HitTestBehavior.opaque,
@@ -1426,7 +1454,10 @@ class _EmotionMixCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 5),
                     if (topMood != null)
-                      Row(
+                      Wrap(
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: 8,
+                        runSpacing: 4,
                         children: [
                           Container(
                             width: 13,
@@ -1438,7 +1469,6 @@ class _EmotionMixCard extends StatelessWidget {
                               shape: BoxShape.circle,
                             ),
                           ),
-                          const SizedBox(width: 8),
                           Text(
                             Moods.display(topMood),
                             style: TextStyle(
@@ -1447,7 +1477,6 @@ class _EmotionMixCard extends StatelessWidget {
                               color: ink,
                             ),
                           ),
-                          const SizedBox(width: 8),
                           Text(
                             '${scope.topMoodCount} of $totalMooded',
                             style: TextStyle(
@@ -1808,29 +1837,35 @@ class _PhoneGoalsCard extends StatelessWidget {
                   trackColor: barTrack,
                 ),
                 child: Center(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        judged > 0 ? '$met/$judged' : '—',
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w800,
-                          color: ink,
-                          height: 1.1,
-                        ),
+                  child: Padding(
+                    padding: const EdgeInsets.all(10),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            judged > 0 ? '$met/$judged' : '—',
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w800,
+                              color: ink,
+                              height: 1.1,
+                            ),
+                          ),
+                          const SizedBox(height: 1),
+                          Text(
+                            judged > 0 ? '$pct% MET' : 'NO GOALS',
+                            style: TextStyle(
+                              fontSize: 9,
+                              fontWeight: FontWeight.w800,
+                              color: muted,
+                              letterSpacing: 0.4,
+                            ),
+                          ),
+                        ],
                       ),
-                      const SizedBox(height: 1),
-                      Text(
-                        judged > 0 ? '$pct% MET' : 'NO GOALS',
-                        style: TextStyle(
-                          fontSize: 9,
-                          fontWeight: FontWeight.w800,
-                          color: muted,
-                          letterSpacing: 0.4,
-                        ),
-                      ),
-                    ],
+                    ),
                   ),
                 ),
               ),
@@ -2152,8 +2187,11 @@ class _WeekSparklineShelf extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final textScale = MediaQuery.textScalerOf(context)
+        .scale(1.0)
+        .clamp(1.0, 2.2);
     return SizedBox(
-      height: 106,
+      height: 106 + (textScale - 1.0) * 44,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         physics: const BouncingScrollPhysics(),
@@ -2202,6 +2240,8 @@ class _WeekSparklineShelf extends StatelessWidget {
                       Expanded(
                         child: Text(
                           _shortStart(w.weekStart),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             fontSize: 11.5,
                             fontWeight: FontWeight.w800,
