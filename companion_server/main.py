@@ -76,6 +76,7 @@ async def healthz():
 
     return {
         "status": "ok",
+        "auth_mode": server_auth.mode,
         "phase": 6,
         "phase_name": "local_tts_audio_streaming",
         "gpu_vram_used_mb": gpu_vram_used,

@@ -18,9 +18,9 @@ from urllib.parse import urlsplit
 
 
 class AuthError(Exception):
-    def __init__(self, status: int, detail: str):
+    def __init__(self, status: int, detail: str, code: str = ""):
         super().__init__(detail)
-        self.status, self.detail = status, detail
+        self.status, self.detail, self.code = status, detail, code
 
 
 @dataclass(frozen=True)
@@ -29,25 +29,59 @@ class Identity:
     expires_at: int
 
 
+MIN_PAIRING_TOKEN_LEN = 32
+_MIN_PAIRING_DISTINCT_CHARS = 12
+
+
+def _looks_like_jwt(token: str) -> bool:
+    parts = token.split(".")
+    return len(parts) == 3 and all(parts) and parts[0].startswith("eyJ")
+
+
+def _validate_pairing_token(token: str) -> None:
+    if (
+        not token
+        or len(token) < MIN_PAIRING_TOKEN_LEN
+        or any(ch.isspace() for ch in token)
+        or len(set(token)) < _MIN_PAIRING_DISTINCT_CHARS
+    ):
+        raise AuthError(
+            503,
+            "Single-User mode requires a strong random pairing key (at least 32 characters).",
+            code="weak_pairing_key",
+        )
+
+
 @dataclass(frozen=True)
 class AuthSettings:
     project_id: str
     mode: str = "firebase"
     emulator_host: str = ""
+    pairing_token: str = ""
 
     @classmethod
     def from_env(cls):
-        settings = cls(os.environ.get("SOLACE_FIREBASE_PROJECT_ID", "").strip(),
-                       os.environ.get("SOLACE_AUTH_MODE", "firebase").strip(),
-                       os.environ.get("FIREBASE_AUTH_EMULATOR_HOST", "").strip())
+        settings = cls(
+            os.environ.get("SOLACE_FIREBASE_PROJECT_ID", "").strip(),
+            os.environ.get("SOLACE_AUTH_MODE", "firebase").strip() or "firebase",
+            os.environ.get("FIREBASE_AUTH_EMULATOR_HOST", "").strip(),
+            os.environ.get("SOLACE_PAIRING_TOKEN", "").strip(),
+        )
         settings.validate()
         return settings
 
     def validate(self):
-        if not self.project_id or self.mode not in {"firebase", "emulator"}:
-            raise AuthError(503, "Configure a Firebase project and a supported authentication mode")
+        if self.mode not in {"firebase", "emulator", "single_user"}:
+            raise AuthError(503, "Configure a supported authentication mode", code="invalid_auth_mode")
+        if self.mode == "single_user":
+            if self.emulator_host:
+                raise AuthError(503, "Emulator configuration is forbidden in Single-User mode", code="invalid_auth_mode")
+            _validate_pairing_token(self.pairing_token)
+            return
+        if not self.project_id:
+            raise AuthError(503, "Configure a Firebase project and a supported authentication mode", code="missing_firebase_project")
         if self.mode == "firebase" and self.emulator_host:
-            raise AuthError(503, "Emulator configuration is forbidden in Firebase production mode")
+            raise AuthError(503, "Emulator configuration is forbidden in Firebase production mode", code="invalid_auth_mode")
         if self.mode == "emulator":
             parsed = urlsplit("//" + self.emulator_host)
             try:
@@ -56,7 +90,54 @@ class AuthSettings:
             except ValueError:
                 valid = False
             if not valid:
-                raise AuthError(503, "Emulator mode requires a loopback FIREBASE_AUTH_EMULATOR_HOST host:port")
+                raise AuthError(503, "Emulator mode requires a loopback FIREBASE_AUTH_EMULATOR_HOST host:port", code="invalid_emulator_host")
+
+
+class SingleUserVerifier:
+    """Constant-time 256-bit paired-device key verifier for personal self-hosting.
+
+    Requires an explicit strong random SOLACE_PAIRING_TOKEN transferred via QR code.
+    Never accepts anonymous requests, query tokens, or Firebase JWTs.
+    """
+
+    def __init__(self, settings: AuthSettings, *, clock=time.time, lease_horizon_s: int = 86400):
+        settings.validate()
+        if settings.mode != "single_user":
+            raise AuthError(503, "Single-User verifier requires single_user auth mode", code="invalid_auth_mode")
+        self.settings = settings
+        self._clock = clock
+        self._horizon = lease_horizon_s
+        self._expected_bytes = settings.pairing_token.encode("utf-8")
+
+    def __call__(self, token: str) -> Identity:
+        env_mode = os.environ.get("SOLACE_AUTH_MODE", "").strip()
+        if env_mode and env_mode != "single_user":
+            raise AuthError(503, "Authentication mode changed; restart the server", code="auth_env_changed")
+        env_tok = os.environ.get("SOLACE_PAIRING_TOKEN", "").strip()
+        if env_tok and not hmac.compare_digest(env_tok.encode("utf-8"), self._expected_bytes):
+            raise AuthError(503, "Pairing key changed; restart the server", code="auth_env_changed")
+
+        candidate = token.encode("utf-8", "ignore")
+        if not hmac.compare_digest(candidate, self._expected_bytes):
+            if _looks_like_jwt(token):
+                raise AuthError(
+                    401,
+                    "This server is in Single-User mode. Scan its QR code in Connection to pair.",
+                    code="single_user_key_required",
+                )
+            raise AuthError(
+                401,
+                "Pairing key was rejected or rotated. Re-scan the server QR code in Connection.",
+                code="pairing_key_invalid",
+            )
+        return Identity("local_owner", int(self._clock()) + self._horizon)
+
+
+def build_verifier(settings: AuthSettings):
+    settings.validate()
+    if settings.mode == "single_user":
+        return SingleUserVerifier(settings)
+    return FirebaseVerifier(settings)
 
 
 class FirebaseVerifier:
@@ -105,16 +186,22 @@ class FirebaseVerifier:
         except Exception as exc:
             # Never return SDK diagnostics containing token, account or credential details.
             if type(exc).__name__ in {"InvalidIdTokenError", "ExpiredIdTokenError", "RevokedIdTokenError", "UserDisabledError", "UserNotFoundError", "ValueError"}:
-                raise AuthError(401, "Invalid or expired identity token") from None
-            raise AuthError(503, "Identity verification is temporarily unavailable") from None
+                if not _looks_like_jwt(token):
+                    raise AuthError(
+                        401,
+                        "This server requires signing in with a Solace account.",
+                        code="firebase_signin_required",
+                    ) from None
+                raise AuthError(401, "Invalid or expired identity token", code="invalid_token") from None
+            raise AuthError(503, "Identity verification is temporarily unavailable", code="auth_unavailable") from None
 
 
 def bearer_identity(authorization: Optional[str], verifier: Callable[[str], Identity]) -> Identity:
     if not authorization or len(authorization) > 16384:
-        raise AuthError(401, "Sign in to use the companion server")
+        raise AuthError(401, "Sign in or pair this phone with the server QR code.", code="auth_required")
     parts = authorization.split()
     if len(parts) != 2 or parts[0].lower() != "bearer":
-        raise AuthError(401, "A Firebase bearer identity token is required")
+        raise AuthError(401, "A valid bearer token is required.", code="auth_required")
     return verifier(parts[1])
 
 
