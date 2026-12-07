@@ -46,6 +46,7 @@ class ProcessManager:
         }
         self.control_logs: Deque[Dict[str, Any]] = deque(maxlen=200)
         self._locks: Dict[str, asyncio.Lock] = {k: asyncio.Lock() for k in SERVICE_NAMES}
+        self._all_lock = asyncio.Lock()
         self._http = httpx.AsyncClient(timeout=2.0)
 
     def _append_log(self, service_name: str, line: str, level: str = "info") -> None:
@@ -139,15 +140,28 @@ class ProcessManager:
             if cfg.get("phone_face_dir") and Path(cfg["phone_face_dir"]).is_dir():
                 env["SOLACE_PHONE_FACE_DIR"] = cfg["phone_face_dir"]
 
-            auth_mode = cfg.get("auth_mode") or "firebase"
+            auth_mode = cfg.get("auth_mode") or "single_user"
             env["SOLACE_AUTH_MODE"] = auth_mode
-            env["SOLACE_FIREBASE_CHECK_REVOKED"] = "1" if cfg.get("firebase_check_revoked", False) else "0"
-            if cfg.get("firebase_project_id"):
-                env["SOLACE_FIREBASE_PROJECT_ID"] = cfg["firebase_project_id"]
-            if auth_mode == "emulator" and cfg.get("firebase_emulator_host"):
-                env["FIREBASE_AUTH_EMULATOR_HOST"] = cfg["firebase_emulator_host"]
-            else:
+            if auth_mode == "single_user":
+                token = str(cfg.get("pairing_token") or "").strip()
+                if len(token) < 32:
+                    raise RuntimeError("Single-User pairing key is missing. Open Configure and click Rotate Key.")
+                env["SOLACE_PAIRING_TOKEN"] = token
+                env.pop("SOLACE_FIREBASE_PROJECT_ID", None)
                 env.pop("FIREBASE_AUTH_EMULATOR_HOST", None)
+            else:
+                env.pop("SOLACE_PAIRING_TOKEN", None)
+                env["SOLACE_FIREBASE_CHECK_REVOKED"] = "1" if cfg.get("firebase_check_revoked", False) else "0"
+                pid = str(cfg.get("firebase_project_id") or "").strip()
+                if not pid:
+                    raise RuntimeError(
+                        "Firebase Project ID is empty. Enter it in Configure, or switch Auth Mode to Single-User Personal."
+                    )
+                env["SOLACE_FIREBASE_PROJECT_ID"] = pid
+                if auth_mode == "emulator" and cfg.get("firebase_emulator_host"):
+                    env["FIREBASE_AUTH_EMULATOR_HOST"] = cfg["firebase_emulator_host"]
+                else:
+                    env.pop("FIREBASE_AUTH_EMULATOR_HOST", None)
             if cfg.get("cors_origins"):
                 env["SOLACE_CORS_ORIGINS"] = cfg["cors_origins"]
 
@@ -322,30 +336,32 @@ class ProcessManager:
         return await self.start(name, cfg)
 
     async def start_all(self, cfg: Dict[str, Any]) -> Dict[str, Any]:
-        results: Dict[str, Any] = {}
-        tasks = []
-        if cfg.get("emotion_enabled", True):
-            tasks.append(("emotion", self.start("emotion", cfg)))
-        if cfg.get("llm_use_llamacpp", True):
-            tasks.append(("llm", self.start("llm", cfg)))
-        for name, coro in tasks:
-            results[name] = await coro
-        # Wait briefly so llama.cpp / emotion bind ports before companion starts checking them.
-        await asyncio.sleep(0.5)
-        results["companion"] = await self.start("companion", cfg)
-        # Silently ensure Tailscale Desktop forwards HTTPS -> companion port if signed in.
-        port = int(cfg.get("companion_port", 8000))
-        ts = await asyncio.to_thread(get_tailscale_status, port)
-        if ts.get("running") and not ts.get("serve_active"):
-            await asyncio.to_thread(enable_tailscale_https, port)
-        ok = all(r.get("ok") for r in results.values())
-        return {"ok": ok, "results": results}
+        async with self._all_lock:
+            results: Dict[str, Any] = {}
+            tasks = []
+            if cfg.get("emotion_enabled", True):
+                tasks.append(("emotion", self.start("emotion", cfg)))
+            if cfg.get("llm_use_llamacpp", True):
+                tasks.append(("llm", self.start("llm", cfg)))
+            for name, coro in tasks:
+                results[name] = await coro
+            # Wait briefly so llama.cpp / emotion bind ports before companion starts checking them.
+            await asyncio.sleep(0.5)
+            results["companion"] = await self.start("companion", cfg)
+            # Silently ensure Tailscale Desktop forwards HTTPS -> companion port if signed in.
+            port = int(cfg.get("companion_port", 8000))
+            ts = await asyncio.to_thread(get_tailscale_status, port)
+            if ts.get("running") and not ts.get("serve_active"):
+                await asyncio.to_thread(enable_tailscale_https, port)
+            ok = all(r.get("ok") for r in results.values())
+            return {"ok": ok, "results": results}
 
     async def stop_all(self, cfg: Dict[str, Any]) -> Dict[str, Any]:
-        results: Dict[str, Any] = {}
-        for name in ("companion", "llm", "emotion"):
-            results[name] = await self.stop(name, cfg)
-        return {"ok": True, "results": results}
+        async with self._all_lock:
+            results: Dict[str, Any] = {}
+            for name in ("companion", "llm", "emotion"):
+                results[name] = await self.stop(name, cfg)
+            return {"ok": True, "results": results}
 
     def get_logs(self, name: str, limit: int = 200) -> List[Dict[str, Any]]:
         limit = max(1, min(400, limit))

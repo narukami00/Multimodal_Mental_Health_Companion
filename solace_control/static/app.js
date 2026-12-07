@@ -441,9 +441,9 @@
     $("#blob-kicker").textContent = kicker;
     $("#blob-title").textContent = title;
 
-    const missingFirebase = cfg.auth_mode !== "emulator" && !cfg.firebase_project_id;
+    const missingFirebase = cfg.auth_mode === "firebase" && !cfg.firebase_project_id;
     $("#blob-hint").textContent = missingFirebase
-      ? "First-time setup: open Guide to add your Firebase Project ID"
+      ? "Set your Firebase Project ID in Configure — or switch to Single-User Personal mode"
       : "Drag or tap Sol · Click any orbital engine to inspect its console stream";
 
     // Feed living blob + animated topology canvas
@@ -522,6 +522,12 @@
       readyBox.style.display = "flex";
       setupBox.style.display = "none";
       $("#ts-https-url").textContent = ts.https_url;
+      const modeNote = $("#pairing-mode-note");
+      if (modeNote) {
+        modeNote.innerHTML = cfg.auth_mode === "single_user"
+          ? `<strong>Single-User Mode:</strong> Your QR code and copied link include your private 256-bit pairing key — no Google or Firebase sign-in required.`
+          : `<strong>Multi-User Mode (Firebase):</strong> Each user signs into their own Solace account after scanning the QR code.`;
+      }
     } else if (!ts.installed) {
       setLed("#ts-led", "warn");
       $("#ts-status-text").textContent = "Install Tailscale";
@@ -656,7 +662,10 @@
     if (name === "companion") {
       $("#sp-comp-port").textContent = `:${svc.port}`;
       $("#sp-comp-stt").textContent = `${cfg.stt_model || "base.en"} · ${h.tts_engine || cfg.tts_engine || "auto"}`;
-      $("#sp-comp-auth").textContent = cfg.auth_mode === "emulator" ? "Emulator" : (cfg.firebase_project_id || "Missing ID");
+      $("#sp-comp-auth").textContent =
+        cfg.auth_mode === "single_user"
+          ? "Single-User (QR)"
+          : (cfg.auth_mode === "emulator" ? "Emulator" : (cfg.firebase_project_id || "Missing ID"));
     } else if (name === "llm") {
       const fname = (cfg.llm_model_file || "").split(/[\\/]/).pop() || "Fallback HF";
       $("#sp-llm-model").textContent = cfg.llm_use_llamacpp ? fname : "HF Fallback";
@@ -700,7 +709,42 @@
       if (el.type === "checkbox") el.checked = Boolean(cfg[el.name]);
       else el.value = cfg[el.name] ?? "";
     }
+    const hint = $("#cfg-key-hint");
+    if (hint && cfg.pairing_token_hint) {
+      hint.textContent = `Active key: ${cfg.pairing_token_hint} · embedded automatically in QR`;
+    }
+    syncAuthFields();
   }
+
+  function syncAuthFields() {
+    const mode = $("#cfg-auth-select")?.value || "single_user";
+    const isSingle = mode === "single_user";
+    const isEmu = mode === "emulator";
+    $("#cfg-single-user-wrap").style.display = isSingle ? "flex" : "none";
+    $("#cfg-fb-project-wrap").style.display = isSingle ? "none" : "flex";
+    $("#cfg-fb-revoked-wrap").style.display = mode === "firebase" ? "flex" : "none";
+    $("#cfg-fb-emu-wrap").style.display = isEmu ? "flex" : "none";
+  }
+
+  $("#cfg-auth-select").addEventListener("change", syncAuthFields);
+
+  $("#btn-rotate-key").addEventListener("click", async () => {
+    const b = $("#btn-rotate-key");
+    b.disabled = true;
+    try {
+      const res = await api("/api/config/rotate_key", { method: "POST" });
+      await pollOnce();
+      if (res.needs_restart) {
+        openRestartModal(["companion"], !!state.snapshot?.services?.companion?.external);
+      } else {
+        toast("New 256-bit pairing key generated! QR code updated.");
+      }
+    } catch (e) {
+      toast(e.message, true);
+    } finally {
+      b.disabled = false;
+    }
+  });
 
   /* -----------------------------------------------------------------------
    * Logs
@@ -800,7 +844,8 @@
 
   $("#btn-copy-https").addEventListener("click", () => {
     const ts = state.snapshot?.network?.tailscale;
-    copyText(ts?.https_url || "", "Server link");
+    const isSingle = state.snapshot?.config?.auth_mode === "single_user";
+    copyText(isSingle ? (ts?.pairing_uri || ts?.https_url || "") : (ts?.https_url || ""), isSingle ? "Single-User pairing link" : "Server link");
   });
 
   /* -----------------------------------------------------------------------

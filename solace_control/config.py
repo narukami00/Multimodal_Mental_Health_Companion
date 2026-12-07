@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import re
+import secrets
 import shutil
 import sys
 from typing import Any, Dict, List, Optional
@@ -121,6 +122,18 @@ def scan_gguf_models(models_dir: str) -> List[Dict[str, Any]]:
     return out
 
 
+def generate_pairing_token() -> str:
+    """Generate a 256-bit URL-safe random pairing key for Single-User mode."""
+    return "solace_k_" + secrets.token_urlsafe(32)
+
+
+def _is_strong_pairing_token(token: Any) -> bool:
+    if not isinstance(token, str):
+        return False
+    t = token.strip()
+    return len(t) >= 32 and not any(ch.isspace() for ch in t) and len(set(t)) >= 12
+
+
 def discover_defaults(repo_root: Path = REPO_ROOT) -> Dict[str, Any]:
     """Build sensible auto-discovered defaults for any host (and this machine)."""
     local_env = _parse_env_file(repo_root / "emotion_server" / "local.env")
@@ -190,12 +203,20 @@ def discover_defaults(repo_root: Path = REPO_ROOT) -> Dict[str, Any]:
             phone_face_dir = c
             break
 
+    fb_project_id = _read_firebase_project_id(repo_root)
+    env_auth_mode = os.environ.get("SOLACE_AUTH_MODE", "").strip()
+    default_auth_mode = env_auth_mode if env_auth_mode in ("single_user", "firebase", "emulator") else (
+        "firebase" if fb_project_id else "single_user"
+    )
+    env_pairing = os.environ.get("SOLACE_PAIRING_TOKEN", "").strip()
+
     return {
         # Hosting & Access
         "deployment_mode": "personal",  # "personal" | "organization"
         "organization_name": "Solace Self-Hosted",
-        "auth_mode": os.environ.get("SOLACE_AUTH_MODE", "firebase"),
-        "firebase_project_id": _read_firebase_project_id(repo_root),
+        "auth_mode": default_auth_mode,
+        "pairing_token": env_pairing if _is_strong_pairing_token(env_pairing) else generate_pairing_token(),
+        "firebase_project_id": fb_project_id,
         "firebase_check_revoked": bool(os.environ.get("GOOGLE_APPLICATION_CREDENTIALS", "").strip()),
         "firebase_emulator_host": os.environ.get("FIREBASE_AUTH_EMULATOR_HOST", "127.0.0.1:9099"),
         "companion_host": "0.0.0.0",
@@ -234,17 +255,42 @@ ALLOWED_CONFIG_KEYS = frozenset(discover_defaults().keys())
 
 def load_config(config_path: Path = CONFIG_PATH, repo_root: Path = REPO_ROOT) -> Dict[str, Any]:
     defaults = discover_defaults(repo_root)
-    if not config_path.is_file():
-        return defaults
-    try:
-        stored = json.loads(config_path.read_text(encoding="utf-8"))
-        if isinstance(stored, dict):
-            for k, v in stored.items():
-                if k in defaults:
-                    defaults[k] = v
-    except Exception:
-        pass
+    needs_persist = False
+    if config_path.is_file():
+        try:
+            stored = json.loads(config_path.read_text(encoding="utf-8"))
+            if isinstance(stored, dict):
+                for k, v in stored.items():
+                    if k in defaults:
+                        defaults[k] = v
+        except Exception:
+            # Corrupted config.json: fall back cleanly to discovered defaults.
+            needs_persist = True
+    else:
+        needs_persist = True
+
+    if not _is_strong_pairing_token(defaults.get("pairing_token")):
+        defaults["pairing_token"] = generate_pairing_token()
+        needs_persist = True
+    if defaults.get("auth_mode") not in ("single_user", "firebase", "emulator"):
+        defaults["auth_mode"] = "firebase" if defaults.get("firebase_project_id") else "single_user"
+        needs_persist = True
+
+    if needs_persist:
+        try:
+            config_path.parent.mkdir(parents=True, exist_ok=True)
+            config_path.write_text(json.dumps(defaults, indent=2), encoding="utf-8")
+        except OSError:
+            pass
     return defaults
+
+
+def rotate_pairing_token(config_path: Path = CONFIG_PATH, repo_root: Path = REPO_ROOT) -> Dict[str, Any]:
+    current = load_config(config_path, repo_root)
+    current["pairing_token"] = generate_pairing_token()
+    config_path.parent.mkdir(parents=True, exist_ok=True)
+    config_path.write_text(json.dumps(current, indent=2), encoding="utf-8")
+    return current
 
 
 def save_config(updates: Dict[str, Any], config_path: Path = CONFIG_PATH, repo_root: Path = REPO_ROOT) -> Dict[str, Any]:
@@ -252,7 +298,7 @@ def save_config(updates: Dict[str, Any], config_path: Path = CONFIG_PATH, repo_r
     int_fields = {"companion_port", "emotion_port", "llm_port", "llama_ngl", "llama_ctx", "tts_threads"}
     bool_fields = {"emotion_enabled", "emotion_face_enabled", "llm_use_llamacpp", "tts_local_only", "firebase_check_revoked"}
     for key, val in updates.items():
-        if key not in ALLOWED_CONFIG_KEYS:
+        if key not in ALLOWED_CONFIG_KEYS or key == "pairing_token":
             continue
         if key in int_fields:
             try:
@@ -263,6 +309,11 @@ def save_config(updates: Dict[str, Any], config_path: Path = CONFIG_PATH, repo_r
             current[key] = bool(val)
         else:
             current[key] = "" if val is None else str(val).strip()
+
+    if current.get("auth_mode") not in ("single_user", "firebase", "emulator"):
+        current["auth_mode"] = "single_user"
+    if not _is_strong_pairing_token(current.get("pairing_token")):
+        current["pairing_token"] = generate_pairing_token()
 
     # Clamp ports to valid user range
     for pkey, default_port in (("companion_port", 8000), ("emotion_port", 8766), ("llm_port", 8081)):
@@ -291,7 +342,8 @@ def discovery_catalog(cfg: Dict[str, Any]) -> Dict[str, Any]:
             {"id": "mock", "label": "Mock Tone (testing / zero-weight)"},
         ],
         "auth_modes": [
-            {"id": "firebase", "label": "Firebase Auth (Recommended for production & HTTPS)"},
-            {"id": "emulator", "label": "Firebase Local Emulator (Dev / offline lab)"},
+            {"id": "single_user", "label": "Single-User Personal (QR Pairing Key — no Firebase needed)"},
+            {"id": "firebase", "label": "Multi-User / Organization (Firebase Auth)"},
+            {"id": "emulator", "label": "Local Firebase Emulator (Dev / offline lab)"},
         ],
     }

@@ -1,10 +1,33 @@
 @echo off
 rem One-click launcher for the Solace Server Control Panel (http://127.0.0.1:8787).
-rem Starts the strictly local FastAPI supervisor and opens it in your system default browser.
+rem Automatically installs Python web dependencies on a fresh clone if missing, then opens your default browser.
 setlocal
 title Solace Server Control Panel
 set "ROOT=%~dp0"
 set "URL=http://127.0.0.1:8787"
+
+where python >nul 2>&1
+if errorlevel 1 (
+  echo.
+  echo  Python 3 was not found in PATH.
+  echo  Install Python 3.10+ from https://www.python.org/downloads/ and check "Add Python to PATH".
+  echo.
+  pause
+  exit /b 1
+)
+
+python -c "import fastapi, uvicorn, httpx" >nul 2>&1
+if errorlevel 1 (
+  echo.
+  echo  First-time setup: installing Solace Server Python dependencies ...
+  python -m pip install -r "%ROOT%companion_server\requirements.txt"
+  if errorlevel 1 (
+    echo.
+    echo  Dependency installation failed. Check the error above and try again.
+    pause
+    exit /b 1
+  )
+)
 
 echo.
 echo  Starting Solace Server Control Panel on %URL% ...

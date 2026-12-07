@@ -296,7 +296,7 @@
               </div>
             </div>
 
-            <div style="font-size:12px; color:var(--ink-muted); line-height:1.45;">
+            <div style="font-size:12px; color:var(--ink-muted); line-height:1.45;" id="pairing-mode-note">
               Your server runs privately inside your Tailscale network &mdash; never exposed to the public internet. Use <strong>Wake Solace / Sleep All</strong> on the <strong>Core</strong> tab to turn the server on or off.
             </div>
           </div>
@@ -528,7 +528,18 @@
               <label>Authentication Mode</label>
               <select name="auth_mode" id="cfg-auth-select"></select>
             </div>
-            <div class="field">
+            <!-- Shown in Single-User Personal mode -->
+            <div class="field full" id="cfg-single-user-wrap" style="display:none;">
+              <div class="switch-row">
+                <div>
+                  <div class="switch-title">256-Bit QR Pairing Key</div>
+                  <div class="switch-sub" id="cfg-key-hint">Auto-generated · no Firebase account required</div>
+                </div>
+                <button type="button" class="btn btn-xs" id="btn-rotate-key">Rotate Key</button>
+              </div>
+            </div>
+            <!-- Shown in Multi-User Firebase / Emulator modes -->
+            <div class="field" id="cfg-fb-project-wrap">
               <label>Firebase Project ID</label>
               <input type="text" name="firebase_project_id" />
             </div>
@@ -536,7 +547,7 @@
               <label>Companion Port</label>
               <input type="number" name="companion_port" min="1024" max="65535" />
             </div>
-            <div class="field full">
+            <div class="field full" id="cfg-fb-revoked-wrap">
               <div class="switch-row">
                 <div>
                   <div class="switch-title">Firebase Token Revocation Check</div>
@@ -545,7 +556,7 @@
                 <input type="checkbox" class="jelly-switch" name="firebase_check_revoked" />
               </div>
             </div>
-            <div class="field full">
+            <div class="field full" id="cfg-fb-emu-wrap">
               <label>Emulator Host (Dev Mode Only)</label>
               <input type="text" name="firebase_emulator_host" />
             </div>

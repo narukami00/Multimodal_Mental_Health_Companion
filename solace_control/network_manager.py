@@ -32,7 +32,21 @@ def _run_cmd(args: List[str], timeout: float = 4.0) -> tuple[int, str, str]:
         return 1, "", str(exc)
 
 
-def get_tailscale_status(companion_port: int = 8000) -> Dict[str, Any]:
+def _build_pairing_uri(https_url: str, *, auth_mode: str = "firebase", pairing_token: str = "") -> str:
+    if not https_url:
+        return ""
+    base = f"solace://connect?url={quote(https_url, safe='')}"
+    if auth_mode == "single_user" and pairing_token:
+        return f"{base}&key={quote(pairing_token, safe='')}"
+    return base
+
+
+def get_tailscale_status(
+    companion_port: int = 8000,
+    *,
+    auth_mode: str = "firebase",
+    pairing_token: str = "",
+) -> Dict[str, Any]:
     exe = shutil.which("tailscale")
     if not exe:
         return {
@@ -85,7 +99,7 @@ def get_tailscale_status(companion_port: int = 8000) -> Dict[str, Any]:
 
     running = backend_state.lower() == "running" or bool(dns_name)
     https_url = f"https://{dns_name}" if dns_name else ""
-    pairing_uri = f"solace://connect?url={quote(https_url, safe='')}" if https_url else ""
+    pairing_uri = _build_pairing_uri(https_url, auth_mode=auth_mode, pairing_token=pairing_token)
 
     # Inspect `tailscale serve status --json` (falls back to plain text if older CLI).
     serve_active = False
@@ -106,7 +120,7 @@ def get_tailscale_status(companion_port: int = 8000) -> Dict[str, Any]:
                             if not dns_name and ":" in host_key:
                                 dns_name = host_key.split(":", 1)[0]
                                 https_url = f"https://{dns_name}"
-                                pairing_uri = f"solace://connect?url={quote(https_url, safe='')}"
+                                pairing_uri = _build_pairing_uri(https_url, auth_mode=auth_mode, pairing_token=pairing_token)
         except Exception:
             pass
     if not serve_active:
@@ -250,7 +264,20 @@ def build_setup_checks(
     gguf_ok = bool(cfg.get("llm_model_file") and Path(cfg["llm_model_file"]).is_file())
     llama_ok = bool(cfg.get("llama_server_exe") and Path(cfg["llama_server_exe"]).is_file())
     kokoro_ok = bool(cfg.get("kokoro_dir") and (Path(cfg["kokoro_dir"]) / "model.onnx").is_file())
-    firebase_ok = bool(cfg.get("firebase_project_id")) or cfg.get("auth_mode") == "emulator"
+    auth_mode = cfg.get("auth_mode") or "single_user"
+    if auth_mode == "single_user":
+        auth_ok = len(str(cfg.get("pairing_token") or "")) >= 32
+        auth_detail = "Single-User mode · 256-bit QR pairing key ready (no Firebase needed)" if auth_ok else "Rotate Pairing Key in Configure"
+    elif auth_mode == "emulator":
+        auth_ok = bool(cfg.get("firebase_project_id"))
+        auth_detail = "Local Firebase Emulator mode"
+    else:
+        auth_ok = bool(cfg.get("firebase_project_id"))
+        auth_detail = (
+            f"Multi-User Firebase project: {cfg.get('firebase_project_id')}"
+            if auth_ok
+            else "Set Firebase Project ID in Configure, or switch to Single-User Personal mode"
+        )
     comp_running = bool((services.get("companion") or {}).get("healthy"))
 
     return [
@@ -296,13 +323,9 @@ def build_setup_checks(
         },
         {
             "id": "auth",
-            "title": "Authentication (Firebase Project ID)",
-            "ok": firebase_ok,
-            "detail": (
-                f"Firebase project: {cfg.get('firebase_project_id')}"
-                if cfg.get("auth_mode") != "emulator" and cfg.get("firebase_project_id")
-                else ("Local Firebase Emulator mode" if cfg.get("auth_mode") == "emulator" else "Missing SOLACE_FIREBASE_PROJECT_ID — set in Configuration")
-            ),
+            "title": "Authentication Mode",
+            "ok": auth_ok,
+            "detail": auth_detail,
         },
         {
             "id": "tailscale_https",

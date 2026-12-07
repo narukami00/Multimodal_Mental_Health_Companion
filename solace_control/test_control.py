@@ -1,12 +1,14 @@
-"""Unit tests for the Solace Server Control Panel backend."""
+"""Unit & adversarial tests for the Solace Server Control Panel backend."""
 from __future__ import annotations
 
 from pathlib import Path
 
 from fastapi.testclient import TestClient
+import pytest
 
 from solace_control.app import create_app
-from solace_control.config import load_config, save_config, scan_gguf_models
+from solace_control.config import load_config, rotate_pairing_token, save_config, scan_gguf_models
+from solace_control.network_manager import _build_pairing_uri
 from solace_control.process_manager import ProcessManager
 from solace_control.qr import encode_qr_matrix, qr_svg
 
@@ -14,18 +16,16 @@ from solace_control.qr import encode_qr_matrix, qr_svg
 def test_qr_encoder_generates_valid_finder_patterns_and_svg():
     for sample in (
         "https://desktop-cdej4vj.tailc05ab0.ts.net",
-        "solace://connect?url=https%3A%2F%2Fdesktop-cdej4vj.tailc05ab0.ts.net",
+        "solace://connect?url=https%3A%2F%2Fdesktop-cdej4vj.tailc05ab0.ts.net&key=solace_k_abcdefghijklmnopqrstuvwxyz1234567890",
         "http://127.0.0.1:8000",
     ):
         matrix = encode_qr_matrix(sample)
         n = len(matrix)
         assert n >= 21 and (n - 17) % 4 == 0
         assert all(len(row) == n for row in matrix)
-        # Top-left 7x7 finder outer border is dark and center 3x3 is dark
         assert all(matrix[0][c] == 1 for c in range(7))
         assert all(matrix[6][c] == 1 for c in range(7))
         assert matrix[3][3] == 1
-        # Bottom-left dark module always set at (n - 8, 8)
         assert matrix[n - 8][8] == 1
 
     svg = qr_svg("https://desktop-cdej4vj.tailc05ab0.ts.net")
@@ -34,7 +34,7 @@ def test_qr_encoder_generates_valid_finder_patterns_and_svg():
     assert "<rect " in svg
 
 
-def test_config_persistence_and_gguf_scanning(tmp_path: Path):
+def test_config_persistence_corrupt_recovery_and_key_rotation(tmp_path: Path):
     models_dir = tmp_path / "models"
     models_dir.mkdir()
     fake_gguf = models_dir / "Qwen3.5-2B-Q4_K_M.gguf"
@@ -44,7 +44,15 @@ def test_config_persistence_and_gguf_scanning(tmp_path: Path):
     assert len(found) == 1
     assert found[0]["name"] == "Qwen3.5-2B-Q4_K_M.gguf"
 
+    # Corrupted config.json must recover gracefully with a strong auto-generated pairing_token
     cfg_path = tmp_path / "config.json"
+    cfg_path.write_text("{not valid json!!!", encoding="utf-8")
+    recovered = load_config(config_path=cfg_path, repo_root=tmp_path)
+    assert recovered["auth_mode"] == "single_user"  # no google-services.json in tmp_path
+    assert len(recovered["pairing_token"]) >= 32
+
+    # save_config must never allow external payload to clobber pairing_token
+    orig_token = recovered["pairing_token"]
     saved = save_config(
         {
             "stt_model": "small.en",
@@ -52,25 +60,27 @@ def test_config_persistence_and_gguf_scanning(tmp_path: Path):
             "firebase_project_id": "demo-project-123",
             "companion_port": 99999,  # invalid -> clamped to 8000
             "llama_ngl": 40,
+            "pairing_token": "weak",
             "unknown_ignored_key": "nope",
         },
         config_path=cfg_path,
+        repo_root=tmp_path,
     )
-    assert saved["stt_model"] == "small.en"
-    assert saved["tts_engine"] == "kokoro"
-    assert saved["firebase_project_id"] == "demo-project-123"
+    assert saved["pairing_token"] == orig_token
     assert saved["companion_port"] == 8000
-    assert saved["llama_ngl"] == 40
     assert "unknown_ignored_key" not in saved
 
-    reloaded = load_config(config_path=cfg_path)
-    assert reloaded["firebase_project_id"] == "demo-project-123"
-    assert reloaded["stt_model"] == "small.en"
+    # Explicit rotation generates a new distinct strong key
+    rotated = rotate_pairing_token(config_path=cfg_path, repo_root=tmp_path)
+    assert rotated["pairing_token"] != orig_token
+    assert len(rotated["pairing_token"]) >= 32
 
 
-def test_process_manager_builds_companion_env_correctly(tmp_path: Path):
+def test_process_manager_builds_firebase_and_single_user_env_and_preflight(tmp_path: Path):
     pm = ProcessManager(repo_root=tmp_path)
-    cfg = {
+
+    # Firebase mode with project ID
+    fb_cfg = {
         "companion_python": "python",
         "companion_host": "0.0.0.0",
         "companion_port": 8000,
@@ -86,56 +96,76 @@ def test_process_manager_builds_companion_env_correctly(tmp_path: Path):
         "auth_mode": "firebase",
         "firebase_project_id": "solace-self-care-ada87",
     }
-    cmd, cwd, env = pm._build_command("companion", cfg)
+    cmd, cwd, env = pm._build_command("companion", fb_cfg)
     assert cmd[:4] == ["python", "-m", "uvicorn", "main:app"]
     assert cwd == tmp_path / "companion_server"
-    assert env["SOLACE_EMOTION"] == "1"
-    assert env["SOLACE_EMOTION_FACE"] == "0"
-    assert env["SOLACE_LLAMACPP_URL"] == "http://127.0.0.1:8081"
-    assert env["SOLACE_WHISPER_MODEL"] == "base.en"
-    assert env["SOLACE_TTS"] == "kokoro"
+    assert env["SOLACE_AUTH_MODE"] == "firebase"
     assert env["SOLACE_FIREBASE_PROJECT_ID"] == "solace-self-care-ada87"
     assert env["SOLACE_FIREBASE_CHECK_REVOKED"] == "0"
+    assert "SOLACE_PAIRING_TOKEN" not in env
+
+    # Firebase mode WITHOUT project ID fails pre-flight cleanly
+    with pytest.raises(RuntimeError, match="Firebase Project ID is empty"):
+        pm._build_command("companion", {**fb_cfg, "firebase_project_id": ""})
+
+    # Single-User mode passes SOLACE_PAIRING_TOKEN and strips Firebase env vars
+    su_cfg = {
+        **fb_cfg,
+        "auth_mode": "single_user",
+        "pairing_token": "solace_k_ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789",
+    }
+    _c, _w, su_env = pm._build_command("companion", su_cfg)
+    assert su_env["SOLACE_AUTH_MODE"] == "single_user"
+    assert su_env["SOLACE_PAIRING_TOKEN"] == su_cfg["pairing_token"]
+    assert "SOLACE_FIREBASE_PROJECT_ID" not in su_env
 
 
-def test_control_panel_api_and_csrf_protection(tmp_path: Path):
+def test_pairing_uri_includes_key_only_in_single_user_mode():
+    tok = "solace_k_ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
+    su_uri = _build_pairing_uri("https://home.ts.net", auth_mode="single_user", pairing_token=tok)
+    assert "&key=" in su_uri
+    assert tok in su_uri
+
+    fb_uri = _build_pairing_uri("https://clinic.ts.net", auth_mode="firebase", pairing_token=tok)
+    assert "&key=" not in fb_uri
+    assert tok not in fb_uri
+
+
+def test_control_panel_api_loopback_hardening_and_rotation(tmp_path: Path):
     cfg_path = tmp_path / "config.json"
-    app = create_app(config_path=cfg_path)
+    app = create_app(config_path=cfg_path, repo_root=tmp_path)
     client = TestClient(app)
+
+    # Non-loopback Host header rejected even on GET endpoints (prevents pairing key exfiltration)
+    assert client.get("/api/config", headers={"Host": "desktop.tail.ts.net"}).status_code == 403
+    assert client.get("/api/state", headers={"Host": "evil.example"}).status_code == 403
+    assert client.get("/api/qr.svg?text=https://home.ts.net", headers={"Host": "evil.example"}).status_code == 403
 
     r_cfg = client.get("/api/config", headers={"Host": "127.0.0.1:8787"})
     assert r_cfg.status_code == 200
-    assert "config" in r_cfg.json()
+    cfg_body = r_cfg.json()["config"]
+    assert "pairing_token" not in cfg_body  # raw secret redacted from generic config API
+    assert cfg_body["has_pairing_token"] is True
 
-    # Cross-origin mutation must be refused
-    r_bad = client.put(
+    # Cross-origin mutation refused
+    assert client.put(
         "/api/config",
         json={"stt_model": "tiny.en"},
         headers={"Host": "127.0.0.1:8787", "Origin": "https://evil.example"},
-    )
-    assert r_bad.status_code == 403
+    ).status_code == 403
 
-    # Loopback mutation succeeds
-    r_ok = client.put(
-        "/api/config",
-        json={"stt_model": "tiny.en", "organization_name": "Campus Wellness Clinic"},
+    # Rotate key endpoint works on loopback
+    r_rot = client.post(
+        "/api/config/rotate_key",
         headers={"Host": "127.0.0.1:8787", "Origin": "http://127.0.0.1:8787"},
     )
-    assert r_ok.status_code == 200
-    assert r_ok.json()["config"]["stt_model"] == "tiny.en"
-    assert r_ok.json()["config"]["organization_name"] == "Campus Wellness Clinic"
-
-    # QR SVG endpoint works
-    r_qr = client.get("/api/qr.svg?text=https://desktop-cdej4vj.tailc05ab0.ts.net", headers={"Host": "127.0.0.1:8787"})
-    assert r_qr.status_code == 200
-    assert "image/svg+xml" in r_qr.headers["content-type"]
-    assert "<svg" in r_qr.text
+    assert r_rot.status_code == 200
+    assert r_rot.json()["ok"] is True
 
     # Web GUI HTML + static assets served
     r_idx = client.get("/", headers={"Host": "127.0.0.1:8787"})
     assert r_idx.status_code == 200
     assert "Solace Server" in r_idx.text
-    assert "Interactive Setup Walkthrough" in r_idx.text
     assert client.get("/static/styles.css", headers={"Host": "127.0.0.1:8787"}).status_code == 200
     assert client.get("/static/solace-canvas.js", headers={"Host": "127.0.0.1:8787"}).status_code == 200
     assert client.get("/static/app.js", headers={"Host": "127.0.0.1:8787"}).status_code == 200

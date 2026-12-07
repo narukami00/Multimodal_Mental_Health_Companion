@@ -17,6 +17,7 @@ from .config import (
     discover_defaults,
     discovery_catalog,
     load_config,
+    rotate_pairing_token,
     save_config,
 )
 from .network_manager import (
@@ -63,15 +64,22 @@ def create_app(config_path: Path = CONFIG_PATH, repo_root: Path = REPO_ROOT) -> 
     async def build_state() -> Dict[str, Any]:
         cfg = load_config(config_path, repo_root)
         port = int(cfg.get("companion_port", 8000))
+        auth_mode = str(cfg.get("auth_mode") or "single_user")
+        pairing_token = str(cfg.get("pairing_token") or "")
         services, tailscale, metrics, consent = await asyncio.gather(
             pm.probe_all(cfg),
-            asyncio.to_thread(get_tailscale_status, port),
+            asyncio.to_thread(get_tailscale_status, port, auth_mode=auth_mode, pairing_token=pairing_token),
             asyncio.to_thread(get_system_metrics),
             pm.fetch_consent_monitor(cfg),
         )
         checks = build_setup_checks(cfg, tailscale, services, metrics)
+        # Never leak raw pairing_token in generic config payload; Pairing QR reads tailscale.pairing_uri only.
+        public_cfg = dict(cfg)
+        tok = str(public_cfg.pop("pairing_token", "") or "")
+        public_cfg["has_pairing_token"] = len(tok) >= 32
+        public_cfg["pairing_token_hint"] = f"{tok[:10]}…{tok[-4:]}" if len(tok) >= 16 else ""
         return {
-            "config": cfg,
+            "config": public_cfg,
             "catalog": discovery_catalog(cfg),
             "services": services,
             "network": {
@@ -91,13 +99,32 @@ def create_app(config_path: Path = CONFIG_PATH, repo_root: Path = REPO_ROOT) -> 
         return FileResponse(idx)
 
     @app.get("/api/state")
-    async def api_state():
+    async def api_state(request: Request):
+        _verify_local_origin(request)
         return await build_state()
 
     @app.get("/api/config")
-    async def api_get_config():
+    async def api_get_config(request: Request):
+        _verify_local_origin(request)
         cfg = load_config(config_path, repo_root)
-        return {"config": cfg, "catalog": discovery_catalog(cfg)}
+        public_cfg = dict(cfg)
+        tok = str(public_cfg.pop("pairing_token", "") or "")
+        public_cfg["has_pairing_token"] = len(tok) >= 32
+        public_cfg["pairing_token_hint"] = f"{tok[:10]}…{tok[-4:]}" if len(tok) >= 16 else ""
+        return {"config": public_cfg, "catalog": discovery_catalog(cfg)}
+
+    @app.post("/api/config/rotate_key")
+    async def api_rotate_key(request: Request):
+        _verify_local_origin(request)
+        updated = rotate_pairing_token(config_path, repo_root)
+        comp = pm.services["companion"]
+        running = (comp.proc is not None and comp.proc.returncode is None) or comp.external
+        tok = str(updated.get("pairing_token") or "")
+        return {
+            "ok": True,
+            "needs_restart": running,
+            "pairing_token_hint": f"{tok[:10]}…{tok[-4:]}" if len(tok) >= 16 else "",
+        }
 
     @app.put("/api/config")
     async def api_put_config(payload: Dict[str, Any], request: Request):
@@ -161,7 +188,8 @@ def create_app(config_path: Path = CONFIG_PATH, repo_root: Path = REPO_ROOT) -> 
         raise HTTPException(400, f"Unsupported action: {action}")
 
     @app.get("/api/qr.svg")
-    async def api_qr_svg(text: str = Query(..., min_length=1, max_length=200)):
+    async def api_qr_svg(request: Request, text: str = Query(..., min_length=1, max_length=210)):
+        _verify_local_origin(request)
         try:
             svg = qr_svg(text)
         except ValueError as exc:
