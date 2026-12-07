@@ -14,21 +14,28 @@ class CompanionServerConfig {
   /// MagicDNS hostname for the server on Tailscale.
   static const String defaultMagicDns = 'desktop-cdej4vj.tailc05ab0.ts.net';
 
+  /// Recommended Tailscale HTTPS endpoint served via `tailscale serve --bg 8000`.
+  static const String defaultTailscaleHttps = 'https://$defaultMagicDns';
+
+  /// Standard HTTPS port used by Tailscale Serve and TLS reverse proxies.
+  static const int defaultHttpsPort = 443;
+
   /// Local home Wi-Fi fallback.
   static const String defaultLanIp = '192.168.0.38';
 
   /// USB adb reverse / emulator localhost fallback.
   static const String defaultLocalhost = '127.0.0.1';
 
-  /// Companion server port (FastAPI).
+  /// Companion server port (FastAPI local port).
   static const int defaultPort = 8000;
 
   /// Ordered candidate hosts tried automatically by [CompanionWebSocketService].
   static const List<String> candidateHosts = [
+    defaultTailscaleHttps,
+    defaultLocalhost,
     defaultTailscaleIp,
     defaultMagicDns,
     defaultLanIp,
-    defaultLocalhost,
   ];
 
   /// Preference key for saved companion server host.
