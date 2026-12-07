@@ -89,13 +89,12 @@
             <span class="node-status-text" id="st-phone">Checking</span>
           </div>
           <div class="spec-list">
-            <div class="spec-row"><span class="spec-k">ROUTE</span><span class="spec-v" id="sp-phone-route">--</span></div>
-            <div class="spec-row"><span class="spec-k">TRANSPORT</span><span class="spec-v" id="sp-phone-port">HTTPS · 443</span></div>
-            <div class="spec-row"><span class="spec-k">SESSIONS</span><span class="spec-v" id="sp-phone-sess">0 active</span></div>
+            <div class="spec-row"><span class="spec-k">ADDRESS</span><span class="spec-v" id="sp-phone-route">--</span></div>
+            <div class="spec-row"><span class="spec-k">ACCESS</span><span class="spec-v" id="sp-phone-port">Encrypted HTTPS</span></div>
+            <div class="spec-row"><span class="spec-k">PHONES</span><span class="spec-v" id="sp-phone-sess">0 connected</span></div>
           </div>
           <div class="node-controls">
-            <button class="btn btn-xs" id="btn-node-pair">Pairing &amp; QR</button>
-            <button class="btn btn-xs" id="btn-node-copy">Copy HTTPS</button>
+            <button class="btn btn-xs" id="btn-node-pair">Pair Phone &amp; QR</button>
           </div>
         </div>
 
@@ -267,63 +266,74 @@
     <section class="panel" id="tab-pairing">
       <div class="section-head">
         <div>
-          <h1 class="section-title">Phone Pairing</h1>
-          <p class="section-sub">Encrypted Tailscale HTTPS on port 443. Scan the QR code directly inside Solace.</p>
+          <h1 class="section-title">Pair Your Phone</h1>
+          <p class="section-sub">Connect the Solace app securely from any Wi-Fi or mobile network using Tailscale.</p>
         </div>
-        <div style="display:flex; gap:10px;">
-          <button class="btn btn-jelly" id="btn-ts-enable">Enable Tailscale HTTPS</button>
-          <button class="btn" id="btn-ts-disable">Disable Serve</button>
+        <div style="display:flex; align-items:center; gap:8px;">
+          <span class="led" id="ts-led"></span>
+          <span class="node-status-text" id="ts-status-text">Checking</span>
         </div>
       </div>
 
       <div class="pairing-grid">
-        <div class="glass glass-pad" style="display:flex; flex-direction:column; gap:18px;">
-          <div style="display:flex; align-items:center; justify-content:space-between;">
-            <div class="group-title" style="margin:0;">Tailscale HTTPS · Port 443</div>
-            <div style="display:flex; align-items:center; gap:8px;">
-              <span class="led" id="ts-led"></span>
-              <span class="node-status-text" id="ts-status-text">Checking</span>
+        <div class="glass glass-pad" style="display:flex; flex-direction:column; gap:18px; justify-content:space-between;">
+          <!-- Dynamic state view: either calm Ready-to-Pair instructions OR guided first-time Tailscale setup -->
+          <div id="pairing-ready-box" style="display:flex; flex-direction:column; gap:16px;">
+            <div>
+              <div class="group-title" style="margin:0 0 8px;">How to Connect</div>
+              <ol style="margin:0; padding-left:18px; display:flex; flex-direction:column; gap:8px; font-size:13.5px; color:var(--ink-soft); line-height:1.45;">
+                <li>Make sure <strong style="color:var(--ink);">Tailscale</strong> is turned on in your phone.</li>
+                <li>Open <strong style="color:var(--ink);">Solace &rarr; Chat &rarr; Connection</strong>.</li>
+                <li>Tap <strong style="color:var(--ink);">Scan QR</strong> and point at the code on the right &mdash; or copy the link below.</li>
+              </ol>
+            </div>
+
+            <div>
+              <div class="spec-k" style="margin-bottom:6px;">SERVER ADDRESS</div>
+              <div class="copy-bar">
+                <span class="copy-val" id="ts-https-url">Waiting for Tailscale…</span>
+                <button class="btn btn-xs" id="btn-copy-https">Copy Link</button>
+              </div>
+            </div>
+
+            <div style="font-size:12px; color:var(--ink-muted); line-height:1.45;">
+              Your server runs privately inside your Tailscale network &mdash; never exposed to the public internet. Use <strong>Wake Solace / Sleep All</strong> on the <strong>Core</strong> tab to turn the server on or off.
             </div>
           </div>
 
-          <div style="display:flex; flex-direction:column; gap:12px;">
+          <!-- Shown ONLY to new users whose Tailscale isn't ready yet -->
+          <div id="pairing-setup-box" style="display:none; flex-direction:column; gap:14px;">
             <div>
-              <div class="spec-k" style="margin-bottom:6px;">HTTPS ENDPOINT</div>
-              <div class="copy-bar">
-                <span class="copy-val" id="ts-https-url">Not available</span>
-                <button class="btn btn-xs" id="btn-copy-https">Copy</button>
-              </div>
+              <div class="group-title" style="margin:0 0 6px; color:var(--amber);" id="ts-setup-kicker">FIRST-TIME SETUP</div>
+              <div style="font-size:16px; font-weight:800;" id="ts-setup-title">Set up Tailscale for private phone access</div>
+              <p style="margin:6px 0 0; font-size:13px; color:var(--ink-soft); line-height:1.5;" id="ts-setup-intro">
+                Solace uses <strong>Tailscale</strong> (a free, private VPN) so your phone can securely reach this PC from any network without opening router ports.
+              </p>
             </div>
-            <div>
-              <div class="spec-k" style="margin-bottom:6px;">SOLACE PAIRING LINK (PASTE IN MOBILE APP)</div>
-              <div class="copy-bar">
-                <span class="copy-val" id="ts-pairing-uri">Not available</span>
-                <button class="btn btn-xs" id="btn-copy-pairing">Copy</button>
-              </div>
-            </div>
-          </div>
 
-          <div class="spec-list">
-            <div class="spec-row"><span class="spec-k">MAGICDNS</span><span class="spec-v" id="ts-dns-val">--</span></div>
-            <div class="spec-row"><span class="spec-k">TAILSCALE IP</span><span class="spec-v" id="ts-ip-val">--</span></div>
-            <div class="spec-row"><span class="spec-k">PROXY TARGET</span><span class="spec-v" id="ts-target-val">--</span></div>
+            <ol id="ts-setup-steps" style="margin:0; padding-left:18px; display:flex; flex-direction:column; gap:9px; font-size:13px; color:var(--ink-soft); line-height:1.5;"></ol>
+
+            <div id="ts-setup-action-wrap" style="display:none; gap:10px; align-items:center;">
+              <button class="btn btn-jelly" id="btn-ts-enable">Finish HTTPS Setup</button>
+              <span style="font-size:12px; color:var(--ink-muted);">One-time setup &mdash; remembered automatically after this.</span>
+            </div>
           </div>
         </div>
 
         <div class="glass glass-pad qr-stage">
-          <div class="group-title" style="margin:0;">Scan Inside Solace App</div>
+          <div class="group-title" style="margin:0;">Scan in Solace App</div>
           <div class="qr-scanner-frame" id="qr-frame">
             <span class="qr-corner tl"></span>
             <span class="qr-corner tr"></span>
             <span class="qr-corner bl"></span>
             <span class="qr-corner br"></span>
             <span class="qr-scan-beam"></span>
-            <div id="qr-slot" style="width:100%; height:100%; display:grid; place-items:center; font-size:12px; color:#776c5d; font-weight:700;">
-              Connect Tailscale to render QR
+            <div id="qr-slot" style="width:100%; height:100%; display:grid; place-items:center; font-size:12px; color:#776c5d; font-weight:700; padding:16px;">
+              QR appears once Tailscale is ready
             </div>
           </div>
-          <div style="font-size:12.5px; color:var(--ink-soft); max-width:270px; line-height:1.45;">
-            Open <strong>Solace &rarr; Chat &rarr; Connection</strong> and tap <strong>Scan QR code</strong>, or copy and paste the pairing link.
+          <div style="font-size:12.5px; color:var(--ink-soft); max-width:270px; line-height:1.45;" id="qr-caption">
+            Open <strong>Solace &rarr; Chat &rarr; Connection &rarr; Scan QR</strong> to connect automatically.
           </div>
         </div>
       </div>
@@ -581,10 +591,10 @@
           <button class="walk-step" data-step="2">
             <span class="walk-num">02</span>
             <div>
-              <div class="walk-title">Enable Tailscale HTTPS (Port 443)</div>
-              <p class="walk-desc">Turn on MagicDNS &amp; HTTPS Certificates in Tailscale Admin, then click <strong>Enable Tailscale HTTPS</strong> in Pairing.</p>
+              <div class="walk-title">Connect PC &amp; Phone with Tailscale</div>
+              <p class="walk-desc">Install free <strong>Tailscale</strong> on your PC &amp; phone, sign in to the same account, and turn on HTTPS Certificates once in Tailscale Admin.</p>
             </div>
-            <span class="spec-k">TLS 443</span>
+            <span class="spec-k">PRIVATE VPN</span>
           </button>
 
           <button class="walk-step" data-step="3">

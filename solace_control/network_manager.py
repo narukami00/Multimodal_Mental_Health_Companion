@@ -306,15 +306,15 @@ def build_setup_checks(
         },
         {
             "id": "tailscale_https",
-            "title": "Tailscale HTTPS Tunnel (Port 443)",
+            "title": "Private Phone Connection (Tailscale)",
             "ok": bool(tailscale.get("serve_active")),
             "detail": (
-                f"Live at {tailscale.get('https_url')} (port 443)"
+                f"Ready to pair at {tailscale.get('https_url')}"
                 if tailscale.get("serve_active")
                 else (
-                    f"Tailscale connected ({tailscale.get('dns_name')}) — click 'Enable Tailscale HTTPS' in Phone Pairing"
+                    "Tailscale is signed in — open Pairing for the 1-time HTTPS step"
                     if tailscale.get("running")
-                    else "Install & sign in to Tailscale, enable MagicDNS + HTTPS Certificates in Tailscale Admin"
+                    else "Install Tailscale on this PC & your phone (free private connection)"
                 )
             ),
         },

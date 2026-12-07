@@ -13,6 +13,7 @@ from typing import Any, Deque, Dict, List, Optional
 import httpx
 
 from .config import REPO_ROOT
+from .network_manager import enable_tailscale_https, get_tailscale_status
 
 _NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 SERVICE_NAMES = ("emotion", "llm", "companion")
@@ -332,6 +333,11 @@ class ProcessManager:
         # Wait briefly so llama.cpp / emotion bind ports before companion starts checking them.
         await asyncio.sleep(0.5)
         results["companion"] = await self.start("companion", cfg)
+        # Silently ensure Tailscale Desktop forwards HTTPS -> companion port if signed in.
+        port = int(cfg.get("companion_port", 8000))
+        ts = await asyncio.to_thread(get_tailscale_status, port)
+        if ts.get("running") and not ts.get("serve_active"):
+            await asyncio.to_thread(enable_tailscale_https, port)
         ok = all(r.get("ok") for r in results.values())
         return {"ok": ok, "results": results}
 

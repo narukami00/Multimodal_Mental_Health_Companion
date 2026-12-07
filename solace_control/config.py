@@ -202,8 +202,8 @@ def discover_defaults(repo_root: Path = REPO_ROOT) -> Dict[str, Any]:
         "companion_port": 8000,
         "companion_python": sys.executable,
         "cors_origins": "",
-        # Emotion Engine
-        "emotion_enabled": True,
+        # Emotion Engine (auto-disabled on fresh machines until emotion model weights exist)
+        "emotion_enabled": bool(emo_models and Path(emo_models).is_dir()),
         "emotion_face_enabled": True,
         "emotion_port": 8766,
         "emotion_dir": str(emo_dir),

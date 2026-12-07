@@ -165,11 +165,6 @@
     e.stopPropagation();
     switchTab("pairing");
   });
-  $("#btn-node-copy").addEventListener("click", (e) => {
-    e.stopPropagation();
-    const ts = state.snapshot?.network?.tailscale;
-    copyText(ts?.https_url || "", "Tailscale HTTPS URL");
-  });
 
   // Clicking an orbital topology node highlights it and switches the live console stream
   $$(".topo-node").forEach((node) => {
@@ -475,12 +470,12 @@
     });
 
     // Orbital Node 1: Phone Link (Tailscale HTTPS)
-    setLed("#led-phone", ts.serve_active ? "ok" : (ts.running ? "warn" : ""));
-    $("#st-phone").textContent = ts.serve_active ? "HTTPS · 443" : (ts.running ? "Serve Off" : "Standby");
-    $("#st-phone").className = "node-status-text " + (ts.serve_active ? "ok" : (ts.running ? "warn" : ""));
-    $("#sp-phone-route").textContent = ts.dns_name || "Connect Tailscale";
-    $("#sp-phone-port").textContent = ts.serve_active ? "TLS Port 443" : "Not serving";
-    $("#sp-phone-sess").textContent = `${activeSessions} active`;
+    setLed("#led-phone", ts.serve_active ? "ok" : "warn");
+    $("#st-phone").textContent = ts.serve_active ? "Ready" : "Setup Needed";
+    $("#st-phone").className = "node-status-text " + (ts.serve_active ? "ok" : "warn");
+    $("#sp-phone-route").textContent = ts.dns_name || "Not linked yet";
+    $("#sp-phone-port").textContent = ts.serve_active ? "Encrypted HTTPS" : "Open Pairing";
+    $("#sp-phone-sess").textContent = `${activeSessions} connected`;
 
     // Orbital Nodes 2-4: Engines
     updateEngineNode("companion", svcs.companion, cfg);
@@ -514,27 +509,68 @@
       renderSpark("#spark-ram-line", "#spark-ram-area", state.ramHistory);
     }
 
-    // Pairing Tab
-    setLed("#ts-led", ts.serve_active ? "ok" : (ts.running ? "warn" : "err"));
-    $("#ts-status-text").textContent = ts.serve_active
-      ? "HTTPS Active · Port 443"
-      : (ts.running ? "Connected · Serve Off" : (ts.installed ? "Disconnected" : "Not Installed"));
-    $("#ts-status-text").className = "node-status-text " + (ts.serve_active ? "ok" : (ts.running ? "warn" : "err"));
-    $("#ts-https-url").textContent = ts.https_url || "Connect Tailscale & enable MagicDNS";
-    $("#ts-pairing-uri").textContent = ts.pairing_uri || "Available once MagicDNS is active";
-    $("#ts-dns-val").textContent = ts.dns_name || "--";
-    $("#ts-ip-val").textContent = ts.ipv4 || "--";
-    $("#ts-target-val").textContent = ts.serve_target || `http://127.0.0.1:${cfg.companion_port || 8000}`;
+    // Pairing Tab — calm Ready-to-Pair view OR single-step guided onboarding for new users
+    const readyBox = $("#pairing-ready-box");
+    const setupBox = $("#pairing-setup-box");
+    const setupSteps = $("#ts-setup-steps");
+    const setupActionWrap = $("#ts-setup-action-wrap");
+
+    if (ts.serve_active && ts.https_url) {
+      setLed("#ts-led", "ok");
+      $("#ts-status-text").textContent = "Ready to Pair";
+      $("#ts-status-text").className = "node-status-text ok";
+      readyBox.style.display = "flex";
+      setupBox.style.display = "none";
+      $("#ts-https-url").textContent = ts.https_url;
+    } else if (!ts.installed) {
+      setLed("#ts-led", "warn");
+      $("#ts-status-text").textContent = "Install Tailscale";
+      $("#ts-status-text").className = "node-status-text warn";
+      readyBox.style.display = "none";
+      setupBox.style.display = "flex";
+      $("#ts-setup-title").textContent = "Install Tailscale to pair your phone";
+      setupSteps.innerHTML = `
+        <li>Download and install free <a href="https://tailscale.com/download" target="_blank" rel="noreferrer" style="color:var(--coral); font-weight:700;">Tailscale Desktop</a> on this PC and sign in.</li>
+        <li>Install the <strong>Tailscale</strong> app on your Android phone and sign in to the same account.</li>
+        <li>Open <a href="https://login.tailscale.com/admin/dns" target="_blank" rel="noreferrer" style="color:var(--coral); font-weight:700;">Tailscale DNS Settings</a> and turn on <strong>MagicDNS</strong> and <strong>HTTPS Certificates</strong> (one-time).</li>
+      `;
+      setupActionWrap.style.display = "none";
+    } else if (!ts.running) {
+      setLed("#ts-led", "warn");
+      $("#ts-status-text").textContent = "Sign In to Tailscale";
+      $("#ts-status-text").className = "node-status-text warn";
+      readyBox.style.display = "none";
+      setupBox.style.display = "flex";
+      $("#ts-setup-title").textContent = "Sign in to Tailscale Desktop";
+      setupSteps.innerHTML = `
+        <li>Click the <strong>Tailscale</strong> icon in your Windows system tray (bottom-right) and sign in.</li>
+        <li>Make sure Tailscale is also turned on in your phone.</li>
+        <li>This page will detect it automatically and show your QR code.</li>
+      `;
+      setupActionWrap.style.display = "none";
+    } else {
+      setLed("#ts-led", "warn");
+      $("#ts-status-text").textContent = "Finish 1-Time HTTPS Setup";
+      $("#ts-status-text").className = "node-status-text warn";
+      readyBox.style.display = "none";
+      setupBox.style.display = "flex";
+      $("#ts-setup-title").textContent = "One last step to enable QR pairing";
+      setupSteps.innerHTML = `
+        <li>Open <a href="https://login.tailscale.com/admin/dns" target="_blank" rel="noreferrer" style="color:var(--coral); font-weight:700;">Tailscale DNS Settings</a> and make sure <strong>MagicDNS</strong> &amp; <strong>HTTPS Certificates</strong> are switched on.</li>
+        <li>Click <strong>Finish HTTPS Setup</strong> below &mdash; Tailscale will remember this automatically from now on.</li>
+      `;
+      setupActionWrap.style.display = "flex";
+    }
 
     const qrFrame = $("#qr-frame");
     qrFrame.classList.toggle("live", !!ts.serve_active);
-    const qrVal = ts.pairing_uri || ts.https_url || "";
+    const qrVal = ts.serve_active ? (ts.pairing_uri || ts.https_url || "") : "";
     if (qrVal && qrVal !== state.lastQrUrl) {
       state.lastQrUrl = qrVal;
-      $("#qr-slot").innerHTML = `<img src="/api/qr.svg?text=${encodeURIComponent(qrVal)}" alt="Solace Tailscale HTTPS QR Code" />`;
+      $("#qr-slot").innerHTML = `<img src="/api/qr.svg?text=${encodeURIComponent(qrVal)}" alt="Solace Pairing QR Code" />`;
     } else if (!qrVal && state.lastQrUrl !== "") {
       state.lastQrUrl = "";
-      $("#qr-slot").textContent = "Connect Tailscale to render QR";
+      $("#qr-slot").textContent = "QR appears once Tailscale is ready";
     }
 
     // Privacy Tab (4-Arc Consent Rings + Shockwave)
@@ -746,14 +782,14 @@
   });
 
   /* -----------------------------------------------------------------------
-   * Tailscale & USB Actions
+   * Tailscale 1-Time HTTPS Setup & Copy Link
    * --------------------------------------------------------------------- */
   $("#btn-ts-enable").addEventListener("click", async () => {
     const b = $("#btn-ts-enable");
     b.disabled = true;
     try {
       const res = await api("/api/network/tailscale/enable", { method: "POST" });
-      toast(res.message || "Tailscale HTTPS enabled", !res.ok);
+      toast(res.ok ? "Tailscale HTTPS ready! You can scan the QR code now." : (res.message || "Could not finish HTTPS setup"), !res.ok);
       await pollOnce();
     } catch (e) {
       toast(e.message, true);
@@ -762,22 +798,10 @@
     }
   });
 
-  $("#btn-ts-disable").addEventListener("click", async () => {
-    const b = $("#btn-ts-disable");
-    b.disabled = true;
-    try {
-      const res = await api("/api/network/tailscale/disable", { method: "POST" });
-      toast(res.message || "Tailscale HTTPS disabled", !res.ok);
-      await pollOnce();
-    } catch (e) {
-      toast(e.message, true);
-    } finally {
-      b.disabled = false;
-    }
+  $("#btn-copy-https").addEventListener("click", () => {
+    const ts = state.snapshot?.network?.tailscale;
+    copyText(ts?.https_url || "", "Server link");
   });
-
-  $("#btn-copy-https").addEventListener("click", () => copyText(state.snapshot?.network?.tailscale?.https_url || "", "HTTPS URL"));
-  $("#btn-copy-pairing").addEventListener("click", () => copyText(state.snapshot?.network?.tailscale?.pairing_uri || "", "Pairing Link"));
 
   /* -----------------------------------------------------------------------
    * Config Save + Smart Restart Confirmation Modal
