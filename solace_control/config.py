@@ -134,13 +134,24 @@ def discover_defaults(repo_root: Path = REPO_ROOT) -> Dict[str, Any]:
     llm_models_dir = ""
     for candidate in (
         os.environ.get("SOLACE_LLM_MODELS_DIR", ""),
-        r"F:\__Downloads\envs\llm_models",
         str(repo_root / "models" / "llm"),
+        str(repo_root / "models"),
+        r"F:\__Downloads\envs\llm_models",
         str(Path.home() / ".lmstudio" / "models"),
+        str(Path.home() / "models"),
     ):
-        if candidate and Path(candidate).is_dir():
+        if candidate and Path(candidate).is_dir() and scan_gguf_models(candidate):
             llm_models_dir = candidate
             break
+    if not llm_models_dir:
+        for fallback_dir in (
+            str(repo_root / "models" / "llm"),
+            r"F:\__Downloads\envs\llm_models",
+            str(Path.home() / ".lmstudio" / "models"),
+        ):
+            if Path(fallback_dir).is_dir():
+                llm_models_dir = fallback_dir
+                break
 
     ggufs = scan_gguf_models(llm_models_dir)
     llm_model_file = ggufs[0]["path"] if ggufs else ""
@@ -149,19 +160,32 @@ def discover_defaults(repo_root: Path = REPO_ROOT) -> Dict[str, Any]:
     llama_exe = backends[0]["path"] if backends else ""
 
     kokoro_dir = ""
-    for c in (os.environ.get("SOLACE_KOKORO_DIR", ""), r"F:\__Downloads\envs\tts_models\kokoro-multi-lang-v1_0"):
+    for c in (
+        os.environ.get("SOLACE_KOKORO_DIR", ""),
+        str(repo_root / "companion_server" / "models" / "kokoro"),
+        str(repo_root / "models" / "kokoro"),
+        r"F:\__Downloads\envs\tts_models\kokoro-multi-lang-v1_0",
+    ):
         if c and (Path(c) / "model.onnx").is_file():
             kokoro_dir = c
             break
 
     phone_stt_dir = ""
-    for c in (os.environ.get("SOLACE_PHONE_STT_DIR", ""), r"F:\__Downloads\envs\stt_models\sherpa-onnx-whisper-base.en"):
+    for c in (
+        os.environ.get("SOLACE_PHONE_STT_DIR", ""),
+        str(repo_root / "models" / "phone_stt"),
+        r"F:\__Downloads\envs\stt_models\sherpa-onnx-whisper-base.en",
+    ):
         if c and Path(c).is_dir():
             phone_stt_dir = c
             break
 
     phone_face_dir = ""
-    for c in (os.environ.get("SOLACE_PHONE_FACE_DIR", ""), r"F:\__Downloads\envs\face_phone_models"):
+    for c in (
+        os.environ.get("SOLACE_PHONE_FACE_DIR", ""),
+        str(repo_root / "models" / "phone_face"),
+        r"F:\__Downloads\envs\face_phone_models",
+    ):
         if c and Path(c).is_dir():
             phone_face_dir = c
             break

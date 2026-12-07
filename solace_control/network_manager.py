@@ -385,7 +385,7 @@ def build_setup_checks(
             "detail": (
                 f"Healthy on port {cfg.get('companion_port')} — ready for phone connections"
                 if comp_running
-                else "Click 'Start All Services' on the Dashboard"
+                else "Click 'Wake Solace' on the Core screen"
             ),
         },
         {

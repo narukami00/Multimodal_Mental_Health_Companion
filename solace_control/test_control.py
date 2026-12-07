@@ -133,7 +133,9 @@ def test_control_panel_api_and_csrf_protection(tmp_path: Path):
     # Web GUI HTML + static assets served
     r_idx = client.get("/", headers={"Host": "127.0.0.1:8787"})
     assert r_idx.status_code == 200
-    assert "Solace Server Control Panel" in r_idx.text
-    assert "Setup Guide" in r_idx.text
+    assert "Solace Server" in r_idx.text
+    assert "Interactive Setup Walkthrough" in r_idx.text
     assert client.get("/static/styles.css", headers={"Host": "127.0.0.1:8787"}).status_code == 200
+    assert client.get("/static/solace-canvas.js", headers={"Host": "127.0.0.1:8787"}).status_code == 200
     assert client.get("/static/app.js", headers={"Host": "127.0.0.1:8787"}).status_code == 200
+    assert client.get("/static/solace-mark.png", headers={"Host": "127.0.0.1:8787"}).status_code == 200

@@ -1,19 +1,27 @@
-/* Solace Server Control Panel — Client Controller */
+/* Solace Server Control Panel — Interactive Controller */
 (() => {
+  const $ = (sel) => document.querySelector(sel);
+  const $$ = (sel) => Array.from(document.querySelectorAll(sel));
+
   const state = {
     snapshot: null,
-    activeTab: "overview",
+    activeTab: "core",
     activeLog: "companion",
+    selectedNode: "companion",
     guideAudience: "personal",
+    guideStep: 1,
     configDirty: false,
     pendingRestart: new Set(),
     modalTargets: [],
     lastQrUrl: "",
+    lastFlushEventId: 0,
+    gpuHistory: [],
+    ramHistory: [],
     ws: null,
   };
 
-  // Map each config key to the service(s) that must restart when that key changes.
-  // Keys omitted from this map (like organization_name or deployment_mode) apply live with zero restart!
+  // Config keys that require restarting specific engine(s).
+  // Omitted keys (organization_name, deployment_mode) apply live with zero restart.
   const RESTART_IMPACT = {
     emotion_enabled: ["emotion", "companion"],
     emotion_face_enabled: ["emotion", "companion"],
@@ -42,14 +50,14 @@
   };
 
   const SERVICE_LABELS = {
-    emotion: "Emotion Engine",
-    llm: "Language Model (llama.cpp)",
-    companion: "Companion Server",
+    emotion: "Emotion Engine (:8766)",
+    llm: "Language Model (:8081)",
+    companion: "Companion Gateway (:8000)",
   };
 
-  const $ = (sel) => document.querySelector(sel);
-  const $$ = (sel) => Array.from(document.querySelectorAll(sel));
-
+  /* -----------------------------------------------------------------------
+   * Helpers
+   * --------------------------------------------------------------------- */
   let toastTimer = null;
   function toast(msg, isError = false) {
     const el = $("#toast");
@@ -71,16 +79,13 @@
     if (!sec || sec <= 0) return "";
     if (sec < 60) return `${sec}s`;
     const m = Math.floor(sec / 60);
-    const s = sec % 60;
-    if (m < 60) return `${m}m ${s}s`;
-    const h = Math.floor(m / 60);
-    return `${h}h ${m % 60}m`;
+    if (m < 60) return `${m}m ${sec % 60}s`;
+    return `${Math.floor(m / 60)}h ${m % 60}m`;
   }
 
   function fmtTime(ms) {
     if (!ms) return "";
-    const d = new Date(ms);
-    return d.toLocaleTimeString([], { hour12: false, hour: "2-digit", minute: "2-digit", second: "2-digit" });
+    return new Date(ms).toLocaleTimeString([], { hour12: false, hour: "2-digit", minute: "2-digit", second: "2-digit" });
   }
 
   async function api(url, opts = {}) {
@@ -91,15 +96,13 @@
     const text = await res.text();
     let data = {};
     try { data = text ? JSON.parse(text) : {}; } catch { data = { detail: text }; }
-    if (!res.ok) {
-      throw new Error(data.detail || data.message || `HTTP ${res.status}`);
-    }
+    if (!res.ok) throw new Error(data.detail || data.message || `HTTP ${res.status}`);
     return data;
   }
 
   async function copyText(val, label) {
     if (!val) {
-      toast(`Nothing to copy for ${label}`, true);
+      toast(`Nothing available to copy for ${label}`, true);
       return;
     }
     try {
@@ -116,43 +119,286 @@
     }
   }
 
-  /* Navigation */
+  /* -----------------------------------------------------------------------
+   * Theme (Sunlit Paper Light / Forest Twilight Dark)
+   * --------------------------------------------------------------------- */
+  function applyTheme(theme) {
+    document.documentElement.dataset.theme = theme;
+    localStorage.setItem("solace-theme", theme);
+    const isDark = theme === "dark";
+    $("#theme-icon-sun").style.display = isDark ? "block" : "none";
+    $("#theme-icon-moon").style.display = isDark ? "none" : "block";
+  }
+
+  applyTheme(localStorage.getItem("solace-theme") || "dark");
+  $("#btn-theme-toggle").addEventListener("click", () => {
+    const cur = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+    applyTheme(cur);
+  });
+
+  /* -----------------------------------------------------------------------
+   * Canvas Engines (Living Sol Blob + Topology + Forest Fireflies)
+   * --------------------------------------------------------------------- */
+  const heroStage = new window.SolaceCanvas.SolaceHeroStage($("#hero-canvas"), $("#hero-stage"));
+  new window.SolaceCanvas.ForestAtmosphere($("#atmosphere-canvas"));
+
+  /* -----------------------------------------------------------------------
+   * Navigation
+   * --------------------------------------------------------------------- */
   function switchTab(tab) {
     state.activeTab = tab;
-    $$(".nav-btn").forEach((b) => b.classList.toggle("active", b.dataset.tab === tab));
+    $$(".nav-item").forEach((b) => b.classList.toggle("active", b.dataset.tab === tab));
     $$(".panel").forEach((p) => p.classList.toggle("active", p.id === `tab-${tab}`));
-    if (tab === "overview") refreshLogs();
-  }
-
-  $$(".nav-btn").forEach((btn) => {
-    btn.addEventListener("click", () => switchTab(btn.dataset.tab));
-  });
-
-  $("#btn-goto-pairing").addEventListener("click", () => switchTab("pairing"));
-
-  /* Guide Audience Switcher */
-  function renderAudienceNote() {
-    const box = $("#guide-audience-callout");
-    if (state.guideAudience === "organization") {
-      box.innerHTML =
-        `<strong>Organization / Group Hosting Mode:</strong> Run Solace on one dedicated workstation or clinic server with a GPU. ` +
-        `Invite group members via Tailscale ACLs (sharing only this server node) or front port 8000 with an internal HTTPS reverse proxy. ` +
-        `Share the <strong>HTTPS URL or QR code</strong> from Phone Pairing — each member signs in with their own Firebase account, stores their own journals on their own phone, and controls their own privacy toggles independently.`;
-    } else {
-      box.innerHTML =
-        `<strong>Personal Self-Hosting Mode:</strong> Run Solace on your own PC or laptop. Your voice, language model, and optional emotion inference stay completely on your machine, reachable securely from your phone anywhere via <strong>Tailscale HTTPS (port 443)</strong> — or over a direct USB cable with zero network required.`;
+    if (tab === "core") {
+      requestAnimationFrame(() => heroStage.resize());
+      refreshLogs();
     }
   }
-  $$("#guide-audience-tabs .tab-chip").forEach((chip) => {
-    chip.addEventListener("click", () => {
-      state.guideAudience = chip.dataset.audience;
-      $$("#guide-audience-tabs .tab-chip").forEach((c) => c.classList.toggle("active", c === chip));
-      renderAudienceNote();
+
+  $$(".nav-item").forEach((btn) => btn.addEventListener("click", () => switchTab(btn.dataset.tab)));
+  $("#brand-home").addEventListener("click", (e) => {
+    e.preventDefault();
+    switchTab("core");
+  });
+  $("#btn-node-pair").addEventListener("click", (e) => {
+    e.stopPropagation();
+    switchTab("pairing");
+  });
+  $("#btn-node-copy").addEventListener("click", (e) => {
+    e.stopPropagation();
+    const ts = state.snapshot?.network?.tailscale;
+    const url = ts?.https_url || `http://127.0.0.1:${state.snapshot?.config?.companion_port || 8000}`;
+    copyText(url, "Server HTTPS URL");
+  });
+
+  // Clicking an orbital topology node highlights it and switches the live console stream
+  $$(".topo-node").forEach((node) => {
+    node.addEventListener("click", () => {
+      const key = node.dataset.node;
+      state.selectedNode = key;
+      $$(".topo-node").forEach((n) => n.classList.toggle("selected", n === node));
+      if (key === "companion" || key === "llm" || key === "emotion") {
+        setActiveLog(key);
+      } else if (key === "phone") {
+        switchTab("pairing");
+      }
     });
   });
-  renderAudienceNote();
 
-  /* Rendering Live Snapshot */
+  function setActiveLog(name) {
+    state.activeLog = name;
+    $$("#log-tabs .console-tab").forEach((c) => c.classList.toggle("active", c.dataset.log === name));
+    refreshLogs();
+  }
+
+  $$("#log-tabs .console-tab").forEach((chip) => {
+    chip.addEventListener("click", () => setActiveLog(chip.dataset.log));
+  });
+
+  /* -----------------------------------------------------------------------
+   * Interactive Mini Phone Preview (Guide Tab)
+   * --------------------------------------------------------------------- */
+  function renderPhonePreview() {
+    const step = state.guideStep;
+    const tsUrl = state.snapshot?.network?.tailscale?.https_url || "https://your-pc.tailnet.ts.net";
+    const captions = {
+      1: "STEP 01 · HOST & AUTH CHECK",
+      2: "STEP 02 · TAILSCALE HTTPS (PORT 443)",
+      3: "STEP 03 · WAKE SOLACE ENGINES",
+      4: "STEP 04 · SOLACE CONNECTION SHEET",
+      5: "STEP 05 · LIVE PRIVACY VERIFICATION",
+    };
+    $("#phone-preview-caption").textContent = captions[step] || "";
+
+    const screens = {
+      1: `
+        <div style="font-weight:800; font-size:13px;">Ready on Host PC</div>
+        <div class="phone-card">
+          <div style="font-weight:800; margin-bottom:4px;">Auto-Detected Stack</div>
+          <div style="color:#6f614e; line-height:1.5;">
+            ✓ Local LLM (GGUF or fallback)<br/>
+            ✓ Whisper STT + Kokoro Voice<br/>
+            ✓ Firebase Project ID linked
+          </div>
+        </div>
+        <div class="phone-card" style="background:#f7f2e7;">
+          <div style="font-size:11px; color:#6f614e;">Fresh machine? Open <strong>Configure</strong> to select your own model folder or Firebase Project ID.</div>
+        </div>
+        <div style="margin-top:auto;">
+          <button class="phone-btn" data-jump="config">Open Configure &rarr;</button>
+        </div>
+      `,
+      2: `
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <strong style="font-size:13px;">Tailscale App</strong>
+          <span style="font-size:11px; font-weight:800; color:#2f8f6f;">● Active</span>
+        </div>
+        <div class="phone-card">
+          <div style="font-weight:800;">Private HTTPS Tunnel</div>
+          <div style="font-family:var(--font-mono); font-size:10px; color:#6f614e; margin-top:4px; word-break:break-all;">${esc(tsUrl)}</div>
+          <div style="font-size:10.5px; color:#2f8f6f; font-weight:700; margin-top:6px;">TLS Port 443 &rarr; 127.0.0.1:8000</div>
+        </div>
+        <div class="phone-card" style="background:#f7f2e7; font-size:11px; color:#6f614e;">
+          1. Enable <strong>MagicDNS</strong> &amp; <strong>HTTPS Certificates</strong> in Tailscale Admin.<br/>
+          2. Click <strong>Enable Tailscale HTTPS</strong> in Pairing.
+        </div>
+        <div style="margin-top:auto;">
+          <button class="phone-btn" data-jump="pairing">Open Pairing &rarr;</button>
+        </div>
+      `,
+      3: `
+        <div style="text-align:center; padding-top:8px;">
+          <div class="phone-pulse-ring"></div>
+          <div style="font-weight:800; font-size:13.5px; margin-top:8px;">Sol is Waking Up</div>
+          <div style="font-size:11px; color:#6f614e; margin-top:2px;">All 3 local engines spinning up</div>
+        </div>
+        <div class="phone-card" style="display:flex; flex-direction:column; gap:5px; font-family:var(--font-mono); font-size:10.5px;">
+          <div><span style="color:#2f8f6f;">●</span> Companion :8000 · Ready</div>
+          <div><span style="color:#2f8f6f;">●</span> Language Model :8081 · Ready</div>
+          <div><span style="color:#2f8f6f;">●</span> Emotion Engine :8766 · Ready</div>
+        </div>
+        <div style="margin-top:auto;">
+          <button class="phone-btn" data-jump="core">Go to Core &rarr;</button>
+        </div>
+      `,
+      4: `
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <strong style="font-size:13px;">Connection</strong>
+          <span style="font-size:10.5px; font-weight:800; color:#2f8f6f;">Live · 12 ms</span>
+        </div>
+        <div class="phone-card">
+          <div style="font-weight:800; color:#b84b27;">◉ Tailscale HTTPS</div>
+          <div style="font-family:var(--font-mono); font-size:9.5px; color:#6f614e; margin-top:2px; word-break:break-all;">${esc(tsUrl)}</div>
+          <div style="font-size:10px; color:#6f614e; margin-top:3px;">Port <strong>443</strong> · Encrypted</div>
+        </div>
+        <div class="phone-card" style="text-align:center; background:#f7f2e7; font-weight:800; font-size:11px;">
+          📋 Paste pairing link from Server GUI
+        </div>
+        <div style="margin-top:auto;">
+          <div class="phone-btn">Connect</div>
+        </div>
+      `,
+      5: `
+        <div style="font-weight:800; font-size:13px;">Permissions &amp; privacy</div>
+        <div class="phone-card" style="display:flex; flex-direction:column; gap:7px;">
+          <div style="display:flex; justify-content:space-between;"><span>Notice how I sound</span><strong style="color:#2f8f6f;">ON</strong></div>
+          <div style="display:flex; justify-content:space-between;"><span>Notice my face</span><strong style="color:#938472;">OFF</strong></div>
+          <div style="display:flex; justify-content:space-between;"><span>Share profile with Sol</span><strong style="color:#2f8f6f;">ON</strong></div>
+        </div>
+        <div class="phone-card" style="background:#e6f6ef; border-color:#b8e6d2; color:#1d654d; font-weight:700; font-size:11px;">
+          ✓ Face OFF &rarr; Server emotion RAM flushed immediately
+        </div>
+        <div style="margin-top:auto;">
+          <button class="phone-btn" data-jump="privacy">Open Live Privacy &rarr;</button>
+        </div>
+      `,
+    };
+
+    const screen = $("#phone-screen");
+    screen.innerHTML = screens[step] || "";
+    screen.querySelectorAll("[data-jump]").forEach((btn) => {
+      btn.addEventListener("click", () => switchTab(btn.dataset.jump));
+    });
+
+    $("#guide-audience-tip").innerHTML =
+      state.guideAudience === "organization"
+        ? "<strong>Organization mode:</strong> Share this node via Tailscale ACLs and send members the Pairing QR. Every user keeps private on-device journals."
+        : "<strong>Personal mode:</strong> Everything stays on your PC. Next time, double-click <code>launch_solace_gui.bat</code> to launch directly in your browser.";
+  }
+
+  $$("#walkthrough-steps .walk-step").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      state.guideStep = Number(btn.dataset.step);
+      $$("#walkthrough-steps .walk-step").forEach((b) => b.classList.toggle("active", b === btn));
+      renderPhonePreview();
+    });
+  });
+
+  $$("#guide-mode-tabs .console-tab").forEach((chip) => {
+    chip.addEventListener("click", () => {
+      state.guideAudience = chip.dataset.audience;
+      $$("#guide-mode-tabs .console-tab").forEach((c) => c.classList.toggle("active", c === chip));
+      renderPhonePreview();
+    });
+  });
+
+  renderPhonePreview();
+
+  /* -----------------------------------------------------------------------
+   * Snapshot Renderer
+   * --------------------------------------------------------------------- */
+  function setRadial(arcId, pctId, pct) {
+    const clamped = Math.max(0, Math.min(100, Number(pct) || 0));
+    const circ = 238.76;
+    const offset = circ * (1 - clamped / 100);
+    $(arcId).style.strokeDashoffset = offset.toFixed(2);
+    $(pctId).textContent = `${Math.round(clamped)}%`;
+  }
+
+  function renderSpark(lineId, areaId, history) {
+    const { line, area } = window.SolaceCanvas.buildSparklinePaths(history, 180, 38);
+    $(lineId).setAttribute("d", line);
+    $(areaId).setAttribute("d", area);
+  }
+
+  function setLed(id, cls) {
+    const el = $(id);
+    if (el) el.className = "led" + (cls ? ` ${cls}` : "");
+  }
+
+  function renderConsentRing(session, recentlyFlushed) {
+    const c = session.consents || {};
+    // 4 quadrant arcs around r=48 (circumference 301.59; each quadrant = 62px + 13.4px gap)
+    const arcs = [
+      { key: "emotion", label: "SOUND", on: !!c.emotion, color: "#ffb534", rot: -84 },
+      { key: "face", label: "FACE", on: !!c.face, color: "#9b8eff", rot: 6 },
+      { key: "memory_profile", label: "PROFILE", on: !!c.memory_profile, color: "#44c496", rot: 96 },
+      { key: "tts", label: "VOICE", on: !!c.tts, color: "#ff7f50", rot: 186 },
+    ];
+    const circ = 2 * Math.PI * 48; // 301.59
+    const arcLen = 60;
+
+    const svgArcs = arcs
+      .map((a) => {
+        const dashOffset = a.on ? circ - arcLen : circ - 4;
+        return `
+          <circle cx="66" cy="66" r="48" fill="none" stroke="var(--hairline)" stroke-width="8"
+            stroke-dasharray="${arcLen} ${circ}" stroke-linecap="round" transform="rotate(${a.rot} 66 66)" />
+          <circle class="consent-arc" cx="66" cy="66" r="48" stroke="${a.color}"
+            stroke-dasharray="${circ}" stroke-dashoffset="${dashOffset.toFixed(1)}"
+            opacity="${a.on ? "1" : "0.18"}" transform="rotate(${a.rot} 66 66)" />
+        `;
+      })
+      .join("");
+
+    const specRows = arcs
+      .map(
+        (a) => `
+        <div class="spec-row">
+          <span class="spec-k" style="color:${a.on ? a.color : "var(--ink-muted)"}">${a.label}</span>
+          <span class="spec-v" style="color:${a.on ? "var(--ink)" : "var(--ink-muted)"}">${a.on ? "GRANTED" : "OFF"}</span>
+        </div>`
+      )
+      .join("");
+
+    return `
+      <div class="ring-session-card ${recentlyFlushed ? "flushed" : ""}">
+        <svg class="consent-ring-svg" viewBox="0 0 132 132">
+          ${svgArcs}
+          <text x="66" y="63" text-anchor="middle" fill="var(--ink)" font-family="var(--font-mono)" font-size="14" font-weight="800">${esc(session.session)}</text>
+          <text x="66" y="79" text-anchor="middle" fill="var(--ink-muted)" font-family="var(--font-mono)" font-size="9.5" font-weight="700">${session.in_call ? "LIVE CALL" : "CHAT"}</text>
+        </svg>
+        <div class="spec-list" style="border-top:none; padding-top:0;">
+          <div class="spec-row" style="margin-bottom:4px;">
+            <span class="spec-k">CONNECTED</span>
+            <span class="spec-v">${fmtUptime(session.connected_s) || "0s"}</span>
+          </div>
+          ${specRows}
+        </div>
+      </div>
+    `;
+  }
+
   function renderSnapshot(snap) {
     state.snapshot = snap;
     const cfg = snap.config || {};
@@ -164,342 +410,298 @@
     const consent = snap.consent_monitor || {};
     const checks = snap.setup_checks || [];
 
-    // Brand subtitle
-    $("#sidebar-org-name").textContent = cfg.organization_name || "Local Control Panel";
+    $("#top-org-name").textContent = cfg.organization_name || "Local Server Control";
 
-    // Sidebar badges
-    const runningCount = ["emotion", "llm", "companion"].filter((k) => svcs[k]?.healthy).length;
-    const svcBadge = $("#nav-services-badge");
-    svcBadge.textContent = `${runningCount}/3`;
-    svcBadge.className = "nav-badge" + (runningCount === 3 ? "" : " warn");
+    // Topbar indicators
+    const healthyCount = ["emotion", "llm", "companion"].filter((k) => svcs[k]?.healthy).length;
+    const anyStarting = ["emotion", "llm", "companion"].some((k) => svcs[k]?.status === "starting");
+    $("#nav-count-core").textContent = `${healthyCount}/3`;
+    $("#nav-dot-core").className = "nav-dot" + (healthyCount > 0 ? " on" : (anyStarting ? " warn" : ""));
+    $("#nav-dot-pairing").className = "nav-dot" + (ts.serve_active || usb.tunnel_active ? " on" : (ts.running ? " warn" : ""));
 
-    const tsBadge = $("#nav-ts-badge");
-    tsBadge.textContent = ts.serve_active ? "443 ON" : (ts.running ? "Ready" : "Off");
-    tsBadge.className = "nav-badge" + (ts.serve_active ? "" : " warn");
-
-    const sessBadge = $("#nav-sessions-badge");
-    sessBadge.textContent = String(consent.active_count || 0);
-    sessBadge.className = "nav-badge" + ((consent.active_count || 0) > 0 ? "" : " warn");
+    const activeSessions = consent.active_count || 0;
+    $("#nav-count-privacy").textContent = String(activeSessions);
+    $("#nav-dot-privacy").className = "nav-dot" + (activeSessions > 0 ? " on" : "");
 
     const okChecks = checks.filter((c) => c.ok).length;
-    const chkBadge = $("#nav-checks-badge");
-    chkBadge.textContent = `${okChecks}/${checks.length}`;
-    chkBadge.className = "nav-badge" + (okChecks === checks.length ? "" : " warn");
+    $("#nav-count-guide").textContent = `${okChecks}/${checks.length}`;
 
-    // Telemetry: GPU
+    // Determine Sol Blob Mode & Hero HUD
+    const inCall = (consent.active_sessions || []).some((s) => s.in_call);
+    let blobMode = "dormant";
+    let kicker = "SOLACE CORE · DORMANT";
+    let title = "Server Standing By";
+    if (inCall || activeSessions > 0) {
+      blobMode = "active";
+      kicker = inCall ? "SOLACE CORE · LIVE CALL" : "SOLACE CORE · CONNECTED";
+      title = inCall ? "Active Voice Session" : `${activeSessions} Phone Connected`;
+    } else if (svcs.companion?.healthy) {
+      blobMode = "online";
+      kicker = "SOLACE CORE · ONLINE";
+      title = "Ready for Phone Pairing";
+    } else if (anyStarting || healthyCount > 0) {
+      blobMode = "starting";
+      kicker = "SOLACE CORE · WARMING UP";
+      title = "Loading Local Models…";
+    }
+    $("#blob-kicker").textContent = kicker;
+    $("#blob-title").textContent = title;
+
+    const missingFirebase = cfg.auth_mode !== "emulator" && !cfg.firebase_project_id;
+    $("#blob-hint").textContent = missingFirebase
+      ? "First-time setup: open Guide to add your Firebase Project ID"
+      : "Drag or tap Sol · Click any orbital engine to inspect its console stream";
+
+    // Feed living blob + animated topology canvas
+    heroStage.updateState({
+      mode: blobMode,
+      topology: {
+        phone: {
+          state: ts.serve_active || usb.tunnel_active ? "online" : "stopped",
+          active: activeSessions > 0,
+        },
+        companion: {
+          state: svcs.companion?.status || "stopped",
+          active: activeSessions > 0,
+        },
+        llm: {
+          state: svcs.llm?.status || "stopped",
+          active: activeSessions > 0 && !!svcs.llm?.healthy,
+        },
+        emotion: {
+          state: svcs.emotion?.status || "stopped",
+          active: (consent.active_sessions || []).some((s) => s.consents?.emotion),
+        },
+      },
+    });
+
+    // Orbital Node 1: Phone Link
+    setLed("#led-phone", ts.serve_active || usb.tunnel_active ? "ok" : (ts.running ? "warn" : ""));
+    $("#st-phone").textContent = ts.serve_active ? "HTTPS · 443" : (usb.tunnel_active ? "USB · 8000" : "Standby");
+    $("#st-phone").className = "node-status-text " + (ts.serve_active || usb.tunnel_active ? "ok" : "");
+    $("#sp-phone-route").textContent = ts.dns_name || (usb.tunnel_active ? "127.0.0.1:8000" : "Not active");
+    $("#sp-phone-sess").textContent = `${activeSessions} active`;
+    $("#sp-phone-usb").textContent = usb.tunnel_active
+      ? `Linked (:${usb.tunnel_port})`
+      : (usb.online_count > 0 ? `${usb.online_count} plugged in` : "None");
+
+    // Orbital Nodes 2-4: Engines
+    updateEngineNode("companion", svcs.companion, cfg);
+    updateEngineNode("llm", svcs.llm, cfg);
+    updateEngineNode("emotion", svcs.emotion, cfg);
+
+    // Telemetry: GPU Radial + Sparkline
     if (metrics.gpu) {
       const g = metrics.gpu;
-      $("#gpu-vram-val").textContent = `${(g.vram_used_mb / 1024).toFixed(1)} / ${(g.vram_total_mb / 1024).toFixed(1)} GB`;
-      $("#gpu-vram-bar").style.width = `${Math.min(100, g.vram_percent)}%`;
-      $("#gpu-name-sub").textContent = `${g.name} · ${g.utilization_pct}% load`;
-      $("#gpu-temp-pill").textContent = `${g.temp_c}°C`;
-      $("#gpu-temp-pill").className = "pill " + (g.temp_c > 82 ? "err" : "ok");
+      setRadial("#arc-gpu", "#pct-gpu", g.vram_percent);
+      $("#val-gpu").textContent = `${(g.vram_used_mb / 1024).toFixed(1)} / ${(g.vram_total_mb / 1024).toFixed(1)} GB`;
+      $("#sub-gpu").textContent = `${g.name} · ${g.utilization_pct}% load · ${g.temp_c}°C`;
+      state.gpuHistory.push(g.vram_percent);
+      if (state.gpuHistory.length > 40) state.gpuHistory.shift();
+      renderSpark("#spark-gpu-line", "#spark-gpu-area", state.gpuHistory);
     } else {
-      $("#gpu-vram-val").textContent = "CPU / No NVIDIA GPU";
-      $("#gpu-vram-bar").style.width = "0%";
-      $("#gpu-name-sub").textContent = "Vulkan or CPU fallback available";
-      $("#gpu-temp-pill").textContent = "CPU";
-      $("#gpu-temp-pill").className = "pill";
+      setRadial("#arc-gpu", "#pct-gpu", 0);
+      $("#pct-gpu").textContent = "CPU";
+      $("#val-gpu").textContent = "No NVIDIA GPU";
+      $("#sub-gpu").textContent = "Vulkan or CPU fallback active";
     }
 
-    // Telemetry: RAM
+    // Telemetry: RAM Radial + Sparkline
     const ram = metrics.ram || {};
     if (ram.total_mb > 0) {
-      $("#ram-val").textContent = `${(ram.used_mb / 1024).toFixed(1)} / ${(ram.total_mb / 1024).toFixed(1)} GB`;
-      $("#ram-bar").style.width = `${Math.min(100, ram.percent)}%`;
-      $("#ram-pct-pill").textContent = `${ram.percent}%`;
-      $("#ram-pct-pill").className = "pill " + (ram.percent > 88 ? "warn" : "ok");
-    }
-    $("#py-sub").textContent = `Python ${metrics.python || "?"} · ${cfg.deployment_mode === "organization" ? "Org Host" : "Personal Host"}`;
-
-    // Telemetry: Route
-    const activeUrl = ts.serve_active && ts.https_url
-      ? ts.https_url
-      : (usb.tunnel_active ? `http://127.0.0.1:${cfg.companion_port || 8000}` : (ts.https_url || "Not enabled"));
-    $("#route-url-val").textContent = activeUrl;
-    const rp = $("#route-status-pill");
-    if (ts.serve_active) {
-      rp.textContent = "Tailscale HTTPS · 443";
-      rp.className = "pill ok";
-    } else if (usb.tunnel_active) {
-      rp.textContent = "USB Tunnel · 8000";
-      rp.className = "pill ok";
-    } else if (ts.running) {
-      rp.textContent = "HTTPS Not Started";
-      rp.className = "pill warn";
-    } else {
-      rp.textContent = "Local Only";
-      rp.className = "pill";
+      setRadial("#arc-ram", "#pct-ram", ram.percent);
+      $("#val-ram").textContent = `${(ram.used_mb / 1024).toFixed(1)} / ${(ram.total_mb / 1024).toFixed(1)} GB`;
+      $("#sub-ram").textContent = `Python ${metrics.python || "?"} · ${cfg.deployment_mode === "organization" ? "Organization Host" : "Personal Host"}`;
+      state.ramHistory.push(ram.percent);
+      if (state.ramHistory.length > 40) state.ramHistory.shift();
+      renderSpark("#spark-ram-line", "#spark-ram-area", state.ramHistory);
     }
 
-    // Service Cards
-    renderServiceCard("emotion", svcs.emotion, cfg);
-    renderServiceCard("llm", svcs.llm, cfg);
-    renderServiceCard("companion", svcs.companion, cfg);
-
-    // Phone Pairing Tab
-    renderPairing(ts, usb, cfg);
-
-    // Live Privacy Monitor Tab
-    renderPrivacy(consent);
-
-    // Setup Guide Checks
-    renderSetupChecks(checks);
-
-    // Config Form (populate only when not actively edited)
-    if (!state.configDirty) {
-      populateConfigForm(cfg, snap.catalog || {});
-    }
-  }
-
-  function renderServiceCard(name, svc, cfg) {
-    if (!svc) return;
-    const portEl = $(`#port-${name}`);
-    const statusEl = $(`#status-${name}`);
-    const metaEl = $(`#meta-${name}`);
-
-    const hostPrefix = name === "companion" ? (cfg.companion_host || "0.0.0.0") : "127.0.0.1";
-    portEl.textContent = `${hostPrefix}:${svc.port}`;
-
-    const stMap = {
-      running: ["Healthy", "ok"],
-      external: ["Running (External)", "ok"],
-      starting: ["Starting…", "warn"],
-      error: ["Error", "err"],
-      stopped: ["Stopped", ""],
-    };
-    const [label, cls] = stMap[svc.status] || ["Stopped", ""];
-    statusEl.textContent = svc.uptime_s ? `${label} · ${fmtUptime(svc.uptime_s)}` : label;
-    statusEl.className = "pill " + cls;
-
-    const pills = [];
-    const h = svc.health || {};
-    if (name === "emotion") {
-      pills.push(`<span class="pill ${cfg.emotion_face_enabled ? "plum" : ""}">Face: ${cfg.emotion_face_enabled ? "ON" : "OFF"}</span>`);
-      if (h.device) pills.push(`<span class="pill">${esc(h.device)}</span>`);
-    } else if (name === "llm") {
-      const mName = (cfg.llm_model_file || "").split(/[\\/]/).pop() || "No GGUF selected";
-      pills.push(`<span class="pill coral">${esc(mName)}</span>`);
-      pills.push(`<span class="pill">-ngl ${esc(cfg.llama_ngl)} · ctx ${esc(cfg.llama_ctx)}</span>`);
-    } else if (name === "companion") {
-      pills.push(`<span class="pill">STT: ${esc(cfg.stt_model || "base.en")}${h.stt_device ? " (" + esc(h.stt_device) + ")" : ""}</span>`);
-      pills.push(`<span class="pill">TTS: ${esc(h.tts_engine || cfg.tts_engine || "auto")}</span>`);
-      if (h.llm_model) pills.push(`<span class="pill ok">LLM: ${esc(h.llm_model)}</span>`);
-    }
-    if (state.pendingRestart.has(name) && (svc.status === "running" || svc.status === "external" || svc.status === "starting")) {
-      pills.unshift(`<span class="pill warn">Restart needed to apply config</span>`);
-    }
-    metaEl.innerHTML = pills.join("");
-  }
-
-  function renderPairing(ts, usb, cfg) {
-    const pill = $("#ts-detail-pill");
-    if (ts.serve_active) {
-      pill.textContent = "HTTPS Active (Port 443)";
-      pill.className = "pill ok";
-    } else if (ts.running) {
-      pill.textContent = "Tailscale Connected · Serve Off";
-      pill.className = "pill warn";
-    } else if (ts.installed) {
-      pill.textContent = "Tailscale Disconnected";
-      pill.className = "pill err";
-    } else {
-      pill.textContent = "Tailscale Not Installed";
-      pill.className = "pill err";
-    }
-
+    // Pairing Tab
+    setLed("#ts-led", ts.serve_active ? "ok" : (ts.running ? "warn" : "err"));
+    $("#ts-status-text").textContent = ts.serve_active
+      ? "HTTPS Active · Port 443"
+      : (ts.running ? "Connected · Serve Off" : (ts.installed ? "Disconnected" : "Not Installed"));
+    $("#ts-status-text").className = "node-status-text " + (ts.serve_active ? "ok" : (ts.running ? "warn" : "err"));
     $("#ts-https-url").textContent = ts.https_url || "Connect Tailscale & enable MagicDNS";
     $("#ts-pairing-uri").textContent = ts.pairing_uri || "Available once MagicDNS is active";
     $("#ts-dns-val").textContent = ts.dns_name || "--";
     $("#ts-ip-val").textContent = ts.ipv4 || "--";
     $("#ts-target-val").textContent = ts.serve_target || `http://127.0.0.1:${cfg.companion_port || 8000}`;
 
-    const qrValue = ts.https_url || "";
-    if (qrValue && qrValue !== state.lastQrUrl) {
-      state.lastQrUrl = qrValue;
-      $("#qr-frame").innerHTML = `<img src="/api/qr.svg?text=${encodeURIComponent(qrValue)}" alt="Solace Tailscale HTTPS QR Code" />`;
-    } else if (!qrValue && state.lastQrUrl !== "") {
+    const qrFrame = $("#qr-frame");
+    qrFrame.classList.toggle("live", !!ts.serve_active);
+    const qrVal = ts.https_url || "";
+    if (qrVal && qrVal !== state.lastQrUrl) {
+      state.lastQrUrl = qrVal;
+      $("#qr-slot").innerHTML = `<img src="/api/qr.svg?text=${encodeURIComponent(qrVal)}" alt="Solace Tailscale HTTPS QR Code" />`;
+    } else if (!qrVal && state.lastQrUrl !== "") {
       state.lastQrUrl = "";
-      $("#qr-frame").innerHTML = `<span style="font-size:12.5px; color:var(--ink-muted); font-weight:700;">Enable Tailscale to generate QR</span>`;
+      $("#qr-slot").textContent = "Connect Tailscale to render QR";
     }
 
-    // USB
-    const usbPill = $("#usb-pill");
-    if (usb.tunnel_active) {
-      usbPill.textContent = `USB Tunnel Active · :${usb.tunnel_port}`;
-      usbPill.className = "pill ok";
-    } else if ((usb.online_count || 0) > 0) {
-      usbPill.textContent = `${usb.online_count} Phone(s) Ready to Link`;
-      usbPill.className = "pill warn";
-    } else {
-      usbPill.textContent = "No Phone Plugged In";
-      usbPill.className = "pill";
-    }
-    const devBox = $("#usb-devices-list");
-    const devs = usb.devices || [];
-    if (devs.length === 0) {
-      devBox.innerHTML = `<span class="pill">No ADB devices detected</span>`;
-    } else {
-      devBox.innerHTML = devs.map((d) =>
-        `<span class="pill ${d.state === "device" ? "ok" : "warn"}">${esc(d.model)} (${esc(d.serial)} · ${esc(d.state)})</span>`
-      ).join("");
-    }
-  }
+    const usbDevs = usb.devices || [];
+    $("#usb-summary").textContent = usb.tunnel_active
+      ? `Active on port ${usb.tunnel_port} · ${usbDevs.map((d) => d.model).join(", ")}`
+      : (usbDevs.length ? `${usbDevs.map((d) => `${d.model} (${d.state})`).join(", ")}` : "No Android device plugged in over USB");
 
-  function renderPrivacy(consent) {
-    const reachPill = $("#consent-reach-pill");
-    if (consent.reachable) {
-      reachPill.textContent = "Loopback Feed Live";
-      reachPill.className = "pill ok";
-    } else {
-      reachPill.textContent = "Companion Offline";
-      reachPill.className = "pill warn";
-    }
-
-    const sessions = consent.active_sessions || [];
-    $("#active-sessions-count").textContent = `${sessions.length} active`;
-    const listEl = $("#active-sessions-list");
-    if (sessions.length === 0) {
-      listEl.innerHTML = `<div class="card-soft" style="font-size:13px; color:var(--ink-muted); font-weight:700;">No phone connected right now.</div>`;
-    } else {
-      listEl.innerHTML = sessions.map((s) => {
-        const c = s.consents || {};
-        return `
-          <div class="session-card">
-            <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
-              <strong>Session ${esc(s.session)}</strong>
-              <span class="pill ${s.in_call ? "coral" : "ok"}">${s.in_call ? "Live Call · " + esc(s.phase) : "Chat"} · ${fmtUptime(s.connected_s) || "0s"}</span>
-            </div>
-            <div class="consent-grid">
-              <span class="pill ${c.emotion ? "ok" : ""}">Notice Sound: ${c.emotion ? "ON" : "OFF"}</span>
-              <span class="pill ${c.face ? "plum" : ""}">Notice Face: ${c.face ? "ON" : "OFF"}</span>
-              <span class="pill ${c.memory_profile ? "ok" : ""}">Share Profile: ${c.memory_profile ? "ON" : "OFF"}</span>
-              <span class="pill ${c.tts ? "ok" : ""}">Speak Replies: ${c.tts ? "ON" : "OFF"}</span>
-            </div>
-          </div>`;
-      }).join("");
-    }
+    // Privacy Tab (4-Arc Consent Rings + Shockwave)
+    setLed("#priv-led", consent.reachable ? "ok" : "warn");
+    $("#priv-status-text").textContent = consent.reachable ? "Loopback Feed Live" : "Companion Offline";
+    $("#priv-status-text").className = "node-status-text " + (consent.reachable ? "ok" : "warn");
+    $("#priv-active-count").textContent = `${activeSessions} ACTIVE SESSION${activeSessions === 1 ? "" : "S"}`;
 
     const events = consent.events || [];
-    const evEl = $("#consent-events-list");
-    if (events.length === 0) {
-      evEl.innerHTML = `<div class="card-soft" style="font-size:13px; color:var(--ink-muted); font-weight:700;">No consent events recorded yet. Toggle permissions in the Solace app to watch live enforcement.</div>`;
+    const latestFlush = events.find((e) => e.action === "revoked_flushed");
+    const flushNow = latestFlush && latestFlush.id > state.lastFlushEventId;
+    if (latestFlush) state.lastFlushEventId = latestFlush.id;
+
+    const sessions = consent.active_sessions || [];
+    const ringsBox = $("#consent-rings-box");
+    if (sessions.length === 0) {
+      ringsBox.innerHTML = `<div style="font-size:13px; color:var(--ink-muted); padding:16px 0;">No phone connected. Connect Solace to inspect live 4-arc consent telemetry.</div>`;
     } else {
-      evEl.innerHTML = events.slice(0, 40).map((e) => {
-        const cls = e.action.includes("refused") || e.action.includes("revoked")
-          ? "coral"
-          : (e.action.includes("allowed") || e.action === "connected" ? "ok" : "");
-        return `
-          <div class="event-row">
-            <span class="event-time">${fmtTime(e.ts)}</span>
-            <span class="pill ${cls}">${esc(e.kind)} · ${esc(e.action)}</span>
-            <span style="font-weight:700; color:var(--ink);">${esc(e.session)}</span>
-            <span style="color:var(--ink-soft); font-weight:600; flex:1;">${esc(e.detail)}</span>
-          </div>`;
-      }).join("");
+      ringsBox.innerHTML = sessions.map((s) => renderConsentRing(s, flushNow)).join("");
     }
+
+    const evBox = $("#consent-events-list");
+    if (events.length === 0) {
+      evBox.innerHTML = `<div style="font-size:13px; color:var(--ink-muted); padding:16px 0;">Toggle permissions in the mobile app to watch real-time enforcement and RAM flushes here.</div>`;
+    } else {
+      evBox.innerHTML = events
+        .slice(0, 45)
+        .map((e) => {
+          const isWarn = e.action.includes("refused") || e.action.includes("revoked");
+          return `
+            <div class="event-item">
+              <span class="ev-time">${fmtTime(e.ts)}</span>
+              <span class="ev-kind ${isWarn ? "warn" : "ok"}">${esc(e.kind)}.${esc(e.action)}</span>
+              <span class="ev-sess">${esc(e.session)}</span>
+              <span class="ev-detail">${esc(e.detail)}</span>
+            </div>`;
+        })
+        .join("");
+    }
+
+    // Guide Live Checks
+    $("#guide-ready-summary").textContent = `${okChecks} / ${checks.length} READY`;
+    $("#setup-checks-grid").innerHTML = checks
+      .map(
+        (c) => `
+        <div class="check-tile ${c.ok ? "ok" : ""}">
+          <span class="check-icon">${c.ok ? "✓" : "!"}</span>
+          <div>
+            <div style="font-size:12.5px; font-weight:700;">${esc(c.title)}</div>
+            <div style="font-size:11px; color:var(--ink-muted); margin-top:2px;">${esc(c.detail)}</div>
+          </div>
+        </div>`
+      )
+      .join("");
+
+    // Config Form
+    if (!state.configDirty) populateConfigForm(cfg, snap.catalog || {});
+    renderPhonePreview();
   }
 
-  function renderSetupChecks(checks) {
-    const grid = $("#setup-checks-grid");
-    const okCount = checks.filter((c) => c.ok).length;
-    const pill = $("#guide-ready-pill");
-    pill.textContent = `${okCount} / ${checks.length} Ready`;
-    pill.className = "pill " + (okCount === checks.length ? "ok" : "warn");
+  function updateEngineNode(name, svc, cfg) {
+    if (!svc) return;
+    const map = {
+      running: ["Healthy", "ok"],
+      external: ["External", "ok"],
+      starting: ["Starting…", "warn"],
+      error: ["Error", "err"],
+      stopped: ["Stopped", ""],
+    };
+    const [label, cls] = map[svc.status] || ["Stopped", ""];
+    setLed(`#led-${name}`, cls);
+    const stEl = $(`#st-${name}`);
+    stEl.textContent = svc.uptime_s ? `${label} · ${fmtUptime(svc.uptime_s)}` : label;
+    stEl.className = "node-status-text " + cls;
 
-    grid.innerHTML = checks.map((c) => `
-      <div class="check-item ${c.ok ? "ok" : ""}">
-        <div class="check-badge">${c.ok ? "✓" : "!"}</div>
-        <div>
-          <div style="font-size:13.5px; font-weight:900;">${esc(c.title)}</div>
-          <div style="font-size:12px; font-weight:600; color:var(--ink-soft); margin-top:2px;">${esc(c.detail)}</div>
-        </div>
-      </div>
-    `).join("");
+    const rf = $(`#rf-${name}`);
+    if (rf) {
+      const running = svc.status === "running" || svc.status === "starting" || svc.status === "external";
+      rf.classList.toggle("show", running && state.pendingRestart.has(name));
+    }
+
+    const h = svc.health || {};
+    if (name === "companion") {
+      $("#sp-comp-port").textContent = `:${svc.port}`;
+      $("#sp-comp-stt").textContent = `${cfg.stt_model || "base.en"} · ${h.tts_engine || cfg.tts_engine || "auto"}`;
+      $("#sp-comp-auth").textContent = cfg.auth_mode === "emulator" ? "Emulator" : (cfg.firebase_project_id || "Missing ID");
+    } else if (name === "llm") {
+      const fname = (cfg.llm_model_file || "").split(/[\\/]/).pop() || "Fallback HF";
+      $("#sp-llm-model").textContent = cfg.llm_use_llamacpp ? fname : "HF Fallback";
+      $("#sp-llm-ngl").textContent = `-ngl ${cfg.llama_ngl} · ${cfg.llama_ctx} ctx`;
+      $("#sp-llm-port").textContent = `127.0.0.1:${svc.port}`;
+    } else if (name === "emotion") {
+      $("#sp-emo-face").textContent = cfg.emotion_face_enabled ? "Enabled" : "Off (VRAM save)";
+      $("#sp-emo-dev").textContent = h.device || (cfg.emotion_enabled ? "Local GPU" : "Disabled");
+      $("#sp-emo-port").textContent = `127.0.0.1:${svc.port}`;
+    }
   }
 
   function populateConfigForm(cfg, catalog) {
     const form = $("#config-form");
     if (!form) return;
 
-    // GGUF Select
     const ggufSel = $("#cfg-gguf-select");
     const ggufs = catalog.gguf_models || [];
     const ggufOpts = ggufs.map((m) => `<option value="${esc(m.path)}">${esc(m.name)} (${m.size_mb} MB)</option>`);
     if (cfg.llm_model_file && !ggufs.some((m) => m.path === cfg.llm_model_file)) {
-      ggufOpts.unshift(`<option value="${esc(cfg.llm_model_file)}">${esc(cfg.llm_model_file)} (custom)</option>`);
+      ggufOpts.unshift(`<option value="${esc(cfg.llm_model_file)}">${esc(cfg.llm_model_file)}</option>`);
     }
-    if (ggufOpts.length === 0) {
-      ggufOpts.push(`<option value="">No .gguf files found in LLM Models Directory</option>`);
-    }
+    if (!ggufOpts.length) ggufOpts.push(`<option value="">No .gguf models found in folder</option>`);
     ggufSel.innerHTML = ggufOpts.join("");
 
-    // llama-server backends
     const llamaSel = $("#cfg-llama-select");
     const backends = catalog.llama_backends || [];
     const backOpts = backends.map((b) => `<option value="${esc(b.path)}">${esc(b.label)}</option>`);
     if (cfg.llama_server_exe && !backends.some((b) => b.path === cfg.llama_server_exe)) {
-      backOpts.unshift(`<option value="${esc(cfg.llama_server_exe)}">${esc(cfg.llama_server_exe)} (custom)</option>`);
+      backOpts.unshift(`<option value="${esc(cfg.llama_server_exe)}">${esc(cfg.llama_server_exe)}</option>`);
     }
-    if (backOpts.length === 0) {
-      backOpts.push(`<option value="">No llama-server executable found</option>`);
-    }
+    if (!backOpts.length) backOpts.push(`<option value="">No llama-server found</option>`);
     llamaSel.innerHTML = backOpts.join("");
 
-    // STT models
-    const sttSel = $("#cfg-stt-select");
-    sttSel.innerHTML = (catalog.stt_models || ["base.en"]).map((m) => `<option value="${esc(m)}">${esc(m)}</option>`).join("");
+    $("#cfg-stt-select").innerHTML = (catalog.stt_models || ["base.en"]).map((m) => `<option value="${esc(m)}">${esc(m)}</option>`).join("");
+    $("#cfg-tts-select").innerHTML = (catalog.tts_engines || []).map((t) => `<option value="${esc(t.id)}">${esc(t.label)}</option>`).join("");
+    $("#cfg-auth-select").innerHTML = (catalog.auth_modes || []).map((a) => `<option value="${esc(a.id)}">${esc(a.label)}</option>`).join("");
 
-    // TTS engines
-    const ttsSel = $("#cfg-tts-select");
-    ttsSel.innerHTML = (catalog.tts_engines || []).map((t) => `<option value="${esc(t.id)}">${esc(t.label)}</option>`).join("");
-
-    // Auth modes
-    const authSel = $("#cfg-auth-select");
-    authSel.innerHTML = (catalog.auth_modes || []).map((a) => `<option value="${esc(a.id)}">${esc(a.label)}</option>`).join("");
-
-    // Assign values
     for (const el of form.elements) {
       if (!el.name || !(el.name in cfg)) continue;
-      if (el.type === "checkbox") {
-        el.checked = Boolean(cfg[el.name]);
-      } else {
-        el.value = cfg[el.name] ?? "";
-      }
+      if (el.type === "checkbox") el.checked = Boolean(cfg[el.name]);
+      else el.value = cfg[el.name] ?? "";
     }
   }
 
-  /* Live Logs */
+  /* -----------------------------------------------------------------------
+   * Logs
+   * --------------------------------------------------------------------- */
   async function refreshLogs() {
     try {
       const data = await api(`/api/logs/${state.activeLog}?limit=200`);
       const box = $("#log-box");
       const lines = data.lines || [];
-      if (lines.length === 0) {
-        box.textContent = `No logs captured yet for "${state.activeLog}". Start this service from the panel to stream live output.`;
+      if (!lines.length) {
+        box.textContent = `No logs captured yet for "${state.activeLog}". Wake Solace or start this engine to stream live output.`;
         return;
       }
       const atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 40;
-      box.innerHTML = lines.map((l) =>
-        `<div class="log-line ${esc(l.level)}"><span class="log-ts">${fmtTime(l.ts)}</span>${esc(l.line)}</div>`
-      ).join("");
+      box.innerHTML = lines
+        .map((l) => `<div class="log-line ${esc(l.level)}"><span class="log-ts">${fmtTime(l.ts)}</span>${esc(l.line)}</div>`)
+        .join("");
       if (atBottom) box.scrollTop = box.scrollHeight;
     } catch {
       // ignore transient errors
     }
   }
 
-  $$("#log-tabs .tab-chip").forEach((chip) => {
-    chip.addEventListener("click", () => {
-      state.activeLog = chip.dataset.log;
-      $$("#log-tabs .tab-chip").forEach((c) => c.classList.toggle("active", c === chip));
-      refreshLogs();
-    });
-  });
-
-  /* Service Buttons */
+  /* -----------------------------------------------------------------------
+   * Service Actions
+   * --------------------------------------------------------------------- */
   $$("[data-svc][data-act]").forEach((btn) => {
-    btn.addEventListener("click", async () => {
+    btn.addEventListener("click", async (ev) => {
+      ev.stopPropagation();
       const svc = btn.dataset.svc;
       const act = btn.dataset.act;
       btn.disabled = true;
@@ -508,7 +710,8 @@
         if (res.ok !== false && (act === "restart" || act === "stop")) {
           state.pendingRestart.delete(svc);
         }
-        toast(res.message || `${svc} ${act} requested`, res.ok === false);
+        heroStage.sim.pulse(0.8);
+        toast(res.message || `${svc} ${act}`, res.ok === false);
         await pollOnce();
         await refreshLogs();
       } catch (e) {
@@ -523,8 +726,9 @@
     const b = $("#btn-start-all");
     b.disabled = true;
     try {
+      heroStage.sim.pulse(1.2);
       const res = await api("/api/services/all/start", { method: "POST" });
-      toast(res.ok ? "Starting Solace engines…" : "Some services could not start — check logs", !res.ok);
+      toast(res.ok ? "Waking Solace engines…" : "Some engines could not start — check console", !res.ok);
       await pollOnce();
       await refreshLogs();
     } catch (e) {
@@ -539,6 +743,7 @@
     b.disabled = true;
     try {
       await api("/api/services/all/stop", { method: "POST" });
+      state.pendingRestart.clear();
       toast("Stopped managed Solace engines.");
       await pollOnce();
     } catch (e) {
@@ -548,13 +753,15 @@
     }
   });
 
-  /* Tailscale & USB Actions */
+  /* -----------------------------------------------------------------------
+   * Tailscale & USB Actions
+   * --------------------------------------------------------------------- */
   $("#btn-ts-enable").addEventListener("click", async () => {
     const b = $("#btn-ts-enable");
     b.disabled = true;
     try {
       const res = await api("/api/network/tailscale/enable", { method: "POST" });
-      toast(res.message || "Tailscale HTTPS updated", !res.ok);
+      toast(res.message || "Tailscale HTTPS enabled", !res.ok);
       await pollOnce();
     } catch (e) {
       toast(e.message, true);
@@ -591,22 +798,13 @@
     }
   });
 
-  $("#btn-copy-https").addEventListener("click", () => {
-    copyText(state.snapshot?.network?.tailscale?.https_url || "", "HTTPS URL");
-  });
-  $("#btn-copy-pairing").addEventListener("click", () => {
-    copyText(state.snapshot?.network?.tailscale?.pairing_uri || "", "Pairing link");
-  });
-  $("#btn-copy-quick-url").addEventListener("click", () => {
-    const ts = state.snapshot?.network?.tailscale;
-    const url = ts?.https_url || `http://127.0.0.1:${state.snapshot?.config?.companion_port || 8000}`;
-    copyText(url, "Server URL");
-  });
+  $("#btn-copy-https").addEventListener("click", () => copyText(state.snapshot?.network?.tailscale?.https_url || "", "HTTPS URL"));
+  $("#btn-copy-pairing").addEventListener("click", () => copyText(state.snapshot?.network?.tailscale?.pairing_uri || "", "Pairing Link"));
 
-  /* Config Form */
-  $("#config-form").addEventListener("input", () => {
-    state.configDirty = true;
-  });
+  /* -----------------------------------------------------------------------
+   * Config Save + Smart Restart Confirmation Modal
+   * --------------------------------------------------------------------- */
+  $("#config-form").addEventListener("input", () => { state.configDirty = true; });
 
   function closeRestartModal() {
     $("#restart-modal").classList.remove("open");
@@ -615,19 +813,17 @@
 
   function openRestartModal(targets, hasExternal) {
     state.modalTargets = targets;
-    $("#restart-modal-services").innerHTML = targets
-      .map((name) => `<span class="pill coral">${esc(SERVICE_LABELS[name] || name)}</span>`)
-      .join("");
+    $("#restart-modal-services").innerHTML = targets.map((n) => `<div>● ${esc(SERVICE_LABELS[n] || n)}</div>`).join("");
     $("#restart-modal-body").textContent = hasExternal
-      ? "Your configuration has been saved. One or more affected engines were started outside this Control Panel — restart managed engines below and manually restart external ones."
-      : "Your configuration has been saved. Because you changed model or engine settings while services are running, the engine(s) below need a restart to apply your changes:";
+      ? "Configuration saved. One or more affected engines were started externally — restart managed engines below and restart external ones manually."
+      : "Configuration saved. The running engine(s) below need a restart for your new model or server settings to take effect:";
     $("#restart-modal").classList.add("open");
   }
 
   $("#btn-modal-later").addEventListener("click", () => {
     state.modalTargets.forEach((s) => state.pendingRestart.add(s));
     closeRestartModal();
-    toast("Saved! Affected service cards are marked 'Restart needed'.");
+    toast("Saved. Affected engines are marked 'Restart required'.");
     if (state.snapshot) renderSnapshot(state.snapshot);
   });
 
@@ -637,22 +833,18 @@
     btn.disabled = true;
     try {
       const restarted = [];
-      const warnings = [];
+      const warns = [];
       for (const name of targets) {
         const res = await api(`/api/services/${name}/restart`, { method: "POST" });
         if (res.ok) {
           state.pendingRestart.delete(name);
           restarted.push(SERVICE_LABELS[name] || name);
         } else {
-          warnings.push(res.message || `${name} could not restart`);
+          warns.push(res.message || `${name} failed`);
         }
       }
       closeRestartModal();
-      if (warnings.length) {
-        toast(warnings[0], true);
-      } else {
-        toast(`Restarting: ${restarted.join(", ")}`);
-      }
+      toast(warns.length ? warns[0] : `Restarting: ${restarted.join(", ")}`, !!warns.length);
       await pollOnce();
       await refreshLogs();
     } catch (e) {
@@ -672,23 +864,16 @@
 
   $("#btn-save-cfg").addEventListener("click", async () => {
     const form = $("#config-form");
-    const prevCfg = state.snapshot?.config || {};
+    const prev = state.snapshot?.config || {};
     const svcs = state.snapshot?.services || {};
     const payload = {};
     const impacted = new Set();
 
     for (const el of form.elements) {
       if (!el.name) continue;
-      let val;
-      if (el.type === "checkbox") {
-        val = el.checked;
-      } else if (el.type === "number") {
-        val = Number(el.value);
-      } else {
-        val = el.value;
-      }
+      const val = el.type === "checkbox" ? el.checked : (el.type === "number" ? Number(el.value) : el.value);
       payload[el.name] = val;
-      if (prevCfg[el.name] !== val && RESTART_IMPACT[el.name]) {
+      if (prev[el.name] !== val && RESTART_IMPACT[el.name]) {
         RESTART_IMPACT[el.name].forEach((s) => impacted.add(s));
       }
     }
@@ -698,21 +883,19 @@
       state.configDirty = false;
       await pollOnce();
 
-      // Only prompt to restart services that are ACTUALLY currently running!
       const runningImpacted = [...impacted].filter((name) => {
         const st = svcs[name]?.status;
         return st === "running" || st === "starting" || st === "external";
       });
 
-      if (runningImpacted.length === 0) {
+      if (!runningImpacted.length) {
         toast(
           impacted.size > 0
-            ? "Configuration saved! Changes will apply when you start the server."
-            : "Configuration saved and applied live — no restart needed."
+            ? "Saved! New settings will apply next time you wake Solace."
+            : "Saved and applied live — no restart needed."
         );
       } else {
-        const hasExternal = runningImpacted.some((n) => svcs[n]?.external);
-        openRestartModal(runningImpacted, hasExternal);
+        openRestartModal(runningImpacted, runningImpacted.some((n) => svcs[n]?.external));
       }
     } catch (e) {
       toast(e.message, true);
@@ -741,13 +924,14 @@
     toast("Exported solace-server-config.json");
   });
 
-  /* Live WebSocket + Fallback Polling */
+  /* -----------------------------------------------------------------------
+   * Live WebSocket + Initial Poll
+   * --------------------------------------------------------------------- */
   async function pollOnce() {
     try {
-      const snap = await api("/api/state");
-      renderSnapshot(snap);
+      renderSnapshot(await api("/api/state"));
     } catch {
-      // handled by ws dot
+      // handled by ws status
     }
   }
 
@@ -756,23 +940,23 @@
     const ws = new WebSocket(`${proto}://${location.host}/ws/live`);
     state.ws = ws;
     ws.onopen = () => {
-      $("#ws-live-dot").className = "dot ok";
-      $("#ws-live-text").textContent = "Control Panel Live";
+      setLed("#ws-led", "ok");
+      $("#ws-label").textContent = "127.0.0.1 · LIVE";
     };
     ws.onmessage = (ev) => {
       try {
         const msg = JSON.parse(ev.data);
         if (msg.type === "state" && msg.data) {
           renderSnapshot(msg.data);
-          if (state.activeTab === "overview") refreshLogs();
+          if (state.activeTab === "core") refreshLogs();
         }
       } catch {
         // ignore
       }
     };
     ws.onclose = () => {
-      $("#ws-live-dot").className = "dot warn";
-      $("#ws-live-text").textContent = "Reconnecting…";
+      setLed("#ws-led", "warn");
+      $("#ws-label").textContent = "RECONNECTING";
       setTimeout(connectWs, 2500);
     };
     ws.onerror = () => ws.close();
