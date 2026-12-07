@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -21,8 +22,27 @@ class _SpyWs extends CompanionWebSocketService {
   int audioChunks = 0;
   int audioEnds = 0;
 
+  final _llmChunk = StreamController<Map<String, dynamic>>.broadcast();
+  final _llmDone = StreamController<Map<String, dynamic>>.broadcast();
+
   @override
   CompanionConnectionStatus get status => CompanionConnectionStatus.connected;
+
+  @override
+  Stream<Map<String, dynamic>> get llmChunkStream => _llmChunk.stream;
+
+  @override
+  Stream<Map<String, dynamic>> get llmDoneStream => _llmDone.stream;
+
+  void emitChunk(String delta) => _llmChunk.add({'delta': delta});
+  void emitDone(String full) => _llmDone.add({'full_text': full});
+
+  @override
+  void dispose() {
+    _llmChunk.close();
+    _llmDone.close();
+    super.dispose();
+  }
 
   @override
   Future<void> sendTextMessage(
@@ -241,6 +261,36 @@ void main() {
       await tester.pump(const Duration(milliseconds: 500));
       expect(find.byKey(const ValueKey('call-audio-notice-sheet')), findsNothing);
       expect(find.byType(CallPage), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'sending a text message shows Sol typing indicator until the first reply chunk streams in',
+    (tester) async {
+      final (ws, _) = await pumpChat(
+        tester,
+        emotionConsented: true,
+        transcriberFor: () async => null,
+      );
+
+      await tester.enterText(find.byType(TextField), 'Hello Sol');
+      await tester.testTextInput.receiveAction(TextInputAction.send);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+
+      expect(ws.textMessages, ['Hello Sol']);
+      expect(find.byKey(const ValueKey('chat-typing-indicator')), findsOneWidget);
+      expect(find.text('Sol is thinking…'), findsOneWidget);
+
+      ws.emitChunk('Hi there');
+      await tester.pump();
+      await tester.pump();
+      expect(find.byKey(const ValueKey('chat-typing-indicator')), findsNothing);
+      expect(find.textContaining('Hi there'), findsOneWidget);
+
+      ws.emitDone('Hi there');
+      await tester.pump();
+      await tester.pump();
     },
   );
 }

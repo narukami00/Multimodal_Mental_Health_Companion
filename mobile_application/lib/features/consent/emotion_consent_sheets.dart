@@ -75,6 +75,7 @@ class ConsentSheet extends StatelessWidget {
     required this.allowLabel,
     required this.onAllow,
     required this.onDecline,
+    this.declineLabel = 'Not now',
     this.allowKey = const ValueKey('consent-allow'),
     this.declineKey = const ValueKey('consent-decline'),
     super.key,
@@ -83,6 +84,7 @@ class ConsentSheet extends StatelessWidget {
   final String title;
   final String body;
   final String allowLabel;
+  final String declineLabel;
   final VoidCallback onAllow;
   final VoidCallback onDecline;
   final Key allowKey;
@@ -138,9 +140,9 @@ class ConsentSheet extends StatelessWidget {
               child: TextButton(
                 key: declineKey,
                 onPressed: onDecline,
-                child: const Text(
-                  'Not now',
-                  style: TextStyle(
+                child: Text(
+                  declineLabel,
+                  style: const TextStyle(
                     fontWeight: FontWeight.w800,
                     color: Color(0xFF8E7E6A),
                   ),

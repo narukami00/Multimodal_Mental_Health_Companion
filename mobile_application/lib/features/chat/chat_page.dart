@@ -25,6 +25,7 @@ import '../../services/phone_speech.dart';
 import '../../services/phone_transcriber.dart';
 import '../../services/tts_playback_service.dart';
 import '../call/call_page.dart';
+import '../consent/emotion_consent_sheets.dart';
 import '../profile/permissions_page.dart';
 import '../profile/profile_controller.dart';
 import '../safety/safety_controller.dart';
@@ -244,6 +245,9 @@ class _ChatPageState extends State<ChatPage> {
   final List<Uint8List> _recordedAudioChunks = [];
   bool _localOnlyVoiceRecording = false;
   PhoneTranscriber? _activeLocalTranscriber;
+  bool _isTranscribingLocalVoice = false;
+  String? _transcribingTurnId;
+  bool _awaitingSolReply = false;
   double _currentAmplitude = 0.0;
   String? _activeAudioTurnId;
   Offset? _pointerDownPos;
@@ -361,6 +365,10 @@ class _ChatPageState extends State<ChatPage> {
       if (text.isNotEmpty) {
         ChatMessageRecord? recordToUpdate;
         setState(() {
+          if (_transcribingTurnId == turnId || turnId.isEmpty) {
+            _transcribingTurnId = null;
+          }
+          _awaitingSolReply = true;
           for (var i = _messages.length - 1; i >= 0; i--) {
             if (_messages[i].isVoice &&
                 (_messages[i].turnId == turnId || turnId.isEmpty)) {
@@ -399,6 +407,10 @@ class _ChatPageState extends State<ChatPage> {
           : '(Unintelligible audio)';
       ChatMessageRecord? recordToUpdate;
       setState(() {
+        if (_transcribingTurnId == turnId || turnId.isEmpty) {
+          _transcribingTurnId = null;
+        }
+        _awaitingSolReply = false;
         for (var i = _messages.length - 1; i >= 0; i--) {
           if (_messages[i].isVoice &&
               (_messages[i].turnId == turnId || turnId.isEmpty)) {
@@ -428,7 +440,13 @@ class _ChatPageState extends State<ChatPage> {
 
     _wsStatusSub = _wsService.statusStream.listen((status) {
       if (!mounted) return;
-      setState(() => _wsStatus = status);
+      setState(() {
+        _wsStatus = status;
+        if (status != CompanionConnectionStatus.connected) {
+          _awaitingSolReply = false;
+          _transcribingTurnId = null;
+        }
+      });
       _modalSetState?.call(() {});
       if (status == CompanionConnectionStatus.connected) {
         _wsService.sendSessionConfigure(
@@ -457,6 +475,8 @@ class _ChatPageState extends State<ChatPage> {
       final uttId = data['utterance_id'] as String?;
       final turnId = data['turn_id'] as String?;
       setState(() {
+        _transcribingTurnId = null;
+        _awaitingSolReply = false;
         if (_messages.isEmpty || !_messages.last.isStreaming) {
           _messages.add(
             _Msg(
@@ -480,6 +500,7 @@ class _ChatPageState extends State<ChatPage> {
       final uttId = data['utterance_id'] as String?;
       final turnId = data['turn_id'] as String?;
       setState(() {
+        if (delta.isNotEmpty) _awaitingSolReply = false;
         if (_messages.isNotEmpty &&
             !_messages.last.isUser &&
             _messages.last.isStreaming) {
@@ -518,6 +539,8 @@ class _ChatPageState extends State<ChatPage> {
         // The reply broke off (the language model failed). Nothing half-written is kept as Sol's answer; the server
         // keeps the person's words, so the next message carries on from them.
         setState(() {
+          _awaitingSolReply = false;
+          _transcribingTurnId = null;
           if (_messages.isNotEmpty && !_messages.last.isUser && _messages.last.isStreaming) {
             _messages.removeLast();
           }
@@ -551,6 +574,8 @@ class _ChatPageState extends State<ChatPage> {
       );
 
       setState(() {
+        _awaitingSolReply = false;
+        _transcribingTurnId = null;
         if (_messages.isNotEmpty &&
             !_messages.last.isUser &&
             _messages.last.isStreaming) {
@@ -834,70 +859,20 @@ class _ChatPageState extends State<ChatPage> {
     if (!mounted) return;
     final openPerms = await showModalBottomSheet<bool>(
       context: context,
-      backgroundColor: const Color(0xFFFFFDF8),
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-      ),
-      builder: (ctx) => SafeArea(
-        child: Padding(
-          key: const ValueKey('offline-speech-required-sheet'),
-          padding: const EdgeInsets.fromLTRB(22, 18, 22, 22),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const Text(
-                'Keep your voice on this phone',
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w800,
-                  color: Color(0xFF2B2118),
-                ),
-              ),
-              const SizedBox(height: 10),
-              const Text(
-                'Notice how I sound is off, so raw audio is not sent to your server. '
-                'Download the offline speech model to use voice messages privately on this phone, '
-                'or turn on "Notice how I sound" in Permissions & privacy.',
-                style: TextStyle(
-                  fontSize: 13.5,
-                  height: 1.45,
-                  fontWeight: FontWeight.w600,
-                  color: Color(0xFF6B5B4A),
-                ),
-              ),
-              const SizedBox(height: 18),
-              FilledButton(
-                key: const ValueKey('offline-speech-open-perms'),
-                onPressed: () => Navigator.of(ctx).pop(true),
-                style: FilledButton.styleFrom(
-                  backgroundColor: const Color(0xFFE09F24),
-                  foregroundColor: const Color(0xFF2B2118),
-                  padding: const EdgeInsets.symmetric(vertical: 14),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                ),
-                child: const Text(
-                  'Download offline speech model',
-                  style: TextStyle(fontWeight: FontWeight.w800),
-                ),
-              ),
-              const SizedBox(height: 8),
-              TextButton(
-                key: const ValueKey('offline-speech-cancel'),
-                onPressed: () => Navigator.of(ctx).pop(false),
-                child: const Text(
-                  'Not now',
-                  style: TextStyle(
-                    fontWeight: FontWeight.w700,
-                    color: Color(0xFF7B6A55),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => ConsentSheet(
+        key: const ValueKey('offline-speech-required-sheet'),
+        title: 'Keep your voice on this phone',
+        body:
+            'Notice how I sound is off, so raw audio is not sent to your server. '
+            'Download the offline speech model to use voice messages privately on this phone, '
+            'or turn on "Notice how I sound" in Permissions & privacy.',
+        allowLabel: 'Download offline speech model',
+        declineLabel: 'Not now',
+        allowKey: const ValueKey('offline-speech-open-perms'),
+        declineKey: const ValueKey('offline-speech-cancel'),
+        onAllow: () => Navigator.of(ctx).pop(true),
+        onDecline: () => Navigator.of(ctx).pop(false),
       ),
     );
     if (openPerms == true && mounted) {
@@ -912,71 +887,21 @@ class _ChatPageState extends State<ChatPage> {
     if (!mounted) return false;
     final proceed = await showModalBottomSheet<bool>(
       context: context,
-      backgroundColor: const Color(0xFFFFFDF8),
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-      ),
-      builder: (ctx) => SafeArea(
-        child: Padding(
-          key: const ValueKey('call-audio-notice-sheet'),
-          padding: const EdgeInsets.fromLTRB(22, 18, 22, 22),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const Text(
-                'Live call streams audio to your server',
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w800,
-                  color: Color(0xFF2B2118),
-                ),
-              ),
-              const SizedBox(height: 10),
-              const Text(
-                'Notice how I sound is off, so emotion analysis is strictly turned off. '
-                'Live calls still send audio to your server for speech-to-text only '
-                '(offline speech works in Chat voice messages and Journals). '
-                'Do you still want to continue?',
-                style: TextStyle(
-                  fontSize: 13.5,
-                  height: 1.45,
-                  fontWeight: FontWeight.w600,
-                  color: Color(0xFF6B5B4A),
-                ),
-              ),
-              const SizedBox(height: 18),
-              FilledButton(
-                key: const ValueKey('call-audio-continue'),
-                onPressed: () => Navigator.of(ctx).pop(true),
-                style: FilledButton.styleFrom(
-                  backgroundColor: const Color(0xFFE09F24),
-                  foregroundColor: const Color(0xFF2B2118),
-                  padding: const EdgeInsets.symmetric(vertical: 14),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                ),
-                child: const Text(
-                  'Continue without emotion reading',
-                  style: TextStyle(fontWeight: FontWeight.w800),
-                ),
-              ),
-              const SizedBox(height: 8),
-              TextButton(
-                key: const ValueKey('call-audio-cancel'),
-                onPressed: () => Navigator.of(ctx).pop(false),
-                child: const Text(
-                  'Cancel',
-                  style: TextStyle(
-                    fontWeight: FontWeight.w700,
-                    color: Color(0xFF7B6A55),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => ConsentSheet(
+        key: const ValueKey('call-audio-notice-sheet'),
+        title: 'Live call streams audio to your server',
+        body:
+            'Notice how I sound is off, so emotion analysis is strictly turned off. '
+            'Live calls still send audio to your server for speech-to-text only '
+            '(offline speech works in Chat voice messages and Journals). '
+            'Do you still want to continue?',
+        allowLabel: 'Continue without emotion reading',
+        declineLabel: 'Cancel',
+        allowKey: const ValueKey('call-audio-continue'),
+        declineKey: const ValueKey('call-audio-cancel'),
+        onAllow: () => Navigator.of(ctx).pop(true),
+        onDecline: () => Navigator.of(ctx).pop(false),
       ),
     );
     return proceed == true;
@@ -1116,10 +1041,16 @@ class _ChatPageState extends State<ChatPage> {
           _dragOffset = 0.0;
           _cancelTriggered = false;
           _currentAmplitude = 0.0;
+          _isTranscribingLocalVoice = true;
         });
+        _scrollDown();
       }
-      final spoken =
-          (await localTranscriber?.transcribe(allPcm))?.trim() ?? '';
+      var spoken = '';
+      try {
+        spoken = (await localTranscriber?.transcribe(allPcm))?.trim() ?? '';
+      } finally {
+        if (mounted) setState(() => _isTranscribingLocalVoice = false);
+      }
       if (!mounted) return;
       if (spoken.isEmpty) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -1184,6 +1115,9 @@ class _ChatPageState extends State<ChatPage> {
     if (!mounted) return;
     setState(() {
       _messages.add(_Msg.fromRecord(voiceRecord));
+      if (turnId != null && _wsStatus == CompanionConnectionStatus.connected) {
+        _transcribingTurnId = turnId;
+      }
       _isRecording = false;
       _isLocked = false;
       _dragOffset = 0.0;
@@ -1268,6 +1202,8 @@ class _ChatPageState extends State<ChatPage> {
     if (!mounted) return;
 
     if (_wsStatus == CompanionConnectionStatus.connected) {
+      setState(() => _awaitingSolReply = true);
+      _scrollDown();
       await _wsService.sendTextMessage(text, simulateStream: true);
       return;
     }
@@ -1463,7 +1399,9 @@ class _ChatPageState extends State<ChatPage> {
                           },
                         ),
                         Expanded(
-                          child: _messages.isEmpty
+                          child: _messages.isEmpty &&
+                                  !_isTranscribingLocalVoice &&
+                                  !_awaitingSolReply
                               ? _ChatWelcome(
                                   starters: _welcomeStarters(),
                                   onSelect: _send,
@@ -1473,6 +1411,17 @@ class _ChatPageState extends State<ChatPage> {
                                   builder: (context, _) {
                                     final query =
                                         _chatController.highlightQuery ?? '';
+                                    final showLocalTranscribing =
+                                        _isTranscribingLocalVoice;
+                                    final hasStreamingSol =
+                                        _messages.isNotEmpty &&
+                                        !_messages.last.isUser &&
+                                        _messages.last.isStreaming;
+                                    final showSolTyping =
+                                        _awaitingSolReply && !hasStreamingSol;
+                                    final extraItems =
+                                        (showLocalTranscribing ? 1 : 0) +
+                                        (showSolTyping ? 1 : 0);
                                     return ListView.builder(
                                       controller: _scroll,
                                       padding: const EdgeInsets.fromLTRB(
@@ -1481,9 +1430,25 @@ class _ChatPageState extends State<ChatPage> {
                                         16,
                                         12,
                                       ),
-                                      itemCount: _messages.length,
+                                      itemCount:
+                                          _messages.length + extraItems,
                                       itemBuilder: (_, i) {
+                                        if (i >= _messages.length) {
+                                          final extraIndex =
+                                              i - _messages.length;
+                                          if (showLocalTranscribing &&
+                                              extraIndex == 0) {
+                                            return const _LocalTranscribingBubble();
+                                          }
+                                          return const _SolTypingBubble();
+                                        }
                                         final msg = _messages[i];
+                                        final isTranscribingVoice =
+                                            msg.isVoice &&
+                                            (msg.transcription == null ||
+                                                msg.transcription!.isEmpty) &&
+                                            _transcribingTurnId != null &&
+                                            msg.turnId == _transcribingTurnId;
                                         final isSpeaking =
                                             !msg.isUser &&
                                             (_ttsPlayback.isPlaying ||
@@ -1509,6 +1474,7 @@ class _ChatPageState extends State<ChatPage> {
                                           msg: msg,
                                           highlightQuery: query,
                                           isSpeaking: isSpeaking,
+                                          isTranscribing: isTranscribingVoice,
                                           onLongPress:
                                               msg.isUser &&
                                                   msg.id != null &&
@@ -2676,6 +2642,7 @@ class _Bubble extends StatelessWidget {
     required this.msg,
     this.highlightQuery = '',
     this.isSpeaking = false,
+    this.isTranscribing = false,
     this.onCancelVoice,
     this.onReplayVoice,
     this.onLongPress,
@@ -2684,6 +2651,7 @@ class _Bubble extends StatelessWidget {
   final _Msg msg;
   final String highlightQuery;
   final bool isSpeaking;
+  final bool isTranscribing;
   final VoidCallback? onCancelVoice;
   final VoidCallback? onReplayVoice;
 
@@ -2783,7 +2751,46 @@ class _Bubble extends StatelessWidget {
                                 ),
                               ),
                             ),
+                          ] else if (isTranscribing) ...[
+                            const SizedBox(height: 7),
+                            const Padding(
+                              padding: EdgeInsets.symmetric(horizontal: 2),
+                              child: Row(
+                                key: ValueKey('voice-transcribing-pill'),
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  _PulsingDots(color: Color(0xFF9C5E30)),
+                                  SizedBox(width: 7),
+                                  Text(
+                                    'Transcribing…',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontStyle: FontStyle.italic,
+                                      fontWeight: FontWeight.w600,
+                                      color: Color(0xFF7D4F28),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
                           ],
+                        ],
+                      )
+                    : (!isUser && msg.isStreaming && msg.text.isEmpty)
+                    ? const Row(
+                        key: ValueKey('chat-typing-indicator'),
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          _PulsingDots(color: Color(0xFFE08538)),
+                          SizedBox(width: 8),
+                          Text(
+                            'Sol is thinking…',
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w600,
+                              color: Color(0xFF8A755B),
+                            ),
+                          ),
                         ],
                       )
                     : Text.rich(
@@ -3060,6 +3067,180 @@ class _BlinkingCursorState extends State<_BlinkingCursor>
           borderRadius: BorderRadius.circular(1.5),
         ),
       ),
+    );
+  }
+}
+
+/// Right-aligned indicator shown while on-device Whisper transcribes a voice message.
+class _LocalTranscribingBubble extends StatelessWidget {
+  const _LocalTranscribingBubble();
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      key: const ValueKey('chat-transcribing-indicator'),
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+            decoration: const BoxDecoration(
+              color: Color(0xFFFFE2D4),
+              borderRadius: BorderRadius.only(
+                topLeft: Radius.circular(22),
+                topRight: Radius.circular(22),
+                bottomLeft: Radius.circular(22),
+                bottomRight: Radius.circular(6),
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: Color(0x177A5A28),
+                  blurRadius: 10,
+                  offset: Offset(0, 3),
+                ),
+              ],
+            ),
+            child: const Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.mic_rounded, size: 15, color: Color(0xFFB35B35)),
+                SizedBox(width: 7),
+                Text(
+                  'Transcribing voice…',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFF6E4326),
+                  ),
+                ),
+                SizedBox(width: 8),
+                _PulsingDots(color: Color(0xFFB35B35)),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Left-aligned assistant indicator shown after sending a message while waiting for Sol's first token.
+class _SolTypingBubble extends StatelessWidget {
+  const _SolTypingBubble();
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      key: const ValueKey('chat-typing-indicator'),
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 12),
+            decoration: BoxDecoration(
+              color: const Color(0xFFFFF8E8),
+              borderRadius: const BorderRadius.only(
+                topLeft: Radius.circular(22),
+                topRight: Radius.circular(22),
+                bottomLeft: Radius.circular(6),
+                bottomRight: Radius.circular(22),
+              ),
+              border: Border.all(color: const Color(0x24FFB534)),
+              boxShadow: const [
+                BoxShadow(
+                  color: Color(0x177A5A28),
+                  blurRadius: 10,
+                  offset: Offset(0, 3),
+                ),
+              ],
+            ),
+            child: const Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _PulsingDots(color: Color(0xFFE08538)),
+                SizedBox(width: 8),
+                Text(
+                  'Sol is thinking…',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                    color: Color(0xFF8A755B),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Three gently pulsing dots for chat typing and voice transcription indicators.
+class _PulsingDots extends StatefulWidget {
+  const _PulsingDots({required this.color});
+
+  final Color color;
+
+  @override
+  State<_PulsingDots> createState() => _PulsingDotsState();
+}
+
+class _PulsingDotsState extends State<_PulsingDots>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _ctrl = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1100),
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    if (!CompanionServerConfig.isTestEnvironment) {
+      _ctrl.repeat();
+    }
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _ctrl,
+      builder: (_, _) {
+        final t = _ctrl.value;
+        return Row(
+          mainAxisSize: MainAxisSize.min,
+          children: List.generate(3, (i) {
+            final phase = (t - i * 0.2) % 1.0;
+            final pulse = 0.35 + 0.65 * (0.5 - 0.5 * math.cos(phase * 2 * math.pi));
+            final dy = -2.2 * (0.5 - 0.5 * math.cos(phase * 2 * math.pi));
+            return Padding(
+              padding: EdgeInsets.only(right: i == 2 ? 0 : 4),
+              child: Transform.translate(
+                offset: Offset(0, CompanionServerConfig.isTestEnvironment ? 0 : dy),
+                child: Opacity(
+                  opacity: CompanionServerConfig.isTestEnvironment ? 0.75 : pulse,
+                  child: Container(
+                    width: 6,
+                    height: 6,
+                    decoration: BoxDecoration(
+                      color: widget.color,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                ),
+              ),
+            );
+          }),
+        );
+      },
     );
   }
 }
