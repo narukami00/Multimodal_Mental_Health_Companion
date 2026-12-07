@@ -49,7 +49,11 @@ class ConversationBreakdownPage extends StatelessWidget {
     return Scaffold(
       backgroundColor: const Color(0xFFFEFCE8),
       appBar: AppBar(
-        leading: const PageBackButton(),
+        leadingWidth: 60,
+        leading: const Padding(
+          padding: EdgeInsets.only(left: 16),
+          child: PageBackButton(),
+        ),
         backgroundColor: const Color(0xFFFEFCE8),
         elevation: 0,
         scrolledUnderElevation: 0,
