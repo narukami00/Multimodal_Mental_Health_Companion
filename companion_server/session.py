@@ -171,6 +171,8 @@ class Reply:
     t_first_token: Optional[float] = None
     emotion_cue: str = ""  # optional hedged tone note for this reply (see emotion_client.py); empty = none
     fixed_text: str = ""  # safety: when set, this exact text is the reply and the language model is not called
+    journal_opener: bool = False  # True when Sol initiates a conversation from a shared journal entry
+    journal_mood: str = ""  # user-confirmed mood word only (never an unconfirmed model estimate)
 
 
 @dataclass
@@ -323,6 +325,7 @@ class Session:
             "call.end": self._h_call_end,
             "ping": self._h_ping,
             "text_message": self._h_text_message,
+            "journal.open": self._h_journal_open,
             "audio_start": self._h_input_start,
             "input.start": self._h_input_start,
             "audio_end": self._h_input_end,
@@ -869,6 +872,34 @@ class Session:
             cue = await self._emotion_cue(turn_id, user_text.strip(), use_audio=False)
             await self._start_reply(user_turn_id=turn_id, text=user_text.strip(),
                                     spoken=False, voice_turn=False, emotion_cue=cue)
+
+    async def _h_journal_open(self, data: Dict[str, Any]) -> None:
+        """Start a conversation with Sol speaking first, grounded in one journal entry."""
+        turn_id = str(data.get("turn_id") or f"jopen_{uuid4().hex[:6]}")[:64]
+        raw_text = data.get("text", "")
+        if not isinstance(raw_text, str):
+            raise TypeError("text must be a string")
+        journal_text = raw_text.strip()[:1800]
+        if not journal_text:
+            await self._send({
+                "type": "error",
+                "code": "empty_journal",
+                "message": "Journal entry text is empty",
+                "retryable": False,
+            })
+            return
+        raw_mood = data.get("mood")
+        confirmed_mood = _clean_line(raw_mood, 32) if isinstance(raw_mood, str) else ""
+        logger.info(f"Opening chat from journal [{turn_id}]: {_logged(journal_text)}")
+        await self._start_reply(
+            user_turn_id=turn_id,
+            text=journal_text,
+            spoken=False,
+            voice_turn=False,
+            emotion_cue="",
+            journal_opener=True,
+            journal_mood=confirmed_mood,
+        )
 
     # ------------------------------------------------------- continuous call stream
 
@@ -1445,6 +1476,8 @@ class Session:
         t_user_stopped: Optional[float] = None,
         stt_ms: Optional[int] = None,
         emotion_cue: Optional[str] = None,
+        journal_opener: bool = False,
+        journal_mood: str = "",
     ) -> None:
         """Begin answering [text], superseding any answer still in flight.
 
@@ -1483,7 +1516,7 @@ class Session:
 
         reply = Reply(user_turn_id=user_turn_id, user_text=text, spoken=spoken,
                       voice_turn=voice_turn, t_user_stopped=t_user_stopped, stt_ms=stt_ms, emotion_cue=cue or "",
-                      fixed_text=fixed_text)
+                      fixed_text=fixed_text, journal_opener=journal_opener, journal_mood=journal_mood)
         self.reply = reply
         if spoken:
             self._unanswered = (text, time.monotonic())
@@ -1518,6 +1551,10 @@ class Session:
             reply.audio_stream_id = self._next_stream_id()
 
         extra = {"emotion_cue": reply.emotion_cue} if reply.emotion_cue else {}  # only when there is a cue: older LLM stand-ins keep working
+        if reply.journal_opener:
+            extra["journal_opener"] = True
+            if reply.journal_mood:
+                extra["journal_mood"] = reply.journal_mood
         seed_context = cfg.pop("seed_context", "")
         if seed_context:
             extra["seed_context"] = seed_context
