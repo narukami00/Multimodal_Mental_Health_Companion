@@ -13,6 +13,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/constants/companion_server_config.dart';
 import '../../core/models/chat_message_record.dart';
 import '../../core/models/emotion_result.dart';
+import '../../core/models/journal_chat_seed.dart';
 import '../../core/models/memory_moment.dart';
 import '../../domain/memory/moment_entry.dart';
 import '../memory/keep_moment.dart';
@@ -52,6 +53,7 @@ class ChatPage extends StatefulWidget {
     this.customStarters,
     this.initialDraft,
     this.seedContext,
+    this.journalSeed,
     this.transcriberFor,
     super.key,
   });
@@ -73,6 +75,9 @@ class ChatPage extends StatefulWidget {
 
   /// Optional one-turn handoff context sent on `session.configure` (e.g. from Home check-in or Insights).
   final String? seedContext;
+
+  /// Optional journal entry the user explicitly chose to "Chat about", where Sol opens first.
+  final JournalChatSeed? journalSeed;
 
   /// Injectable (tests): returns the on-device speech transcriber when installed.
   final Future<PhoneTranscriber?> Function()? transcriberFor;
@@ -249,7 +254,20 @@ class _ChatPageState extends State<ChatPage> {
   String? _transcribingTurnId;
   bool _awaitingSolReply = false;
   bool _offlineBannerDismissed = false;
+  bool _journalOpenerSent = false;
+  bool _journalOpenerDispatching = false;
+  bool _journalOpenerBlockedBySafety = false;
+  bool _journalSeedDismissed = false;
   double _currentAmplitude = 0.0;
+
+  bool get _showJournalSeed =>
+      widget.journalSeed != null && !_journalSeedDismissed;
+
+  bool get _journalOpenerPending =>
+      _showJournalSeed &&
+      !_journalOpenerSent &&
+      !_journalOpenerBlockedBySafety &&
+      _messages.isEmpty;
   String? _activeAudioTurnId;
   Offset? _pointerDownPos;
   DateTime? _pointerDownTime;
@@ -448,6 +466,11 @@ class _ChatPageState extends State<ChatPage> {
         } else {
           _awaitingSolReply = false;
           _transcribingTurnId = null;
+          // If the connection dropped before Sol replied to a journal opener,
+          // allow retrying cleanly once reconnected.
+          if (_messages.isEmpty && !_journalOpenerBlockedBySafety) {
+            _journalOpenerSent = false;
+          }
         }
       });
       _modalSetState?.call(() {});
@@ -463,6 +486,7 @@ class _ChatPageState extends State<ChatPage> {
           resume: resumeBlock(_chatController.activeConversation),
           seedContext: widget.seedContext,
         );
+        unawaited(_maybeDispatchJournalOpener());
       }
     });
 
@@ -647,6 +671,80 @@ class _ChatPageState extends State<ChatPage> {
         _wsStatus != CompanionConnectionStatus.connecting) {
       _wsService.connect(sessionId: _chatController.activeConversation?.id);
     }
+
+    if (_wsStatus == CompanionConnectionStatus.connected &&
+        _journalOpenerPending) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          unawaited(_maybeDispatchJournalOpener());
+        }
+      });
+    }
+  }
+
+  Future<void> _maybeDispatchJournalOpener() async {
+    final seed = widget.journalSeed;
+    if (seed == null ||
+        _journalSeedDismissed ||
+        _journalOpenerSent ||
+        _journalOpenerDispatching ||
+        _journalOpenerBlockedBySafety ||
+        _messages.isNotEmpty) {
+      return;
+    }
+    if (_wsStatus != CompanionConnectionStatus.connected) return;
+
+    _journalOpenerDispatching = true;
+    try {
+      // Safety first — never bypass the screener for journal-seeded chat.
+      final assessment = await widget.safetyController.assessText(
+        source: 'journal_chat',
+        text: seed.journalText,
+      );
+      if (!mounted) return;
+      if (assessment.level != SafetyLevel.clear) {
+        setState(() {
+          _journalOpenerBlockedBySafety = true;
+          _awaitingSolReply = false;
+        });
+        await Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => SupportResourcesPage(
+              safetyController: widget.safetyController,
+              profileController: widget.profileController,
+              assessment: assessment,
+            ),
+          ),
+        );
+        return;
+      }
+
+      if (_wsStatus != CompanionConnectionStatus.connected ||
+          _journalOpenerSent ||
+          _journalSeedDismissed ||
+          _messages.isNotEmpty) {
+        return;
+      }
+
+      setState(() {
+        _journalOpenerSent = true;
+        _awaitingSolReply = true;
+      });
+      await _wsService.sendJournalOpen(
+        text: seed.journalText,
+        confirmedMood: seed.confirmedMood,
+      );
+    } finally {
+      _journalOpenerDispatching = false;
+    }
+  }
+
+  void _retryJournalOpener() {
+    if (_wsStatus == CompanionConnectionStatus.connected) {
+      unawaited(_maybeDispatchJournalOpener());
+    } else {
+      _wsService.connect(sessionId: _chatController.activeConversation?.id);
+    }
   }
 
   String _formatSeconds(int totalSeconds) {
@@ -750,6 +848,7 @@ class _ChatPageState extends State<ChatPage> {
   void _startNewConversation() {
     final newConv = _chatController.startNewConversation();
     setState(() {
+      _journalSeedDismissed = true;
       _messages = newConv.messages.map(_Msg.fromRecord).toList();
       _chips = _welcomeStarters();
     });
@@ -763,6 +862,7 @@ class _ChatPageState extends State<ChatPage> {
     final conv = _chatController.activeConversation;
     if (conv != null) {
       setState(() {
+        _journalSeedDismissed = true;
         _messages = conv.messages.map(_Msg.fromRecord).toList();
         if (_messages.isNotEmpty && !_messages.last.isUser) {
           _chips = _generateLocalSuggestions(_messages.last.text);
@@ -939,6 +1039,7 @@ class _ChatPageState extends State<ChatPage> {
     _recordedAudioChunks.clear();
 
     setState(() {
+      _journalOpenerSent = true;
       _isRecording = true;
       _isLocked = false;
       _recordingSeconds = 0;
@@ -1183,6 +1284,7 @@ class _ChatPageState extends State<ChatPage> {
       timestamp: DateTime.now(),
     );
     setState(() {
+      _journalOpenerSent = true;
       _messages.add(_Msg.fromRecord(userRecord));
       _chips = [];
     });
@@ -1407,14 +1509,30 @@ class _ChatPageState extends State<ChatPage> {
                             );
                           },
                         ),
+                        if (_showJournalSeed)
+                          _buildJournalSeedBanner(widget.journalSeed!),
                         if (!_offlineBannerDismissed &&
-                            (_wsStatus == CompanionConnectionStatus.disconnected ||
+                            !(_journalOpenerPending &&
+                                (_wsStatus ==
+                                        CompanionConnectionStatus.disconnected ||
+                                    _wsStatus ==
+                                        CompanionConnectionStatus.error)) &&
+                            (_wsStatus ==
+                                    CompanionConnectionStatus.disconnected ||
                                 _wsStatus == CompanionConnectionStatus.error))
                           _buildOfflineBanner(),
                         Expanded(
-                          child: _messages.isEmpty &&
-                                  !_isTranscribingLocalVoice &&
-                                  !_awaitingSolReply
+                          child: _journalOpenerPending &&
+                                  (_wsStatus ==
+                                          CompanionConnectionStatus
+                                              .disconnected ||
+                                      _wsStatus ==
+                                          CompanionConnectionStatus.error)
+                              ? _buildJournalOpenerErrorCard()
+                              : _messages.isEmpty &&
+                                      !_isTranscribingLocalVoice &&
+                                      !_awaitingSolReply &&
+                                      !_journalOpenerPending
                               ? _ChatWelcome(
                                   starters: _welcomeStarters(),
                                   onSelect: _send,
@@ -1431,7 +1549,12 @@ class _ChatPageState extends State<ChatPage> {
                                         !_messages.last.isUser &&
                                         _messages.last.isStreaming;
                                     final showSolTyping =
-                                        _awaitingSolReply && !hasStreamingSol;
+                                        (_awaitingSolReply ||
+                                            (_journalOpenerPending &&
+                                                _wsStatus ==
+                                                    CompanionConnectionStatus
+                                                        .connecting)) &&
+                                        !hasStreamingSol;
                                     final extraItems =
                                         (showLocalTranscribing ? 1 : 0) +
                                         (showSolTyping ? 1 : 0);
@@ -1532,6 +1655,188 @@ class _ChatPageState extends State<ChatPage> {
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+
+  String _formatJournalSeedDate(DateTime date) {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final entryDay = DateTime(date.year, date.month, date.day);
+    final diff = today.difference(entryDay).inDays;
+    if (diff == 0) return 'Today';
+    if (diff == 1) return 'Yesterday';
+    const months = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
+    ];
+    return '${months[date.month - 1]} ${date.day}';
+  }
+
+  Widget _buildJournalSeedBanner(JournalChatSeed seed) {
+    final dateLabel = _formatJournalSeedDate(seed.entryDate);
+    final mood = seed.confirmedMood;
+    return Padding(
+      key: const ValueKey('journal-seed-banner'),
+      padding: const EdgeInsets.fromLTRB(14, 8, 14, 2),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+        decoration: BoxDecoration(
+          color: const Color(0xFFFFF8E8),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: const Color(0x30C78B44)),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Icon(
+                  Icons.auto_stories_outlined,
+                  size: 15,
+                  color: Color(0xFFB56E27),
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    'From your journal · $dateLabel',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: Color(0xFF7D4E1D),
+                    ),
+                  ),
+                ),
+                if (mood != null && mood.isNotEmpty)
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 2,
+                    ),
+                    decoration: BoxDecoration(
+                      color: const Color(0x26D98A12),
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(
+                      mood[0].toUpperCase() + mood.substring(1),
+                      style: const TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFF7D4E1D),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 5),
+            Text(
+              seed.journalText,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 12.5,
+                height: 1.35,
+                color: Color(0xFF5D4C3B),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildJournalOpenerErrorCard() {
+    final errMsg = _wsService.lastErrorMessage?.trim();
+    final isError = _wsStatus == CompanionConnectionStatus.error;
+    final detail = (errMsg != null && errMsg.isNotEmpty)
+        ? errMsg
+        : isError
+        ? 'Could not reach your Solace server so Sol could start from this entry. Check your connection or try again.'
+        : 'Sol needs a connection to your Solace server to open this journal entry. You can reconnect or type below anytime.';
+    return Center(
+      key: const ValueKey('journal-opener-error-card'),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(18, 18, 18, 16),
+          decoration: BoxDecoration(
+            color: const Color(0xFFFFF8E8),
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: const Color(0x38D98A12)),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(
+                    isError ? Icons.cloud_off_rounded : Icons.wifi_off_rounded,
+                    size: 20,
+                    color: const Color(0xFFB56E27),
+                  ),
+                  const SizedBox(width: 8),
+                  const Expanded(
+                    child: Text(
+                      'Sol is offline right now',
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                        color: _bubbleInk,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Text(
+                detail,
+                style: const TextStyle(
+                  fontSize: 13.5,
+                  height: 1.45,
+                  color: Color(0xFF5D4C3B),
+                ),
+              ),
+              const SizedBox(height: 14),
+              Wrap(
+                spacing: 10,
+                runSpacing: 8,
+                children: [
+                  FilledButton.tonalIcon(
+                    key: const ValueKey('journal-opener-retry'),
+                    onPressed: _retryJournalOpener,
+                    icon: const Icon(Icons.refresh_rounded, size: 17),
+                    label: const Text('Try again'),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: const Color(0xFFF3DFBA),
+                      foregroundColor: _bubbleInk,
+                    ),
+                  ),
+                  OutlinedButton.icon(
+                    key: const ValueKey('journal-opener-connection'),
+                    onPressed: _showConnectionSettingsDialog,
+                    icon: const Icon(Icons.tune_rounded, size: 17),
+                    label: const Text('Connection'),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: const Color(0xFF7D4E1D),
+                      side: const BorderSide(color: Color(0x45B56E27)),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     );

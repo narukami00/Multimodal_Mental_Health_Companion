@@ -9,6 +9,7 @@ import '../memory/what_sol_remembers_page.dart';
 import '../memory/moment_proposal_card.dart';
 import '../memory/moments_controller.dart';
 import '../../core/models/activity.dart';
+import '../../core/models/journal_chat_seed.dart';
 import '../../core/models/safety_assessment.dart';
 import '../../domain/recommendations/recommendation_engine.dart';
 import '../../core/models/suggestion_record.dart';
@@ -104,9 +105,36 @@ class AppShell extends StatefulWidget {
 
 class _AppShellState extends State<AppShell> {
   late AppTab _selectedTab;
+  DateTime? _lastBackPressAt;
   late final ChatController _chatController;
   late final bool _ownsChatController;
   final _ideaPushSync = IdeaPushSync();
+
+  void _handleRootBack(BuildContext context) {
+    if (_selectedTab != AppTab.today) {
+      _lastBackPressAt = null;
+      _selectTab(AppTab.today);
+      return;
+    }
+    final now = DateTime.now();
+    if (_lastBackPressAt != null &&
+        now.difference(_lastBackPressAt!) < const Duration(seconds: 2)) {
+      _lastBackPressAt = null;
+      ScaffoldMessenger.of(context).hideCurrentSnackBar();
+      SystemNavigator.pop();
+      return;
+    }
+    _lastBackPressAt = now;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        const SnackBar(
+          content: Text('Press back again to exit'),
+          duration: Duration(seconds: 2),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+  }
 
   List<String> _extraThemes() => {
     ...?widget.breakPrompts?.activeThemes(),
@@ -410,7 +438,14 @@ class _AppShellState extends State<AppShell> {
             lastCheckInAt: widget.sessionController.lastCheckInAt,
           );
         });
-        return Scaffold(
+        return PopScope(
+          canPop: false,
+          onPopInvokedWithResult: (didPop, _) {
+            if (!didPop) {
+              _handleRootBack(context);
+            }
+          },
+          child: Scaffold(
           // The capsule is an overlay, not a bottom bar. It is a child of the
           // body rather than bottomNavigationBar, so the Scaffold reserves no
           // strip for it and paints none of its own background behind it. The
@@ -655,7 +690,14 @@ class _AppShellState extends State<AppShell> {
                 onStartNewChat: () => _openChat(context, startNew: true),
                 onOpenCall: () => _openCall(context),
               ),
-              JournalPage(sessionController: widget.sessionController),
+              JournalPage(
+                sessionController: widget.sessionController,
+                onChatAbout: (session) {
+                  final seed = JournalChatSeed.fromSession(session);
+                  if (seed == null) return;
+                  _openChat(context, startNew: true, journalSeed: seed);
+                },
+              ),
               InsightsPage(
                 tabRequest: _insightsTabRequest,
                 sessionController: widget.sessionController,
@@ -725,7 +767,8 @@ class _AppShellState extends State<AppShell> {
               ),
             ],
           ),
-        );
+        ),
+      );
       },
     );
   }
@@ -831,6 +874,7 @@ class _AppShellState extends State<AppShell> {
     List<String>? customStarters,
     String? initialDraft,
     String? seedContext,
+    JournalChatSeed? journalSeed,
   }) {
     if (startNew) {
       _chatController.startNewConversation();
@@ -845,6 +889,7 @@ class _AppShellState extends State<AppShell> {
           customStarters: customStarters,
           initialDraft: initialDraft,
           seedContext: seedContext,
+          journalSeed: journalSeed,
         ),
       ),
     ).then((_) {

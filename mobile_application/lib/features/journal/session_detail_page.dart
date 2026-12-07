@@ -18,6 +18,7 @@ class SessionDetailPage extends StatefulWidget {
     this.onDelete,
     this.onReanalyze,
     this.onReview,
+    this.onChatAbout,
     this.personalization,
     super.key,
   });
@@ -25,6 +26,9 @@ class SessionDetailPage extends StatefulWidget {
   final PersonalPatternProfile? personalization;
 
   final SessionRecord session;
+
+  /// When given, the person can open a new Sol-initiated chat about this entry.
+  final void Function(SessionRecord session)? onChatAbout;
 
   /// When given, the entry can be deleted from here. Called once the person has
   /// confirmed; the page closes afterwards.
@@ -301,9 +305,9 @@ class _SessionDetailPageState extends State<SessionDetailPage> {
                             ],
                           ),
                         ),
-                        if (KeepMoment.available) ...[
+                        if (KeepMoment.available || widget.onChatAbout != null) ...[
                           const SizedBox(height: 12),
-                          _keepButton(context),
+                          _entryActions(context),
                         ],
                         const SizedBox(height: 18),
                       ],
@@ -370,11 +374,43 @@ class _SessionDetailPageState extends State<SessionDetailPage> {
     );
   }
 
+  Widget _entryActions(BuildContext context) {
+    return Wrap(
+      spacing: 10,
+      runSpacing: 10,
+      children: [
+        if (KeepMoment.available) _keepButton(context),
+        if (widget.onChatAbout != null) _chatAboutButton(context),
+      ],
+    );
+  }
+
+  Widget _chatAboutButton(BuildContext context) {
+    return Tooltip(
+      message: 'Start a conversation with Sol about this entry',
+      child: FilledButton.tonalIcon(
+        key: const ValueKey('chat-about-entry'),
+        onPressed: () => widget.onChatAbout!(session),
+        style: FilledButton.styleFrom(
+          backgroundColor: const Color(0xFFFFEAE1),
+          foregroundColor: const Color(0xFFA53C17),
+        ),
+        icon: const Icon(Icons.chat_bubble_outline_rounded, size: 17),
+        label: const Text(
+          'Chat about it',
+          style: TextStyle(fontWeight: FontWeight.w800),
+        ),
+      ),
+    );
+  }
+
   /// Offers to keep something from this entry as a moment: no model involved, so it cannot fail.
   Widget _keepButton(BuildContext context) {
     final text = session.text!.trim();
-    return Align(
-      alignment: Alignment.centerLeft,
+    return Tooltip(
+      message: KeepMoment.isKept(session.id)
+          ? 'Keep another moment from this entry'
+          : 'Save this entry as a warm moment',
       child: OutlinedButton.icon(
         key: const ValueKey('keep-moment'),
         onPressed: () async {
@@ -401,7 +437,7 @@ class _SessionDetailPageState extends State<SessionDetailPage> {
         ),
         label: Text(
           KeepMoment.isKept(session.id)
-              ? 'Kept as a moment. Keep another'
+              ? 'Kept as a moment'
               : 'Keep as a moment',
           style: const TextStyle(fontWeight: FontWeight.w800),
         ),

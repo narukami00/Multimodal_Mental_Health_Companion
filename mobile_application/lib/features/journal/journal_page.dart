@@ -18,9 +18,14 @@ import '../consent/emotion_consent_sheets.dart';
 import 'session_detail_page.dart';
 
 class JournalPage extends StatefulWidget {
-  const JournalPage({required this.sessionController, super.key});
+  const JournalPage({
+    required this.sessionController,
+    this.onChatAbout,
+    super.key,
+  });
 
   final SessionController sessionController;
+  final void Function(SessionRecord session)? onChatAbout;
 
   static const _ink = Color(0xFF3A3125);
 
@@ -584,6 +589,12 @@ class _JournalPageState extends State<JournalPage> {
           onDelete: (s) => sessionController.deleteSession(s.id),
           onReanalyze: sessionController.reanalyze,
           onReview: sessionController.reviewReading,
+          onChatAbout: widget.onChatAbout == null
+              ? null
+              : (s) {
+                  Navigator.of(context).pop();
+                  widget.onChatAbout!(s);
+                },
         ),
       ),
     );
