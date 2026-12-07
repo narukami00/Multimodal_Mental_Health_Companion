@@ -152,20 +152,6 @@ class HelpsTab extends StatelessWidget {
             ],
             const InsightLabel('YOUR PROGRESS'),
             _ProgressGrid(progress: progress),
-            const SizedBox(height: 10),
-            const Padding(
-              padding: EdgeInsets.fromLTRB(6, 4, 6, 0),
-              child: Text(
-                'What you reported after trying things. Not proof that one thing '
-                'caused another.',
-                style: TextStyle(
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w600,
-                  height: 1.5,
-                  color: insightMuted,
-                ),
-              ),
-            ),
           ],
         );
       },
