@@ -129,3 +129,11 @@ def test_control_panel_api_and_csrf_protection(tmp_path: Path):
     assert r_qr.status_code == 200
     assert "image/svg+xml" in r_qr.headers["content-type"]
     assert "<svg" in r_qr.text
+
+    # Web GUI HTML + static assets served
+    r_idx = client.get("/", headers={"Host": "127.0.0.1:8787"})
+    assert r_idx.status_code == 200
+    assert "Solace Server Control Panel" in r_idx.text
+    assert "Setup Guide" in r_idx.text
+    assert client.get("/static/styles.css", headers={"Host": "127.0.0.1:8787"}).status_code == 200
+    assert client.get("/static/app.js", headers={"Host": "127.0.0.1:8787"}).status_code == 200
