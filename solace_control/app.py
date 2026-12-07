@@ -1,0 +1,208 @@
+"""Solace Server Control Panel — local-only FastAPI backend (127.0.0.1:8787)."""
+from __future__ import annotations
+
+import asyncio
+from contextlib import asynccontextmanager
+from pathlib import Path
+from typing import Any, Dict
+from urllib.parse import urlsplit
+
+from fastapi import FastAPI, HTTPException, Query, Request, WebSocket, WebSocketDisconnect
+from fastapi.responses import FileResponse, Response
+from fastapi.staticfiles import StaticFiles
+
+from .config import (
+    CONFIG_PATH,
+    REPO_ROOT,
+    discover_defaults,
+    discovery_catalog,
+    load_config,
+    save_config,
+)
+from .network_manager import (
+    build_setup_checks,
+    disable_tailscale_https,
+    enable_tailscale_https,
+    get_adb_status,
+    get_system_metrics,
+    get_tailscale_status,
+    link_usb_phone,
+)
+from .process_manager import SERVICE_NAMES, ProcessManager
+from .qr import qr_svg
+
+STATIC_DIR = Path(__file__).resolve().parent / "static"
+_LOOPBACK_HOSTS = frozenset({"127.0.0.1", "localhost", "::1"})
+
+
+def _verify_local_origin(request: Request) -> None:
+    """Block cross-site browser requests from mutating the local control panel."""
+    host = (request.headers.get("host") or "").strip()
+    if host:
+        hname = (urlsplit(f"http://{host}").hostname or "").lower()
+        if hname not in _LOOPBACK_HOSTS:
+            raise HTTPException(403, "loopback host required")
+    origin = (request.headers.get("origin") or "").strip()
+    if origin:
+        oname = (urlsplit(origin).hostname or "").lower()
+        if oname not in _LOOPBACK_HOSTS:
+            raise HTTPException(403, "cross-origin mutation refused")
+
+
+def create_app(config_path: Path = CONFIG_PATH, repo_root: Path = REPO_ROOT) -> FastAPI:
+    pm = ProcessManager(repo_root=repo_root)
+
+    @asynccontextmanager
+    async def lifespan(_app: FastAPI):
+        yield
+        await pm.aclose()
+
+    app = FastAPI(title="Solace Server Control Panel", version="0.1.0", lifespan=lifespan)
+    app.state.pm = pm
+    app.state.config_path = config_path
+    app.state.repo_root = repo_root
+
+    async def build_state() -> Dict[str, Any]:
+        cfg = load_config(config_path, repo_root)
+        port = int(cfg.get("companion_port", 8000))
+        services, tailscale, adb, metrics, consent = await asyncio.gather(
+            pm.probe_all(cfg),
+            asyncio.to_thread(get_tailscale_status, port),
+            asyncio.to_thread(get_adb_status, port),
+            asyncio.to_thread(get_system_metrics),
+            pm.fetch_consent_monitor(cfg),
+        )
+        checks = build_setup_checks(cfg, tailscale, adb, services, metrics)
+        return {
+            "config": cfg,
+            "catalog": discovery_catalog(cfg),
+            "services": services,
+            "network": {
+                "tailscale": tailscale,
+                "usb": adb,
+            },
+            "metrics": metrics,
+            "consent_monitor": consent,
+            "setup_checks": checks,
+            "control_logs": pm.get_logs("control", 40),
+        }
+
+    @app.get("/")
+    async def index():
+        idx = STATIC_DIR / "index.html"
+        if not idx.is_file():
+            return Response("<h1>Solace Control Panel</h1><p>Static UI missing.</p>", media_type="text/html")
+        return FileResponse(idx)
+
+    @app.get("/api/state")
+    async def api_state():
+        return await build_state()
+
+    @app.get("/api/config")
+    async def api_get_config():
+        cfg = load_config(config_path, repo_root)
+        return {"config": cfg, "catalog": discovery_catalog(cfg)}
+
+    @app.put("/api/config")
+    async def api_put_config(payload: Dict[str, Any], request: Request):
+        _verify_local_origin(request)
+        restart_targets = payload.pop("_restart", None)
+        updated = save_config(payload, config_path, repo_root)
+        restarted: Dict[str, Any] = {}
+        if isinstance(restart_targets, list):
+            for name in restart_targets:
+                if name in SERVICE_NAMES and pm.services[name].proc is not None:
+                    restarted[name] = await pm.restart(name, updated)
+        return {"ok": True, "config": updated, "catalog": discovery_catalog(updated), "restarted": restarted}
+
+    @app.post("/api/config/reset")
+    async def api_reset_config(request: Request):
+        _verify_local_origin(request)
+        if config_path.is_file():
+            config_path.unlink()
+        cfg = discover_defaults(repo_root)
+        return {"ok": True, "config": cfg, "catalog": discovery_catalog(cfg)}
+
+    @app.post("/api/services/all/{action}")
+    async def api_services_all(action: str, request: Request):
+        _verify_local_origin(request)
+        cfg = load_config(config_path, repo_root)
+        if action == "start":
+            return await pm.start_all(cfg)
+        if action == "stop":
+            return await pm.stop_all(cfg)
+        raise HTTPException(400, f"Unsupported action: {action}")
+
+    @app.post("/api/services/{name}/{action}")
+    async def api_service_action(name: str, action: str, request: Request):
+        _verify_local_origin(request)
+        if name not in SERVICE_NAMES:
+            raise HTTPException(404, f"Unknown service: {name}")
+        cfg = load_config(config_path, repo_root)
+        if action == "start":
+            return await pm.start(name, cfg)
+        if action == "stop":
+            return await pm.stop(name, cfg)
+        if action == "restart":
+            return await pm.restart(name, cfg)
+        raise HTTPException(400, f"Unsupported action: {action}")
+
+    @app.get("/api/logs/{name}")
+    async def api_logs(name: str, limit: int = Query(default=200, ge=1, le=400)):
+        if name not in (*SERVICE_NAMES, "control"):
+            raise HTTPException(404, f"Unknown log stream: {name}")
+        return {"service": name, "lines": pm.get_logs(name, limit)}
+
+    @app.post("/api/network/tailscale/{action}")
+    async def api_tailscale_action(action: str, request: Request):
+        _verify_local_origin(request)
+        cfg = load_config(config_path, repo_root)
+        port = int(cfg.get("companion_port", 8000))
+        if action == "enable":
+            return await asyncio.to_thread(enable_tailscale_https, port)
+        if action == "disable":
+            return await asyncio.to_thread(disable_tailscale_https, port)
+        raise HTTPException(400, f"Unsupported action: {action}")
+
+    @app.post("/api/network/usb/link")
+    async def api_usb_link(request: Request):
+        _verify_local_origin(request)
+        cfg = load_config(config_path, repo_root)
+        port = int(cfg.get("companion_port", 8000))
+        return await asyncio.to_thread(link_usb_phone, port)
+
+    @app.get("/api/qr.svg")
+    async def api_qr_svg(text: str = Query(..., min_length=1, max_length=200)):
+        try:
+            svg = qr_svg(text)
+        except ValueError as exc:
+            raise HTTPException(400, str(exc)) from None
+        return Response(content=svg, media_type="image/svg+xml", headers={"Cache-Control": "no-store"})
+
+    @app.websocket("/ws/live")
+    async def ws_live(websocket: WebSocket):
+        await websocket.accept()
+        try:
+            while True:
+                snapshot = await build_state()
+                await websocket.send_json({"type": "state", "data": snapshot})
+                await asyncio.sleep(2.0)
+        except WebSocketDisconnect:
+            pass
+        except Exception:
+            pass
+
+    if STATIC_DIR.is_dir():
+        app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
+
+    return app
+
+
+app = create_app()
+
+
+if __name__ == "__main__":
+    import uvicorn
+
+    # Strictly loopback-only: the admin control panel must never be exposed on LAN/Tailscale.
+    uvicorn.run(app, host="127.0.0.1", port=8787, log_level="info")

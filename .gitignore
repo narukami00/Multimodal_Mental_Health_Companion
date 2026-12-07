@@ -30,6 +30,7 @@ android/**/GeneratedPluginRegistrant.java
 !.env.example
 firebase_options.dart
 mobile_application/android/app/google-services.json
+solace_control/config.json
 
 # Test and tool output
 *.log
