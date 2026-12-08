@@ -9,6 +9,7 @@ import '../../core/theme/solace_palette.dart';
 import '../../core/widgets/visual_kit.dart';
 import '../../domain/footprint/day_rhythm.dart';
 import '../../domain/footprint/day_summary.dart';
+import '../../domain/footprint/top_apps_summary.dart';
 import '../footprint/day_rhythm_card.dart';
 import '../footprint/phone_patterns_controller.dart';
 import '../goals/goals_card.dart';
@@ -25,6 +26,13 @@ const _categoryColors = [
   Color(0xFF8DBB9A),
   Color(0xFFB4ADD6),
   Color(0xFFEBA3A8),
+];
+const _appColors = [
+  Color(0xFFFFB534),
+  Color(0xFF6E73C8),
+  Color(0xFF4F8A52),
+  Color(0xFFE07A5F),
+  Color(0xFFA799D1),
 ];
 
 bool get _inTest {
@@ -62,6 +70,7 @@ class PhonePatternsPage extends StatefulWidget {
 class _PhonePatternsPageState extends State<PhonePatternsPage> {
   List<DailyFeatures> _rows = const [];
   bool _loaded = false;
+  int _topAppsWindow = 7;
 
   PhonePatternsController get _patterns => widget.phonePatterns;
   DateTime get _now => (widget.clock ?? DateTime.now)();
@@ -183,7 +192,14 @@ class _PhonePatternsPageState extends State<PhonePatternsPage> {
                     ],
                     _Reveal(index: 3, child: _weekCard()),
                     const SizedBox(height: 12),
-                    _Reveal(index: 4, child: _controlsCard(context)),
+                    if (_patterns.keepsAppNames) ...[
+                      _Reveal(index: 4, child: _topAppsCard()),
+                      const SizedBox(height: 12),
+                    ],
+                    _Reveal(
+                      index: _patterns.keepsAppNames ? 5 : 4,
+                      child: _controlsCard(context),
+                    ),
                   ],
                 ],
               ),
@@ -723,6 +739,66 @@ class _PhonePatternsPageState extends State<PhonePatternsPage> {
     );
   }
 
+  Widget _topAppsCard() {
+    final summary = summarizeTopApps(
+      _rows,
+      _now,
+      windowDays: _topAppsWindow,
+      limit: 5,
+    );
+
+    return KitCard(
+      key: const ValueKey('patterns-top-apps'),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Expanded(
+                child: Text('MOST-USED APPS', style: _label),
+              ),
+              _WindowToggle(
+                selected: _topAppsWindow,
+                onChanged: (days) => setState(() => _topAppsWindow = days),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          if (summary.isEmpty)
+            const Text(
+              'Shows up after your first full day with app names on.',
+              key: ValueKey('patterns-top-apps-empty'),
+              style: _body,
+            )
+          else ...[
+            _TopAppsShareStrip(summary: summary),
+            const SizedBox(height: 16),
+            for (var i = 0; i < summary.apps.length; i++)
+              _TopAppRow(
+                app: summary.apps[i],
+                maxMinutes: summary.apps.first.totalMinutes,
+                color: _appColors[i % _appColors.length],
+                index: i,
+                isLast: i == summary.apps.length - 1,
+              ),
+            if (summary.daysWithAppNames < _topAppsWindow) ...[
+              const SizedBox(height: 6),
+              Text(
+                'Daily average across ${summary.daysWithAppNames} '
+                '${summary.daysWithAppNames == 1 ? 'day' : 'days'} with app names on.',
+                style: const TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w600,
+                  color: _soft,
+                ),
+              ),
+            ],
+          ],
+        ],
+      ),
+    );
+  }
+
   Widget _controlsCard(BuildContext context) {
     final retention = widget.profileController.profile.featureRetentionDays;
     final active = _patterns.status != PhonePatternsStatus.off;
@@ -743,10 +819,33 @@ class _PhonePatternsPageState extends State<PhonePatternsPage> {
                 : _patterns.keepsAppNames
                 ? 'Most-used app names kept on this phone'
                 : 'App names off · category totals only',
+            subtitle: active && _patterns.keepsAppNames
+                ? 'Stays offline on this phone.'
+                : null,
             trailing: Switch(
               key: const ValueKey('patterns-keep-names'),
               value: _patterns.keepsAppNames,
               onChanged: active ? _patterns.setKeepAppNames : null,
+            ),
+          ),
+          const Divider(height: 1, color: _line),
+          SettingRow(
+            icon: Icons.tips_and_updates_outlined,
+            color: const Color(0xFFE09A2B),
+            title: !active
+                ? 'Usage hints for Sol'
+                : _patterns.sharesHintsWithSol
+                ? 'Give Sol occasional usage hints'
+                : 'Usage hints for Sol are off',
+            subtitle: !active
+                ? 'Needs phone patterns on.'
+                : _patterns.sharesHintsWithSol
+                ? 'May randomly share last night\'s sleep estimate or a missed screen-time goal.'
+                : 'Nothing from phone patterns is sent to Sol.',
+            trailing: Switch(
+              key: const ValueKey('patterns-sol-hints'),
+              value: _patterns.sharesHintsWithSol,
+              onChanged: active ? _patterns.setShareHintsWithSol : null,
             ),
           ),
           const Divider(height: 1, color: _line),
@@ -1259,6 +1358,231 @@ class _CategoryBars extends StatelessWidget {
     if (h == 0) return '$m min';
     if (m == 0) return '$h h';
     return '$h h $m min';
+  }
+}
+
+class _WindowToggle extends StatelessWidget {
+  const _WindowToggle({required this.selected, required this.onChanged});
+
+  final int selected;
+  final ValueChanged<int> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF4EEDF),
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (final days in const [7, 14])
+            GestureDetector(
+              key: ValueKey('top-apps-${days}d'),
+              onTap: () => onChanged(days),
+              behavior: HitTestBehavior.opaque,
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 180),
+                curve: Curves.easeOutCubic,
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: selected == days ? Colors.white : Colors.transparent,
+                  borderRadius: BorderRadius.circular(999),
+                  boxShadow: selected == days
+                      ? const [
+                          BoxShadow(
+                            color: Color(0x14332614),
+                            blurRadius: 4,
+                            offset: Offset(0, 1),
+                          ),
+                        ]
+                      : null,
+                ),
+                child: Text(
+                  '${days}d',
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w800,
+                    color: selected == days ? _ink : _soft,
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Slim stacked bar showing how much of total screen time goes to the top apps
+/// versus everything else.
+class _TopAppsShareStrip extends StatelessWidget {
+  const _TopAppsShareStrip({required this.summary});
+
+  final TopAppsWindowSummary summary;
+
+  @override
+  Widget build(BuildContext context) {
+    final segments = <({int weight, Color color})>[
+      for (var i = 0; i < summary.apps.length; i++)
+        if (summary.apps[i].totalMinutes > 0)
+          (
+            weight: summary.apps[i].totalMinutes,
+            color: _appColors[i % _appColors.length],
+          ),
+      if (summary.otherMinutes > 0)
+        (weight: summary.otherMinutes, color: const Color(0xFFECE5D5)),
+    ];
+    if (segments.isEmpty) return const SizedBox.shrink();
+
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(999),
+      child: SizedBox(
+        height: 10,
+        child: Row(
+          children: [
+            for (var i = 0; i < segments.length; i++) ...[
+              if (i > 0) const SizedBox(width: 2),
+              Expanded(
+                flex: segments[i].weight,
+                child: Container(color: segments[i].color),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _TopAppRow extends StatelessWidget {
+  const _TopAppRow({
+    required this.app,
+    required this.maxMinutes,
+    required this.color,
+    required this.index,
+    required this.isLast,
+  });
+
+  final TopAppSummary app;
+  final int maxMinutes;
+  final Color color;
+  final int index;
+  final bool isLast;
+
+  @override
+  Widget build(BuildContext context) {
+    final ratio = maxMinutes > 0
+        ? (app.totalMinutes / maxMinutes).clamp(0.05, 1.0)
+        : 0.05;
+    final pct = (app.shareOfScreenTime * 100).round();
+    final initial = app.name.isEmpty ? '?' : app.name[0].toUpperCase();
+
+    return Padding(
+      padding: EdgeInsets.only(bottom: isLast ? 4 : 12),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Container(
+            width: 28,
+            height: 28,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: 0.16),
+              borderRadius: BorderRadius.circular(9),
+            ),
+            child: Text(
+              initial,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w800,
+                color: color,
+              ),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        app.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w800,
+                          color: _ink,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      '${_avgDuration(app.dailyAverageMinutes)}/d',
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w800,
+                        color: _ink,
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      '$pct%',
+                      style: const TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                        color: _muted,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 5),
+                TweenAnimationBuilder<double>(
+                  tween: Tween(begin: 0, end: ratio),
+                  duration: Duration(milliseconds: 520 + index * 90),
+                  curve: Curves.easeOutCubic,
+                  builder: (context, value, _) => Stack(
+                    children: [
+                      Container(
+                        height: 7,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF4EEDF),
+                          borderRadius: BorderRadius.circular(99),
+                        ),
+                      ),
+                      FractionallySizedBox(
+                        widthFactor: value.clamp(0.05, 1.0),
+                        child: Container(
+                          height: 7,
+                          decoration: BoxDecoration(
+                            color: color,
+                            borderRadius: BorderRadius.circular(99),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  static String _avgDuration(double minutes) {
+    final total = math.max(1, minutes.round());
+    final h = total ~/ 60;
+    final m = total % 60;
+    if (h == 0) return '${m}m';
+    if (m == 0) return '${h}h';
+    return '${h}h ${m}m';
   }
 }
 

@@ -258,6 +258,50 @@ void main() {
       expect(row.screenOnMinutes, 100);
     });
 
+    testWidgets(
+      'most-used apps card shows only when app names are on, and Sol hints stay a separate toggle',
+      (tester) async {
+        await consent.grant(ConsentKey.usageFootprint);
+        await repository.upsert(
+          DailyFeatures(
+            dayKey: '2026-10-02',
+            sources: const {'usage', 'usageFinal'},
+            screenOnMinutes: 240,
+            topApps: const [
+              AppUsage(name: 'YouTube', minutes: 120),
+              AppUsage(name: 'Instagram', minutes: 60),
+            ],
+          ),
+        );
+        await pump(tester);
+
+        expect(key('patterns-top-apps'), findsNothing);
+        expect(patterns.sharesHintsWithSol, isFalse);
+
+        await tester.tap(key('patterns-keep-names'));
+        await tester.pumpAndSettle();
+
+        expect(key('patterns-top-apps'), findsOneWidget);
+        expect(find.text('YouTube'), findsOneWidget);
+        expect(find.text('Instagram'), findsOneWidget);
+        expect(patterns.sharesHintsWithSol, isFalse);
+
+        await tester.tap(key('patterns-sol-hints'));
+        await tester.pumpAndSettle();
+
+        expect(consent.isGranted(ConsentKey.solUsageHints), isTrue);
+        expect(patterns.sharesHintsWithSol, isTrue);
+        expect(find.text('Give Sol occasional usage hints'), findsOneWidget);
+
+        await tester.tap(key('patterns-keep-names'));
+        await tester.pumpAndSettle();
+
+        expect(key('patterns-top-apps'), findsNothing);
+        // Sol hints toggle remains independent (still covers sleep estimates).
+        expect(patterns.sharesHintsWithSol, isTrue);
+      },
+    );
+
     testWidgets('retention starts at the default and can be changed', (
       tester,
     ) async {

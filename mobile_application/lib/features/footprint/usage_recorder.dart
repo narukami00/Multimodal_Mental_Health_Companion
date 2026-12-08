@@ -126,7 +126,15 @@ class UsageRecorder {
       final day = DateTime(now.year, now.month, now.day - back);
       final key = _key(day);
       final isToday = back == 0;
-      if (!isToday && existing[key]?.sources.contains(usageFinalSource) == true) {
+      final existingRow = existing[key];
+      final needsAppNames =
+          _keepsAppNames() &&
+          existingRow != null &&
+          existingRow.hasUsage &&
+          existingRow.topApps == null;
+      if (!isToday &&
+          existingRow?.sources.contains(usageFinalSource) == true &&
+          !needsAppNames) {
         continue;
       }
       if (await collectDay(day)) written++;

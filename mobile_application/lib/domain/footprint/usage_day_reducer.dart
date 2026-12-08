@@ -157,9 +157,8 @@ DailyFeatures? reduceUsageDay({
       final minutes = end.difference(start).inMilliseconds / 60000;
       if (categoryOf != null) {
         final category = categoryOf(segment.package);
-        if (category != null) {
-          categoryMinutes[category] = (categoryMinutes[category] ?? 0) + minutes;
-        }
+        if (category == null) continue;
+        categoryMinutes[category] = (categoryMinutes[category] ?? 0) + minutes;
       }
       appMinutes[segment.package] =
           (appMinutes[segment.package] ?? 0) + minutes;

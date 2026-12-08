@@ -89,6 +89,7 @@ MAX_FACT_CHARS = 140
 MAX_STYLE_NOTES_CHARS = 160
 MAX_COPING_ITEMS = 3
 MAX_COPING_CHARS = 48
+MAX_PHONE_HINT_CHARS = 320
 
 DEFAULT_MAX_CONCURRENT_LLM = max(1, int(os.environ.get("SOLACE_LLM_MAX_CONCURRENT", "1") or "1"))
 _ACTIVE_PRIORITY_SLOT: contextvars.ContextVar[bool] = contextvars.ContextVar("_solace_llm_slot", default=False)
@@ -137,6 +138,7 @@ def sanitize_memory(raw: Any) -> Optional[Dict[str, Any]]:
                     user_facts_recency.append(1.0)
 
     style_notes = _clean_line(raw.get("style_notes"), MAX_STYLE_NOTES_CHARS)
+    phone_hint = _clean_line(raw.get("phone_hint"), MAX_PHONE_HINT_CHARS)
 
     coping_raw = raw.get("coping_worked")
     coping: List[str] = []
@@ -153,7 +155,15 @@ def sanitize_memory(raw: Any) -> Optional[Dict[str, Any]]:
         else 0
     )
 
-    if not snippet and not facts and not style_notes and not coping and not identity_summary and not user_facts:
+    if (
+        not snippet
+        and not facts
+        and not style_notes
+        and not coping
+        and not identity_summary
+        and not user_facts
+        and not phone_hint
+    ):
         return None
     out: Dict[str, Any] = {"profile_snippet": snippet, "memory_facts": facts}
     if pinned_count > 0:
@@ -168,6 +178,8 @@ def sanitize_memory(raw: Any) -> Optional[Dict[str, Any]]:
         out["user_facts"] = user_facts
         if isinstance(recency_raw, list):
             out["user_facts_recency"] = user_facts_recency
+    if phone_hint:
+        out["phone_hint"] = phone_hint
     return out
 
 
@@ -262,6 +274,12 @@ def memory_prompt_block(
         lines.append(
             f"What has helped them settle before: {', '.join(coping)} "
             "(only offer one gently if they seem open to an idea)."
+        )
+    if memory.get("phone_hint"):
+        lines.append(
+            "Optional light phone-pattern hint (ephemeral background; never "
+            "recite verbatim or sound like a tracker, only weave in lightly "
+            f"if it fits): {memory['phone_hint']}"
         )
     facts = memory.get("memory_facts") or []
     if facts:

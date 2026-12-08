@@ -51,6 +51,17 @@ class ConsentKey {
     parent: usageFootprint,
   );
 
+  /// Sharing occasional, lightweight hints from phone patterns (most recent
+  /// sleep estimate, or a missed screen-time goal and top app) with Sol.
+  /// Separate from [topAppNames]; only counts while [usageFootprint] is granted.
+  static const solUsageHints = ConsentKey._(
+    category: 'usageFootprint',
+    modality: 'summary',
+    purpose: 'solUsageHints',
+    currentVersion: '1.0',
+    parent: usageFootprint,
+  );
+
   /// Sending the short profile snippet to the companion server so replies can
   /// reflect it.
   static const profileSnippet = ConsentKey._(
@@ -94,6 +105,7 @@ class ConsentKey {
   static const all = [
     usageFootprint,
     topAppNames,
+    solUsageHints,
     profileSnippet,
     memoryMoments,
     emotionEstimate,

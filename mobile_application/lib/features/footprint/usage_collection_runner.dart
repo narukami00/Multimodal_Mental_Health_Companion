@@ -28,10 +28,12 @@ class UsageCollectionRunner with WidgetsBindingObserver {
   bool _running = false;
   bool _runAgain = false;
   bool _wasCollecting = false;
+  bool _wasKeepingNames = false;
 
   /// Starts listening for the moments worth catching up on.
   void start() {
     _wasCollecting = _patterns.isCollecting;
+    _wasKeepingNames = _patterns.keepsAppNames;
     WidgetsBinding.instance.addObserver(this);
     _patterns.addListener(_onPatternsChanged);
   }
@@ -66,9 +68,12 @@ class UsageCollectionRunner with WidgetsBindingObserver {
 
   void _onPatternsChanged() {
     final collecting = _patterns.isCollecting;
+    final keepingNames = _patterns.keepsAppNames;
     final justStarted = collecting && !_wasCollecting;
+    final justEnabledNames = collecting && keepingNames && !_wasKeepingNames;
     _wasCollecting = collecting;
-    if (justStarted) unawaited(run());
+    _wasKeepingNames = keepingNames;
+    if (justStarted || justEnabledNames) unawaited(run());
   }
 
   @override

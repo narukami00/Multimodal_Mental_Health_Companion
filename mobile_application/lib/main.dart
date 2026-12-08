@@ -51,6 +51,7 @@ import 'features/footprint/in_app_feature_recorder.dart';
 import 'features/footprint/break_prompt_controller.dart';
 import 'features/footprint/life_pulse_controller.dart';
 import 'features/footprint/phone_patterns_controller.dart';
+import 'features/footprint/sol_usage_hint_controller.dart';
 import 'features/footprint/usage_collection_runner.dart';
 import 'features/footprint/usage_recorder.dart';
 import 'features/onboarding/onboarding_gate.dart';
@@ -358,6 +359,14 @@ Future<void> main() async {
     );
   };
 
+  final solUsageHints = SolUsageHintController(
+    preferences: preferences,
+    phonePatterns: phonePatterns,
+    profileController: profileController,
+    goalsController: goalsController,
+  );
+  await solUsageHints.refresh();
+
   final memory = CompanionMemoryContext(
     consent: consentController,
     profile: profileController,
@@ -375,6 +384,7 @@ Future<void> main() async {
       suggestions: suggestionController.history,
       latestPulse: lifePulse.latestFreshSignal,
     ),
+    usageHint: solUsageHints.hintForSession,
   );
 
   // Every connection to the companion carries exactly what the person agreed to
