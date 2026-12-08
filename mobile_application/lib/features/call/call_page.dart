@@ -2739,18 +2739,14 @@ class _EndOverlay extends StatelessWidget {
                 height: 88,
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(46),
-                  gradient: LinearGradient(
-                    colors: colors.isTwilight
-                        ? const [Color(0xFFC9C4F8), Color(0xFF8C86E8)]
-                        : const [Color(0xFFFFD07A), Color(0xFFFF9E5C)],
+                  gradient: const LinearGradient(
+                    colors: [Color(0xFFFFD07A), Color(0xFFFF9E5C)],
                   ),
-                  boxShadow: [
+                  boxShadow: const [
                     BoxShadow(
-                      color: colors.isTwilight
-                          ? const Color(0x667C7CE0)
-                          : const Color(0xB38C8C3C),
-                      blurRadius: 40,
-                      offset: const Offset(0, 20),
+                      color: Color(0x66E09A3C),
+                      blurRadius: 36,
+                      offset: Offset(0, 16),
                     ),
                   ],
                 ),
@@ -2822,30 +2818,24 @@ class _EndOverlay extends StatelessWidget {
                       height: 54,
                       alignment: Alignment.center,
                       decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          colors: colors.isTwilight
-                              ? const [Color(0xFF9C96EE), Color(0xFF7972DE)]
-                              : const [Color(0xFFFFC861), Color(0xFFFFB534)],
+                        gradient: const LinearGradient(
+                          colors: [Color(0xFFFFC861), Color(0xFFFFB534)],
                         ),
                         borderRadius: BorderRadius.circular(20),
-                        boxShadow: [
+                        boxShadow: const [
                           BoxShadow(
-                            color: colors.isTwilight
-                                ? const Color(0x667972DE)
-                                : const Color(0xF2D69632),
-                            blurRadius: 30,
-                            offset: const Offset(0, 16),
+                            color: Color(0x66D69632),
+                            blurRadius: 24,
+                            offset: Offset(0, 12),
                           ),
                         ],
                       ),
-                      child: Text(
+                      child: const Text(
                         'Start a new session',
                         style: TextStyle(
                           fontSize: 15,
                           fontWeight: FontWeight.w700,
-                          color: colors.isTwilight
-                              ? Colors.white
-                              : const Color(0xFF5A3B10),
+                          color: Color(0xFF5A3B10),
                         ),
                       ),
                     ),
