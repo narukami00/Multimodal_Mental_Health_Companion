@@ -30,18 +30,28 @@ enum ModelDownload {
   noSpace,
 }
 
+/// A public HTTPS file (e.g. Hugging Face or MediaPipe) with its expected exact byte size.
+class DirectModelFile {
+  const DirectModelFile({required this.url, required this.size});
+
+  final Uri url;
+  final int size;
+}
+
 /// An on-device model pack (the speech model, the camera models): where it lives, whether it is all there, how to
 /// get it and how to remove it.
 ///
-/// A pack is not part of the app. With the person's OK the app downloads it ONCE from their own companion server
-/// (never a third party), straight to files so it never sits in memory, and checks every file is exactly the size
-/// the server announced before the pack counts as installed. Nothing half-installed is ever left behind.
+/// A pack is not part of the app. With the person's OK the app downloads it ONCE — either from verified public
+/// sources (such as Hugging Face / MediaPipe) or from the companion server — streaming straight to files so it never
+/// sits in memory, and verifying every file is the exact expected size before the pack counts as installed. Nothing
+/// half-installed is ever left behind.
 class ModelPackStore extends ChangeNotifier {
   ModelPackStore({
     required this.pack,
     required this.files,
     required this.folderName,
     this.sizeMegabytes,
+    this.directFiles,
     Future<Directory> Function()? directory,
     Future<Uri?> Function()? serverBase,
     CompanionTokenProvider? tokenProvider,
@@ -53,6 +63,14 @@ class ModelPackStore extends ChangeNotifier {
 
   /// About how much room the pack takes, for telling the person (null when not known).
   final int? sizeMegabytes;
+
+  /// Optional per-file direct download URLs (e.g. Hugging Face). Files present here are fetched directly without
+  /// companion-server auth; any remaining files in [files] are fetched from the companion server.
+  final Map<String, DirectModelFile>? directFiles;
+
+  /// True when every file in this pack comes from a direct public URL (no companion server or sign-in needed).
+  bool get usesOnlyDirectSources =>
+      directFiles != null && files.every(directFiles!.containsKey);
 
   /// The name the server knows the pack by (`/v1/models/<pack>`).
   final String pack;
@@ -110,103 +128,188 @@ class ModelPackStore extends ChangeNotifier {
     return total;
   }
 
-  /// Downloads the pack from the companion server. [onProgress] gets 0..1. Returns true when it is installed; false
-  /// (and nothing half-installed is left behind) otherwise. [downloadResult] says why.
-  Future<bool> download({void Function(double progress)? onProgress}) async =>
-      await downloadResult(onProgress: onProgress) == ModelDownload.installed;
+  /// Downloads the pack. [onProgress] gets 0..1 and [onTransfer] gets `(downloadedBytes, totalBytes)`.
+  /// Returns true when it is installed; false (and nothing half-installed is left behind) otherwise.
+  Future<bool> download({
+    void Function(double progress)? onProgress,
+    void Function(int downloadedBytes, int totalBytes)? onTransfer,
+  }) async =>
+      await downloadResult(onProgress: onProgress, onTransfer: onTransfer) ==
+      ModelDownload.installed;
 
   /// Like [download], but says how it ended, so the person can be told what is actually wrong.
   Future<ModelDownload> downloadResult({
     void Function(double progress)? onProgress,
+    void Function(int downloadedBytes, int totalBytes)? onTransfer,
   }) async {
-    final base = await _serverBase?.call();
-    if (base == null) return ModelDownload.serverAway;
-    final client = HttpClient()..connectionTimeout = const Duration(seconds: 5);
-    var gotManifest =
-        false; // before it, a failure means the server could not be reached; after it, the download broke off
+    final direct = directFiles ?? const <String, DirectModelFile>{};
+    final serverNeeded = [
+      for (final name in files)
+        if (!direct.containsKey(name)) name,
+    ];
+    Uri? base;
+    if (serverNeeded.isNotEmpty) {
+      base = await _serverBase?.call();
+      if (base == null) return ModelDownload.serverAway;
+    }
+
+    final client = HttpClient()
+      ..connectionTimeout = const Duration(seconds: 15);
+    var startedTransfer = false;
     try {
       final dir = await _directory();
-      final manifestReply = await _get(
-        client,
-        base.replace(path: '/v1/models/$pack'),
-      );
-      if (manifestReply.statusCode != 200) {
-        await manifestReply.drain<void>();
-        if (manifestReply.statusCode == 401 || manifestReply.statusCode == 403) {
-          return ModelDownload.signInRequired;
+      final wanted = <({String name, int size, Uri? directUrl})>[];
+      Map<String, dynamic> manifest = <String, dynamic>{'pack': pack};
+
+      if (serverNeeded.isNotEmpty) {
+        final manifestReply = await _get(
+          client,
+          base!.replace(path: '/v1/models/$pack'),
+        );
+        if (manifestReply.statusCode != 200) {
+          await manifestReply.drain<void>();
+          if (manifestReply.statusCode == 401 ||
+              manifestReply.statusCode == 403) {
+            return ModelDownload.signInRequired;
+          }
+          return manifestReply.statusCode == 404
+              ? ModelDownload.notOnServer
+              : ModelDownload.serverAway;
         }
-        return manifestReply.statusCode == 404
-            ? ModelDownload.notOnServer
-            : ModelDownload.serverAway;
+        manifest =
+            jsonDecode(await manifestReply.transform(utf8.decoder).join())
+                as Map<String, dynamic>;
+        final listed = <String, int>{
+          for (final f in (manifest['files'] as List).whereType<Map>())
+            f['name'] as String: (f['size'] as num).toInt(),
+        };
+        if (!serverNeeded.every(listed.containsKey)) {
+          return ModelDownload.notOnServer;
+        }
+        for (final name in files) {
+          final directFile = direct[name];
+          if (directFile != null) {
+            wanted.add((
+              name: name,
+              size: directFile.size,
+              directUrl: directFile.url,
+            ));
+          } else {
+            wanted.add((name: name, size: listed[name]!, directUrl: null));
+          }
+        }
+      } else {
+        for (final name in files) {
+          final directFile = direct[name]!;
+          wanted.add((
+            name: name,
+            size: directFile.size,
+            directUrl: directFile.url,
+          ));
+        }
+        manifest = {
+          'pack': pack,
+          'source': 'official',
+          'files': [
+            for (final f in wanted) {'name': f.name, 'size': f.size},
+          ],
+        };
       }
-      final manifest =
-          jsonDecode(await manifestReply.transform(utf8.decoder).join())
-              as Map<String, dynamic>;
-      final listed = [
-        for (final f in (manifest['files'] as List).whereType<Map>())
-          (name: f['name'] as String, size: (f['size'] as num).toInt()),
-      ];
-      if (!files.every((n) => listed.any((f) => f.name == n))) {
-        return ModelDownload.notOnServer;
-      }
-      gotManifest = true;
+
+      final total = wanted.fold<int>(0, (n, f) => n + f.size);
+      var done = 0;
+      onTransfer?.call(0, total);
+      onProgress?.call(0);
 
       await remove();
       await dir.create(recursive: true);
-      final wanted = listed.where((f) => files.contains(f.name)).toList();
-      final total = wanted.fold<int>(0, (n, f) => n + f.size);
-      var done = 0;
+
+      final stopwatch = Stopwatch()..start();
+      var lastEmitMs = -1000;
+      void emitProgress({bool force = false}) {
+        final nowMs = stopwatch.elapsedMilliseconds;
+        if (!force && nowMs - lastEmitMs < 75) return;
+        lastEmitMs = nowMs;
+        final clamped = total == 0 ? 0.0 : (done / total).clamp(0.0, 1.0);
+        onTransfer?.call(done, total);
+        onProgress?.call(clamped);
+      }
+
       for (final f in wanted) {
         final part = File('${dir.path}${Platform.pathSeparator}${f.name}.part');
-        final reply = await _get(
-          client,
-          base.replace(path: '/v1/models/$pack/${f.name}'),
-        );
+        final HttpClientResponse reply;
+        if (f.directUrl != null) {
+          reply = await _getDirect(client, f.directUrl!);
+        } else {
+          reply = await _get(
+            client,
+            base!.replace(path: '/v1/models/$pack/${f.name}'),
+          );
+        }
         if (reply.statusCode != 200) {
           await reply.drain<void>();
           await remove();
-          if (reply.statusCode == 401 || reply.statusCode == 403) {
+          if (f.directUrl == null &&
+              (reply.statusCode == 401 || reply.statusCode == 403)) {
             return ModelDownload.signInRequired;
           }
-          return reply.statusCode == 404
-              ? ModelDownload.notOnServer
-              : ModelDownload.interrupted;
+          if (reply.statusCode == 404) return ModelDownload.notOnServer;
+          return startedTransfer
+              ? ModelDownload.interrupted
+              : ModelDownload.serverAway;
         }
+        startedTransfer = true;
         final sink = part.openWrite();
         try {
           await for (final chunk in reply) {
             sink.add(chunk);
             done += chunk.length;
-            onProgress?.call(total == 0 ? 0 : done / total);
+            emitProgress();
           }
         } finally {
           await sink.close();
         }
-        if (await part.length() != f.size) {
+        final expectedSize = f.size > 0 ? f.size : reply.contentLength;
+        if (expectedSize > 0 && await part.length() != expectedSize) {
           await remove();
           return ModelDownload.interrupted;
         }
         await part.rename('${dir.path}${Platform.pathSeparator}${f.name}');
+        emitProgress(force: true);
       }
+
       await File(
         '${dir.path}${Platform.pathSeparator}$_readyMarker',
       ).writeAsString(jsonEncode(manifest));
+      onTransfer?.call(total, total);
       onProgress?.call(1);
       final ok = await isInstalled();
       notifyListeners();
       return ok ? ModelDownload.installed : ModelDownload.interrupted;
     } catch (e) {
-      debugPrint('[ModelPack:$pack] download failed: ${e.runtimeType}');
-      if (gotManifest) await remove();
+      debugPrint('[ModelPack:$pack] download failed: ${e.runtimeType}: $e');
+      if (startedTransfer) await remove();
       if (e is CompanionSecureConnectionRequired) {
         return ModelDownload.secureConnectionRequired;
       }
       if (e is CompanionSignInRequired) return ModelDownload.signInRequired;
       if (_isOutOfSpace(e)) return ModelDownload.noSpace;
-      return gotManifest ? ModelDownload.interrupted : ModelDownload.serverAway;
+      return startedTransfer
+          ? ModelDownload.interrupted
+          : ModelDownload.serverAway;
     } finally {
       client.close(force: true);
     }
+  }
+
+  Future<HttpClientResponse> _getDirect(HttpClient client, Uri uri) async {
+    _transportPolicy.requireSecure(uri);
+    final request = await client
+        .getUrl(uri)
+        .timeout(const Duration(seconds: 15));
+    request.followRedirects = true;
+    request.maxRedirects = 6;
+    return request.close().timeout(const Duration(seconds: 30));
   }
 
   Future<HttpClientResponse> _get(HttpClient client, Uri uri) async {

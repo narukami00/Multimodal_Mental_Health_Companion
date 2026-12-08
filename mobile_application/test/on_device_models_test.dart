@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -17,15 +19,23 @@ class _FakePack extends ModelPackStore {
   bool downloadWorks;
   ModelDownload failure; // why a download that does not work does not work
   int downloads = 0;
+  Completer<void>? holdMidway;
 
   @override
   Future<int?> installedBytes() async => present ? 153 * 1024 * 1024 : null;
 
   @override
-  Future<ModelDownload> downloadResult({void Function(double progress)? onProgress}) async {
+  Future<ModelDownload> downloadResult({
+    void Function(double progress)? onProgress,
+    void Function(int downloadedBytes, int totalBytes)? onTransfer,
+  }) async {
     downloads++;
+    const total = 153 * 1024 * 1024;
+    onTransfer?.call(total ~/ 2, total);
     onProgress?.call(0.5);
+    if (holdMidway != null) await holdMidway!.future;
     if (downloadWorks) present = true;
+    onTransfer?.call(total, total);
     onProgress?.call(1);
     notifyListeners();
     return downloadWorks ? ModelDownload.installed : failure;
@@ -229,7 +239,7 @@ void main() {
 
       expect(find.byKey(const ValueKey('models-intro')), findsOneWidget);
       expect(find.text('Offline transcription'), findsOneWidget);
-      expect(find.textContaining('downloaded once from your own server'), findsOneWidget);
+      expect(find.textContaining('Hugging Face'), findsOneWidget);
       expect(tester.widget<Text>(find.byKey(const ValueKey('speech-model-status'))).data, 'Not on this phone');
 
       await tester.tap(find.byKey(const ValueKey('speech-model-download')));
@@ -275,6 +285,24 @@ void main() {
       await tester.pumpAndSettle();
       expect(face.present, isFalse);
       expect(choice.place, FaceReadingPlace.server);
+    });
+
+    testWidgets('shows live MB transfer readout and progress bar while downloading', (tester) async {
+      final speech = _FakePack()..holdMidway = Completer<void>();
+      await openPage(tester, speech, _FakePack(), FaceReadingChoice());
+      await scrollTo(tester, 'speech-model-model-card');
+
+      await tester.tap(find.byKey(const ValueKey('speech-model-download')));
+      await tester.pump();
+      expect(tester.widget<Text>(find.byKey(const ValueKey('speech-model-status'))).data, 'Downloading…');
+      expect(find.byKey(const ValueKey('speech-model-progress')), findsOneWidget);
+      expect(tester.widget<LinearProgressIndicator>(find.byKey(const ValueKey('speech-model-progress'))).value, 0.5);
+      expect(tester.widget<Text>(find.byKey(const ValueKey('speech-model-transfer'))).data, '76.5 / 153.0 MB · 50%');
+
+      speech.holdMidway!.complete();
+      await tester.pumpAndSettle();
+      expect(tester.widget<Text>(find.byKey(const ValueKey('speech-model-status'))).data, 'On this phone · 153 MB');
+      expect(find.byKey(const ValueKey('speech-model-transfer')), findsNothing);
     });
   });
 }

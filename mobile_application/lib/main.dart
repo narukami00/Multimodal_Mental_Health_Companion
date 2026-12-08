@@ -88,8 +88,14 @@ Future<void> main() async {
     emotionConsentGranted: () => emotionConsent?.isGranted(ConsentKey.emotionEstimate) ?? false,
     faceConsentGranted: () => emotionConsent?.isGranted(ConsentKey.faceFeatures) ?? false,
   );
-  PhoneSpeech.store = SttModelStore(serverBase: journalClient.serverBase);
-  PhoneFace.store = FaceModelStore(serverBase: journalClient.serverBase);
+  PhoneSpeech.store = SttModelStore(
+    serverBase: journalClient.serverBase,
+    directFiles: SttModelStore.officialDirectFiles,
+  );
+  PhoneFace.store = FaceModelStore(
+    serverBase: journalClient.serverBase,
+    directFiles: FaceModelStore.officialDirectFiles,
+  );
   PhoneFace.choice = FaceReadingChoice(preferences: preferences);
   // Typed entries are read by the companion server's real emotion model (only with the person's consent;
   // never an invented answer). The consent controller is created further down.

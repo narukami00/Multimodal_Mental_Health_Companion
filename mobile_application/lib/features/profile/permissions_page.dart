@@ -248,9 +248,9 @@ class _OnDeviceModels extends StatelessWidget {
               SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  'Optional. Without them, everything runs through your server, '
-                  'as before. Each is downloaded once from your own server and '
-                  'can be removed here.',
+                  'Optional. Offline transcription downloads from Hugging Face; '
+                  'camera models download from Hugging Face, MediaPipe, and '
+                  'your companion server. Remove anytime.',
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w600,

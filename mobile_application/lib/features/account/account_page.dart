@@ -532,7 +532,7 @@ class _AccountPageState extends State<AccountPage> {
               'Sol chat & calls',
               'Server emotion readings',
               'Face Playground',
-              'Model pack downloads',
+              'Custom camera model',
             ],
           ),
           const Divider(height: 24, color: kitLine),

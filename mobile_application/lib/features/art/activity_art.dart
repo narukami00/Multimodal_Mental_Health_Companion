@@ -233,84 +233,108 @@ class ActivityArtPainter extends CustomPainter {
     return tan?.position ?? Offset.zero;
   }
 
-  // The trail and each footfall stay inside the scene, even in circular previews.
+  // Flowing sunburst ribbons: layered translucent silk currents sweeping around a breathing golden sun.
   void _movement(Canvas c, Size s, ArtPalette p) {
     final u = math.min(s.width, s.height);
-    Offset at(double x, double y) => Offset(s.width * x, s.height * y);
-    final sun = at(0.69, 0.28);
-    _glow(c, sun, u * 0.38, p.a, 0.42);
-    c.drawCircle(sun, u * 0.105, Paint()..color = const Color(0xFFFFCB78));
-    _bird(c, at(0.37, 0.27), u * 0.027, p.ink.withValues(alpha: 0.52), _s(t, 0, 3));
-    _bird(c, at(0.43, 0.31), u * 0.021, p.ink.withValues(alpha: 0.42), _s(t, 0.2, 3));
+    final cx = s.width * 0.5;
+    final cy = s.height * 0.5;
+    final center = Offset(cx, cy);
 
-    _hill(c, s, s.height * 0.54, u * 0.065, 0.3, 1.05, const Color(0xFFE4BC8F));
-    _hill(c, s, s.height * 0.65, u * 0.095, 1.7, 0.8, const Color(0xFFD5C69A));
-    _hill(c, s, s.height * 0.84, u * 0.06, 1.1, 1.1, const Color(0xFFB8BA88));
-
-    final start = at(0.22, 0.78);
-    final bend = at(0.53, 0.67);
-    final end = at(0.76, 0.59);
-    final first = at(0.34, 0.81);
-    final second = at(0.42, 0.64);
-    final third = at(0.63, 0.70);
-    final fourth = at(0.67, 0.57);
-    final wide = u * 0.049;
-    final narrow = u * 0.015;
-
-    final trail = Path()
-      ..moveTo(start.dx, start.dy - wide)
-      ..cubicTo(first.dx, first.dy - wide, second.dx, second.dy - wide * 0.65, bend.dx, bend.dy - wide * 0.65)
-      ..cubicTo(third.dx, third.dy - wide * 0.60, fourth.dx, fourth.dy - narrow, end.dx, end.dy - narrow)
-      ..quadraticBezierTo(end.dx + narrow, end.dy, end.dx, end.dy + narrow)
-      ..cubicTo(fourth.dx, fourth.dy + narrow, third.dx, third.dy + wide * 0.60, bend.dx, bend.dy + wide * 0.65)
-      ..cubicTo(second.dx, second.dy + wide * 0.65, first.dx, first.dy + wide, start.dx, start.dy + wide)
-      ..quadraticBezierTo(start.dx - wide, start.dy, start.dx, start.dy - wide)
-      ..close();
-    c.drawPath(
-      trail,
-      Paint()..shader = ui.Gradient.linear(end, start, [const Color(0xFFFFEDD0), const Color(0xFFE5AE7D)]),
-    );
-
-    final walk = Path()
-      ..moveTo(start.dx, start.dy)
-      ..cubicTo(first.dx, first.dy, second.dx, second.dy, bend.dx, bend.dy)
-      ..cubicTo(third.dx, third.dy, fourth.dx, fourth.dy, end.dx, end.dy);
-    final metric = walk.computeMetrics().first;
-    final phase = (t * 2 + 0.20) % 1;
-    final step = _s(phase, 0, 8);
-    final visibility = Curves.easeInOut.transform(
-      (math.min(phase, 1 - phase) * 8).clamp(0.0, 1.0),
-    );
-    final foot = _on(metric, phase);
-    final scale = u * (0.012 - 0.003 * phase);
-    c.drawOval(
-      Rect.fromCenter(center: foot, width: scale * 12, height: scale * 3.6),
-      Paint()..color = p.ink.withValues(alpha: 0.18 * visibility),
-    );
-
-    c.save();
-    c.translate(foot.dx, foot.dy);
-    c.scale(scale);
-    final ink = Paint()
-      ..color = const Color(0xFF543B2D).withValues(alpha: visibility)
-      ..strokeWidth = 1.65
-      ..strokeCap = StrokeCap.round
-      ..style = PaintingStyle.stroke;
-    final torso = Offset(-0.1, -6.5 + step.abs() * 0.6);
-    final shoulder = Offset(1.1, torso.dy - 6);
-    for (final stride in [-step, step]) {
-      c.drawPath(
-        Path()
-          ..moveTo(torso.dx, torso.dy)
-          ..lineTo(stride * 2.5, -3.2 - math.max(0, stride) * 1.6)
-          ..lineTo(stride * 4.5, -math.max(0, stride) * 2.3),
-        ink,
+    // Warm ambient aura and softly expanding breath rings.
+    final breath = 1.0 + 0.08 * _s(t);
+    _glow(c, center, u * 0.58 * breath, p.a, 0.36);
+    for (var i = 0; i < 2; i++) {
+      final phase = (t + i * 0.5) % 1.0;
+      final r = u * (0.14 + 0.34 * phase);
+      final alpha = math.sin(phase * math.pi) * 0.26;
+      c.drawCircle(
+        center,
+        r,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = u * 0.012
+          ..color = p.b.withValues(alpha: alpha),
       );
     }
-    c.drawLine(torso, shoulder, ink..strokeWidth = 2.8);
-    c.drawLine(shoulder, Offset(1.4 + step * 4, shoulder.dy + 4.2), ink..strokeWidth = 1.5);
-    c.drawCircle(shoulder + const Offset(0.8, -3.5), 2.35, Paint()..color = ink.color);
-    c.restore();
+
+    // Three layered flowing silk ribbons sweeping in smooth harmonic curves.
+    const ribbons = [
+      (ampY: 0.20, ampY2: 0.08, freq: 1.00, phase: 0.00, width: 0.140, color: Color(0x94F7C98B), yOff: 0.07),
+      (ampY: 0.23, ampY2: 0.06, freq: 1.15, phase: 0.33, width: 0.125, color: Color(0x8AFFA94D), yOff: -0.02),
+      (ampY: 0.18, ampY2: 0.09, freq: 1.35, phase: 0.68, width: 0.095, color: Color(0x85E8814A), yOff: -0.04),
+    ];
+
+    const steps = 60;
+    for (final rb in ribbons) {
+      final top = <Offset>[];
+      final bottom = <Offset>[];
+      for (var i = 0; i <= steps; i++) {
+        final f = i / steps;
+        final x = -s.width * 0.08 + s.width * 1.16 * f;
+        final env = math.sin(f * math.pi);
+        final wave =
+            math.sin((f * rb.freq - t + rb.phase) * 2 * math.pi) * (u * rb.ampY) +
+            math.cos((f * 2.0 + t + rb.phase) * 2 * math.pi) * (u * rb.ampY2);
+        final y = cy + u * rb.yOff + wave;
+        final halfW = u * rb.width * (0.35 + 0.65 * env) * (0.85 + 0.15 * math.sin((f * 2 - t * 2) * 2 * math.pi));
+        top.add(Offset(x, y - halfW));
+        bottom.add(Offset(x, y + halfW));
+      }
+
+      final fillPath = Path()..moveTo(top.first.dx, top.first.dy);
+      for (var i = 1; i < top.length; i++) {
+        fillPath.lineTo(top[i].dx, top[i].dy);
+      }
+      for (var i = bottom.length - 1; i >= 0; i--) {
+        fillPath.lineTo(bottom[i].dx, bottom[i].dy);
+      }
+      fillPath.close();
+      c.drawPath(fillPath, Paint()..color = rb.color);
+
+      // Luminous highlight edge along each ribbon crest.
+      final crest = Path()..moveTo(top.first.dx, top.first.dy);
+      for (var i = 1; i < top.length; i++) {
+        crest.lineTo(top[i].dx, top[i].dy);
+      }
+      c.drawPath(
+        crest,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = math.max(1.0, u * 0.008)
+          ..color = const Color(0x73FFFAF0),
+      );
+    }
+
+    // Luminous breathing golden sun core.
+    final sunR = u * (0.115 + 0.012 * _s(t));
+    c.drawCircle(
+      center,
+      sunR,
+      Paint()
+        ..shader = ui.Gradient.radial(
+          center + Offset(-sunR * 0.25, -sunR * 0.25),
+          sunR * 1.25,
+          const [Color(0xFFFFF5D6), Color(0xFFFFD07B), Color(0xFFFFA64D)],
+          const [0.0, 0.55, 1.0],
+        ),
+    );
+
+    // Orbiting kinetic sparkles and warm droplets.
+    for (var i = 0; i < 6; i++) {
+      final a = (t + i / 6.0) * 2 * math.pi;
+      final rx = u * (0.30 + 0.04 * (i % 2));
+      final ry = u * (0.14 + 0.03 * ((i + 1) % 2));
+      final o = Offset(
+        cx + math.cos(a) * rx,
+        cy + math.sin(a) * ry + math.sin(a * 2) * u * 0.04,
+      );
+      final alpha = 0.45 + 0.45 * (0.5 + 0.5 * math.sin(a + i));
+      if (i.isEven) {
+        _sparkle(c, o, u * 0.028, const Color(0xFFFFFCF0).withValues(alpha: alpha));
+      } else {
+        c.drawCircle(o, u * 0.016, Paint()..color = p.b.withValues(alpha: alpha * 0.7));
+      }
+    }
   }
 
   // ---- social: two circles drawing together, little hearts rising -------------------------------
