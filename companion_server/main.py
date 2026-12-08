@@ -155,7 +155,7 @@ async def get_voices():
 
 app.include_router(build_journal_router(stt, default_client(), authorize=server_auth.require_http_session))
 app.include_router(build_playground_router(default_client(), identify=server_auth.http_identity))
-app.include_router(build_model_files_router())  # the on-phone speech model, downloaded once by the app with the person's OK
+app.include_router(build_model_files_router(identify=server_auth.http_identity))  # the on-phone speech/face models, authenticated per account
 
 
 def create_transport(websocket, session_id):

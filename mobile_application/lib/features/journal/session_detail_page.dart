@@ -8,6 +8,7 @@ import '../../core/models/session_input.dart';
 import '../../domain/memory/moment_entry.dart';
 import '../memory/keep_moment.dart';
 import '../../core/models/session_record.dart';
+import '../../core/theme/solace_palette.dart';
 import '../../core/widgets/page_back_button.dart';
 import 'emotion_reading_card.dart';
 import 'reading_status.dart';
@@ -174,14 +175,15 @@ class _SessionDetailPageState extends State<SessionDetailPage> {
       context,
     ).formatTimeOfDay(TimeOfDay.fromDateTime(session.createdAt));
 
+    final colors = SolaceColors.from(context);
     return Scaffold(
-      backgroundColor: const Color(0xFFFEFCE8),
+      backgroundColor: colors.background,
       body: DecoratedBox(
-        decoration: const BoxDecoration(
+        decoration: BoxDecoration(
           gradient: LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
-            colors: [Color(0xFFFEFCE8), Color(0xFFFFFBEC)],
+            colors: [colors.background, colors.subtleSurface],
           ),
         ),
         child: SafeArea(

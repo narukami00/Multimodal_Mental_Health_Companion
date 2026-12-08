@@ -1650,7 +1650,16 @@ class _PaletteChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final activeTheme = SolaceColors.from(context);
     final colors = SolaceColors.of(palette);
+    final isTwilightOption = palette == SolacePaletteId.softTwilight;
+    final accentPrimary = isTwilightOption
+        ? const Color(0xFF7C7CE0)
+        : colors.amber;
+    final accentSecondary = isTwilightOption
+        ? const Color(0xFFB39DF0)
+        : colors.coral;
+
     return Expanded(
       child: Semantics(
         button: true,
@@ -1659,50 +1668,150 @@ class _PaletteChip extends StatelessWidget {
         child: GestureDetector(
           onTap: onTap,
           child: AnimatedContainer(
-            duration: const Duration(milliseconds: 200),
-            padding: const EdgeInsets.fromLTRB(8, 12, 8, 10),
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOutCubic,
+            padding: const EdgeInsets.fromLTRB(10, 10, 10, 11),
             decoration: BoxDecoration(
-              color: selected ? const Color(0xFFFFF9EE) : Colors.white,
+              color: selected ? activeTheme.subtleSurface : activeTheme.surface,
               borderRadius: BorderRadius.circular(18),
               border: Border.all(
-                color: selected ? const Color(0xFFFFB534) : kitLine,
-                width: selected ? 1.8 : 1,
+                color: selected ? accentPrimary : activeTheme.border,
+                width: selected ? 2.0 : 1.0,
               ),
+              boxShadow: selected
+                  ? [
+                      BoxShadow(
+                        color: accentPrimary.withValues(alpha: 0.16),
+                        blurRadius: 12,
+                        offset: const Offset(0, 4),
+                      ),
+                    ]
+                  : null,
             ),
             child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Stack(
-                  alignment: Alignment.center,
-                  children: [
-                    Container(
-                      width: 38,
-                      height: 38,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        gradient: LinearGradient(
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                          colors: [colors.amber, colors.coral],
+                // Miniature live UI swatch showing background, card surface, ink, and accent mood.
+                Container(
+                  height: 54,
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(7),
+                  decoration: BoxDecoration(
+                    color: colors.background,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: colors.border),
+                  ),
+                  child: Stack(
+                    children: [
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Container(
+                                width: 16,
+                                height: 16,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  gradient: LinearGradient(
+                                    begin: Alignment.topLeft,
+                                    end: Alignment.bottomRight,
+                                    colors: [accentPrimary, accentSecondary],
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                              Expanded(
+                                child: Container(
+                                  height: 5,
+                                  decoration: BoxDecoration(
+                                    color: colors.ink.withValues(alpha: 0.55),
+                                    borderRadius: BorderRadius.circular(99),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 14),
+                            ],
+                          ),
+                          const Spacer(),
+                          Container(
+                            height: 18,
+                            width: double.infinity,
+                            padding: const EdgeInsets.symmetric(horizontal: 6),
+                            decoration: BoxDecoration(
+                              color: colors.surface,
+                              borderRadius: BorderRadius.circular(6),
+                              border: Border.all(
+                                color: colors.border.withValues(alpha: 0.7),
+                              ),
+                            ),
+                            child: Row(
+                              children: [
+                                Container(
+                                  width: 24,
+                                  height: 4,
+                                  decoration: BoxDecoration(
+                                    color: colors.mutedInk.withValues(
+                                      alpha: 0.5,
+                                    ),
+                                    borderRadius: BorderRadius.circular(99),
+                                  ),
+                                ),
+                                const Spacer(),
+                                Container(
+                                  width: 14,
+                                  height: 6,
+                                  decoration: BoxDecoration(
+                                    color: accentPrimary,
+                                    borderRadius: BorderRadius.circular(99),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                      if (selected)
+                        Positioned(
+                          right: 0,
+                          top: 0,
+                          child: Container(
+                            width: 18,
+                            height: 18,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: accentPrimary,
+                            ),
+                            child: const Icon(
+                              Icons.check_rounded,
+                              size: 12,
+                              color: Colors.white,
+                            ),
+                          ),
                         ),
-                      ),
-                    ),
-                    if (selected)
-                      const Icon(
-                        Icons.check_rounded,
-                        size: 22,
-                        color: Colors.white,
-                      ),
-                  ],
+                    ],
+                  ),
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 9),
                 Text(
                   palette.label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontSize: 12,
+                    fontSize: 13,
                     fontWeight: FontWeight.w800,
-                    color: selected ? kitInk : kitMuted,
+                    color: selected ? activeTheme.ink : activeTheme.mutedInk,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  palette.description,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: activeTheme.mutedInk,
                   ),
                 ),
               ],

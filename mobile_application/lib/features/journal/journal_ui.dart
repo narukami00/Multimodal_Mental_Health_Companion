@@ -4,6 +4,8 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
+import '../../core/theme/solace_palette.dart';
+
 bool get _isTestEnvironment {
   try {
     return !kIsWeb && Platform.environment.containsKey('FLUTTER_TEST');
@@ -68,13 +70,21 @@ class _JournalBackdropState extends State<JournalBackdrop> with SingleTickerProv
 
   @override
   Widget build(BuildContext context) {
+    final colors = SolaceColors.from(context);
     final tint = widget.tint;
+    final baseColors = colors.isTwilight
+        ? const [Color(0xFFEEEBF8), Color(0xFFE8E3F6), Color(0xFFEBE5F7)]
+        : tint.base;
     return Stack(
       fit: StackFit.expand,
       children: [
         DecoratedBox(
           decoration: BoxDecoration(
-            gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: tint.base),
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: baseColors,
+            ),
           ),
         ),
         RepaintBoundary(

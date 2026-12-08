@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../core/theme/solace_palette.dart';
 import '../../core/widgets/visual_kit.dart';
 import '../../domain/goals/goals.dart';
 import 'goals_controller.dart';
@@ -170,9 +171,9 @@ class _GoalTile extends StatelessWidget {
           width: double.infinity,
           padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
           decoration: BoxDecoration(
-            color: const Color(0xFFFFFAF0),
+            color: SolaceColors.from(context).subtleSurface,
             borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: kitLine),
+            border: Border.all(color: SolaceColors.from(context).border),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,

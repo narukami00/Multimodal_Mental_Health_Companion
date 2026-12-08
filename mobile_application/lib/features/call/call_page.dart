@@ -14,6 +14,7 @@ import '../../core/models/consent.dart';
 import '../../core/models/emotion_result.dart';
 import '../../core/models/face_now.dart';
 import '../../core/models/safety_assessment.dart';
+import '../../core/theme/solace_palette.dart';
 import '../../services/app_permission_service.dart';
 import '../../services/audio_processor.dart';
 import '../../services/companion_websocket_service.dart';
@@ -1076,8 +1077,9 @@ class _CallPageState extends State<CallPage> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
+    final colors = SolaceColors.from(context);
     return Scaffold(
-      backgroundColor: const Color(0xFFFEFCE8),
+      backgroundColor: colors.background,
       body: ClipRect(
         child: Center(
           child: ConstrainedBox(
@@ -1085,19 +1087,26 @@ class _CallPageState extends State<CallPage> with WidgetsBindingObserver {
             child: Stack(
               clipBehavior: Clip.hardEdge,
               children: [
-                const Positioned.fill(
+                Positioned.fill(
                   child: DecoratedBox(
                     decoration: BoxDecoration(
                       gradient: RadialGradient(
                         center: Alignment.topCenter,
                         radius: 1.45,
-                        stops: [0, 0.42, 0.72, 1],
-                        colors: [
-                          Color(0xFFFFF7DE),
-                          Color(0xFFFEFCE8),
-                          Color(0xFFFDF6E4),
-                          Color(0xFFFBF1DC),
-                        ],
+                        stops: const [0, 0.42, 0.72, 1],
+                        colors: colors.isTwilight
+                            ? const [
+                                Color(0xFFF3F0FC),
+                                Color(0xFFECE9F7),
+                                Color(0xFFE7E2F5),
+                                Color(0xFFE2DCF2),
+                              ]
+                            : const [
+                                Color(0xFFFFF7DE),
+                                Color(0xFFFEFCE8),
+                                Color(0xFFFDF6E4),
+                                Color(0xFFFBF1DC),
+                              ],
                       ),
                     ),
                   ),

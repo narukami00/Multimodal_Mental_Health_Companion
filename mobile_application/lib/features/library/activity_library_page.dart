@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/constants/moods.dart';
 import '../../core/models/activity.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/theme/solace_palette.dart';
 import '../../core/widgets/page_back_button.dart';
 import '../../data/repositories/asset_activity_library_repository.dart';
 import '../../domain/library/activity_stats.dart';
@@ -64,8 +65,9 @@ class _ActivityLibraryPageState extends State<ActivityLibraryPage> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = SolaceColors.from(context);
     return Scaffold(
-      backgroundColor: const Color(0xFFFEFCE8),
+      backgroundColor: colors.background,
       appBar: AppBar(
         leadingWidth: 60,
         leading: const Padding(
