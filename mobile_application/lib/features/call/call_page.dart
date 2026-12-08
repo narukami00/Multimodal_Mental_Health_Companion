@@ -1164,12 +1164,13 @@ class _CallPageState extends State<CallPage> with WidgetsBindingObserver {
 
   /// Persistent notice: the microphone is blocked, or the canned demo is playing instead of Sol.
   Widget _buildStatusBanner() {
+    final colors = SolaceColors.from(context);
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
       child: Container(
         padding: const EdgeInsets.fromLTRB(14, 6, 6, 6),
         decoration: BoxDecoration(
-          color: const Color(0xFFFFF1CC),
+          color: colors.bannerFill,
           borderRadius: BorderRadius.circular(12),
         ),
         child: Row(
@@ -1179,7 +1180,11 @@ class _CallPageState extends State<CallPage> with WidgetsBindingObserver {
                 _micBlocked
                     ? "Microphone is blocked, so Sol can't hear you."
                     : "Offline demo: Sol isn't connected.",
-                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: _ink),
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: colors.bannerInk,
+                ),
               ),
             ),
             if (_micBlocked)
@@ -2565,16 +2570,19 @@ class _LeaveSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = SolaceColors.from(context);
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(24, 12, 24, 26),
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [Color(0xFFFFFDF2), Color(0xFFFDF7E6)],
+          colors: colors.isTwilight
+              ? [colors.surface, colors.background]
+              : const [Color(0xFFFFFDF2), Color(0xFFFDF7E6)],
         ),
-        borderRadius: BorderRadius.vertical(top: Radius.circular(30)),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(30)),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -2583,28 +2591,28 @@ class _LeaveSheet extends StatelessWidget {
             width: 44,
             height: 4.5,
             decoration: BoxDecoration(
-              color: _CallPageState._ink.withValues(alpha: 0.18),
+              color: colors.ink.withValues(alpha: 0.18),
               borderRadius: BorderRadius.circular(3),
             ),
           ),
           const SizedBox(height: 16),
-          const Text(
+          Text(
             'Leave this session?',
             style: TextStyle(
               fontSize: 18,
               fontWeight: FontWeight.w700,
-              color: Color(0xF04A3B2A),
+              color: colors.ink,
             ),
           ),
           const SizedBox(height: 6),
-          const Text(
+          Text(
             'Your reflections stay saved either way.',
             textAlign: TextAlign.center,
             style: TextStyle(
               fontSize: 13.5,
               height: 1.55,
               fontWeight: FontWeight.w600,
-              color: Color(0x9E4A3B2A),
+              color: colors.mutedInk,
             ),
           ),
           const SizedBox(height: 20),
@@ -2700,13 +2708,16 @@ class _EndOverlay extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = SolaceColors.from(context);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 26),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
+        gradient: LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [Color(0xF0FEFCE8), Color(0xF7FFF4E2)],
+          colors: colors.isTwilight
+              ? const [Color(0xF5ECE9F7), Color(0xF7E4DFF4)]
+              : const [Color(0xF0FEFCE8), Color(0xF7FFF4E2)],
         ),
       ),
       child: Center(
@@ -2720,14 +2731,18 @@ class _EndOverlay extends StatelessWidget {
                 height: 88,
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(46),
-                  gradient: const LinearGradient(
-                    colors: [Color(0xFFFFD07A), Color(0xFFFF9E5C)],
+                  gradient: LinearGradient(
+                    colors: colors.isTwilight
+                        ? const [Color(0xFFC9C4F8), Color(0xFF8C86E8)]
+                        : const [Color(0xFFFFD07A), Color(0xFFFF9E5C)],
                   ),
-                  boxShadow: const [
+                  boxShadow: [
                     BoxShadow(
-                      color: Color(0xB38C8C3C),
+                      color: colors.isTwilight
+                          ? const Color(0x667C7CE0)
+                          : const Color(0xB38C8C3C),
                       blurRadius: 40,
-                      offset: Offset(0, 20),
+                      offset: const Offset(0, 20),
                     ),
                   ],
                 ),
@@ -2746,24 +2761,24 @@ class _EndOverlay extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 22),
-              const Text(
+              Text(
                 'Take good care',
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 22,
                   fontWeight: FontWeight.w700,
-                  color: Color(0xF24A3B2A),
+                  color: colors.ink,
                 ),
               ),
               const SizedBox(height: 10),
-              const Text(
+              Text(
                 "You showed up for yourself today — that matters. I'll be right here whenever you want to talk again.",
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 14,
                   height: 1.65,
                   fontWeight: FontWeight.w600,
-                  color: Color(0x9E4A3B2A),
+                  color: colors.mutedInk,
                 ),
               ),
               const SizedBox(height: 18),
@@ -2773,9 +2788,9 @@ class _EndOverlay extends StatelessWidget {
                   vertical: 7,
                 ),
                 decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.6),
+                  color: colors.surface.withValues(alpha: 0.78),
                   borderRadius: BorderRadius.circular(999),
-                  border: Border.all(color: _CallPageState._line),
+                  border: Border.all(color: colors.border),
                 ),
                 child: Text(
                   _meta.toUpperCase(),
@@ -2783,7 +2798,7 @@ class _EndOverlay extends StatelessWidget {
                     fontSize: 10.5,
                     fontWeight: FontWeight.w700,
                     letterSpacing: 1.1,
-                    color: _CallPageState._ink.withValues(alpha: 0.5),
+                    color: colors.mutedInk,
                   ),
                 ),
               ),
@@ -2799,24 +2814,30 @@ class _EndOverlay extends StatelessWidget {
                       height: 54,
                       alignment: Alignment.center,
                       decoration: BoxDecoration(
-                        gradient: const LinearGradient(
-                          colors: [Color(0xFFFFC861), Color(0xFFFFB534)],
+                        gradient: LinearGradient(
+                          colors: colors.isTwilight
+                              ? const [Color(0xFF9C96EE), Color(0xFF7972DE)]
+                              : const [Color(0xFFFFC861), Color(0xFFFFB534)],
                         ),
                         borderRadius: BorderRadius.circular(20),
-                        boxShadow: const [
+                        boxShadow: [
                           BoxShadow(
-                            color: Color(0xF2D69632),
+                            color: colors.isTwilight
+                                ? const Color(0x667972DE)
+                                : const Color(0xF2D69632),
                             blurRadius: 30,
-                            offset: Offset(0, 16),
+                            offset: const Offset(0, 16),
                           ),
                         ],
                       ),
-                      child: const Text(
+                      child: Text(
                         'Start a new session',
                         style: TextStyle(
                           fontSize: 15,
                           fontWeight: FontWeight.w700,
-                          color: Color(0xFF5A3B10),
+                          color: colors.isTwilight
+                              ? Colors.white
+                              : const Color(0xFF5A3B10),
                         ),
                       ),
                     ),
@@ -2826,15 +2847,15 @@ class _EndOverlay extends StatelessWidget {
               const SizedBox(height: 8),
               TextButton(
                 onPressed: onHome,
-                child: const Text(
+                child: Text(
                   'Return home',
                   style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
                     letterSpacing: 0.5,
-                    color: Color(0x804A3B2A),
+                    color: colors.mutedInk,
                     decoration: TextDecoration.underline,
-                    decorationColor: Color(0x404A3B2A),
+                    decorationColor: colors.mutedInk.withValues(alpha: 0.5),
                     decorationThickness: 1,
                   ),
                 ),
