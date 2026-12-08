@@ -182,19 +182,6 @@ class _DataOwnershipSectionState extends State<DataOwnershipSection> {
             ],
           ),
         ),
-        const Padding(
-          padding: EdgeInsets.fromLTRB(4, 12, 4, 0),
-          child: Text(
-            'Plain text with your own words, so keep it private. Recordings '
-            'waiting for your server and downloaded models are not included.',
-            style: TextStyle(
-              fontSize: 11.5,
-              fontWeight: FontWeight.w600,
-              height: 1.5,
-              color: kitMuted,
-            ),
-          ),
-        ),
       ],
     );
   }

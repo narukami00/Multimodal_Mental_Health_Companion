@@ -449,8 +449,8 @@ class ProfilePage extends StatelessWidget {
 
                 const SizedBox(height: 28),
                 const Text(
-                  'Solace is a reflection space, not a medical or clinical provider.\n'
-                  'Solace v${AboutSolacePage.version} · Private by design',
+                  'Solace is a reflection space, not a clinical provider.\n'
+                  'Solace v${AboutSolacePage.version}',
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     fontSize: 11.5,

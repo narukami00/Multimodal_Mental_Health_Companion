@@ -265,15 +265,16 @@ void main() {
     expect(find.text('0 of 4'), findsOneWidget);
     expect(find.text('Review baseline'), findsNothing);
     await tester.scrollUntilVisible(
-      find.textContaining('not a medical or clinical provider'),
+      find.textContaining('not a clinical provider'),
       400,
       scrollable: find.byType(Scrollable).first,
     );
     expect(
-      find.textContaining('not a medical or clinical provider'),
+      find.textContaining('not a clinical provider'),
       findsOneWidget,
     );
-    expect(find.textContaining('Private by design'), findsOneWidget);
+    expect(find.textContaining('Solace v0.1.1'), findsOneWidget);
+    expect(find.textContaining('Private by design'), findsNothing);
     expect(find.textContaining('Local-first'), findsNothing);
   });
 }

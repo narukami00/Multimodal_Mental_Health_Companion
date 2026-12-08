@@ -207,18 +207,6 @@ class _PermissionsPageState extends State<PermissionsPage> {
                 const KitLabel('WHERE YOUR DATA GOES'),
                 const _DataFlowCard(),
                 const DataOwnershipSection(),
-                const SizedBox(height: 22),
-                const Text(
-                  'Solace is a reflection space, not a medical or clinical '
-                  'provider.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w600,
-                    height: 1.5,
-                    color: Color(0xFFA2988A),
-                  ),
-                ),
               ],
             ),
           ),

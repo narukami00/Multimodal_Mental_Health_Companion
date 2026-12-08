@@ -1900,7 +1900,8 @@ class _TherapistSummaryPageState extends State<TherapistSummaryPage> {
                 const Padding(
                   padding: EdgeInsets.fromLTRB(4, 12, 4, 0),
                   child: Text(
-                    'Nothing is sent anywhere. The file is saved where you choose, to share or not.',
+                    'Saved where you choose, to share or not.',
+                    textAlign: TextAlign.center,
                     style: TextStyle(
                       fontSize: 11.5,
                       fontWeight: FontWeight.w600,

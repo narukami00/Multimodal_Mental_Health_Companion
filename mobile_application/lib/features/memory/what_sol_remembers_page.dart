@@ -282,18 +282,6 @@ class _WhatSolRemembersPageState extends State<WhatSolRemembersPage> {
           ],
         ),
       ),
-      const Padding(
-        padding: EdgeInsets.fromLTRB(4, 8, 4, 0),
-        child: Text(
-          'Forgetting a note never removes the messages themselves.',
-          style: TextStyle(
-            fontSize: 11.5,
-            fontWeight: FontWeight.w600,
-            height: 1.5,
-            color: _muted,
-          ),
-        ),
-      ),
     ];
   }
 
