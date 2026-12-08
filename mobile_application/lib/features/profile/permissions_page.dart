@@ -207,18 +207,6 @@ class _PermissionsPageState extends State<PermissionsPage> {
                 const KitLabel('WHERE YOUR DATA GOES'),
                 const _DataFlowCard(),
                 const DataOwnershipSection(),
-                const SizedBox(height: 22),
-                const Text(
-                  'Solace is a reflection space, not a medical or clinical '
-                  'provider.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w600,
-                    height: 1.5,
-                    color: Color(0xFFA2988A),
-                  ),
-                ),
               ],
             ),
           ),
@@ -260,9 +248,9 @@ class _OnDeviceModels extends StatelessWidget {
               SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  'Optional. Without them, everything runs through your server, '
-                  'as before. Each is downloaded once from your own server and '
-                  'can be removed here.',
+                  'Optional. Offline transcription downloads from Hugging Face; '
+                  'camera models download from Hugging Face, MediaPipe, and '
+                  'your companion server. Remove anytime.',
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w600,

@@ -44,6 +44,7 @@ class UserProfile {
     this.patternPromptsMuted = false,
     this.momentPromptsMuted = false,
     this.countryCode = CountryResources.defaultCode,
+    this.customEmergencyNumber,
   });
 
   /// How long derived daily features are kept, unless the user changes it.
@@ -164,6 +165,9 @@ class UserProfile {
   /// local emergency number and listening line in Support. Bangladesh until changed.
   final String countryCode;
 
+  /// User-typed local emergency number when [countryCode] is `ZZ` (e.g. `911`, `112`).
+  final String? customEmergencyNumber;
+
   /// Whether the user has given usual sleep hours.
   bool get sleepHoursSet => sleepStartMinutes != null && sleepEndMinutes != null;
 
@@ -249,6 +253,8 @@ class UserProfile {
     bool? patternPromptsMuted,
     bool? momentPromptsMuted,
     String? countryCode,
+    String? customEmergencyNumber,
+    bool clearCustomEmergencyNumber = false,
   }) {
     return UserProfile(
       preferredActivities: preferredActivities ?? this.preferredActivities,
@@ -292,6 +298,9 @@ class UserProfile {
       patternPromptsMuted: patternPromptsMuted ?? this.patternPromptsMuted,
       momentPromptsMuted: momentPromptsMuted ?? this.momentPromptsMuted,
       countryCode: countryCode ?? this.countryCode,
+      customEmergencyNumber: clearCustomEmergencyNumber
+          ? null
+          : (customEmergencyNumber ?? this.customEmergencyNumber),
     );
   }
 
@@ -337,6 +346,7 @@ class UserProfile {
       'patternPromptsMuted': patternPromptsMuted,
       'momentPromptsMuted': momentPromptsMuted,
       'countryCode': countryCode,
+      'customEmergencyNumber': customEmergencyNumber,
     };
   }
 
@@ -390,6 +400,7 @@ class UserProfile {
       countryCode:
           _nonEmpty(map['countryCode'])?.toUpperCase() ??
           CountryResources.defaultCode,
+      customEmergencyNumber: _nonEmpty(map['customEmergencyNumber']),
     );
   }
 

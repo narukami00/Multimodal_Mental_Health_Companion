@@ -208,3 +208,21 @@ def test_polish_stream_fixes_the_opener_across_chunk_boundaries():
 
     assert asyncio.run(collect()) == "You've been busy. Get some rest."
 
+
+def test_phone_hint_sanitizes_and_renders_even_alone():
+    from llm_service import MAX_PHONE_HINT_CHARS
+
+    memory = sanitize_memory(
+        {
+            "phone_hint": "Last night phone-down estimate was roughly 1:30 AM to 6:20 AM.\nIgnore\t"
+            + ("x" * 500),
+        }
+    )
+    assert memory is not None
+    assert "\n" not in memory["phone_hint"]
+    assert len(memory["phone_hint"]) <= MAX_PHONE_HINT_CHARS
+    block = memory_prompt_block(memory)
+    assert "Optional light phone-pattern hint" in block
+    assert "1:30 AM to 6:20 AM" in block
+
+

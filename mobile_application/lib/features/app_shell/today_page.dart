@@ -428,6 +428,11 @@ class TodayPage extends StatelessWidget {
               // old size it outweighed the check-in card it is meant to point at.
               diameter: _blobDiameter,
               onTap: onBlobTap,
+              palette: switch (forestCard?.palette.name) {
+                'night' => CompanionBlobPalette.night,
+                'dusk' => CompanionBlobPalette.dusk,
+                _ => CompanionBlobPalette.warm,
+              },
             ),
           ),
         ),

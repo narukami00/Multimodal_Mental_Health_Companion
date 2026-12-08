@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/models/activity.dart';
 import '../../core/widgets/visual_kit.dart';
-import '../exercises/guide_glyph.dart';
+import '../exercises/guided_exercise_icon.dart';
 
 class _GuideGroup {
   const _GuideGroup(this.label, this.guides);
@@ -146,7 +146,7 @@ class _GuideRow extends StatelessWidget {
             padding: const EdgeInsets.symmetric(vertical: 12),
             child: Row(
               children: [
-                GuideGlyph(guide: guide, size: 30, animate: false),
+                GuidedExerciseIcon(guide: guide, size: 40),
                 const SizedBox(width: 14),
                 Expanded(
                   child: Column(

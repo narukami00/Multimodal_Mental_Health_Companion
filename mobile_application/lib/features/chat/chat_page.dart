@@ -18,6 +18,7 @@ import '../../core/models/memory_moment.dart';
 import '../../domain/memory/moment_entry.dart';
 import '../memory/keep_moment.dart';
 import '../../core/models/safety_assessment.dart';
+import '../../core/theme/solace_palette.dart';
 import '../../core/widgets/page_back_button.dart';
 import '../../services/companion_websocket_service.dart';
 import '../../services/journal_analysis_client.dart';
@@ -193,7 +194,7 @@ const _amber = Color(0xFFFFB534);
 const _coral = Color(0xFFFF7F50);
 const _surface = Color(0xFFFFFDF4);
 
-class _ChatPageState extends State<ChatPage> {
+class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
   static const _initialChips = defaultChatStarters;
 
   List<String> _welcomeStarters() {
@@ -293,6 +294,7 @@ class _ChatPageState extends State<ChatPage> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _wsService = widget.webSocketService ?? CompanionWebSocketService();
     _audioRecorder = widget.audioRecorderService ?? PcmAudioRecorderService();
     _ttsPlayback =
@@ -675,14 +677,17 @@ class _ChatPageState extends State<ChatPage> {
 
     _input.addListener(() => setState(() {}));
 
-    _loadSavedServerConfig();
-
-    if (widget.autoConnect &&
-        !CompanionServerConfig.isTestEnvironment &&
-        _wsStatus != CompanionConnectionStatus.connected &&
-        _wsStatus != CompanionConnectionStatus.connecting) {
-      _wsService.connect(sessionId: _chatController.activeConversation?.id);
+    // Load saved host/port first, then auto-connect with the real endpoint so we
+    // never race against the default host and get stuck on "Connection lost".
+    if (widget.webSocketService != null) {
+      if (widget.autoConnect &&
+          !CompanionServerConfig.isTestEnvironment &&
+          _wsStatus != CompanionConnectionStatus.connected &&
+          _wsStatus != CompanionConnectionStatus.connecting) {
+        _wsService.connect(sessionId: _chatController.activeConversation?.id);
+      }
     }
+    _loadSavedServerConfig();
 
     if (_wsStatus == CompanionConnectionStatus.connected &&
         _journalOpenerPending) {
@@ -930,8 +935,9 @@ class _ChatPageState extends State<ChatPage> {
           }
           if (mounted) setState(() {});
 
-          // Auto-connect once config is loaded if not already connected/connecting
-          if (widget.autoConnect &&
+          // Auto-connect once saved config is loaded if not already connected/connecting.
+          if (mounted &&
+              widget.autoConnect &&
               !CompanionServerConfig.isTestEnvironment &&
               _wsService.status != CompanionConnectionStatus.connected &&
               _wsService.status != CompanionConnectionStatus.connecting) {
@@ -940,11 +946,35 @@ class _ChatPageState extends State<ChatPage> {
             );
           }
         })
-        .catchError((_) {});
+        .catchError((_) {
+          if (mounted &&
+              widget.autoConnect &&
+              !CompanionServerConfig.isTestEnvironment &&
+              _wsService.status != CompanionConnectionStatus.connected &&
+              _wsService.status != CompanionConnectionStatus.connecting) {
+            _wsService.connect(
+              sessionId: _chatController.activeConversation?.id,
+            );
+          }
+        });
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed &&
+        mounted &&
+        widget.autoConnect &&
+        !CompanionServerConfig.isTestEnvironment &&
+        !_wsService.isManualDisconnect &&
+        _wsService.status != CompanionConnectionStatus.connected &&
+        _wsService.status != CompanionConnectionStatus.connecting) {
+      _wsService.connect(sessionId: _chatController.activeConversation?.id);
+    }
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _chatController.notifyConversationIdle();
     if (_ownsChatController) {
       _chatController.dispose();
@@ -1408,9 +1438,10 @@ class _ChatPageState extends State<ChatPage> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = SolaceColors.from(context);
     return Scaffold(
       key: _scaffoldKey,
-      backgroundColor: const Color(0xFFFEFCE8),
+      backgroundColor: colors.background,
       endDrawer: ChatSidePanel(
         chatController: _chatController,
         activeThreadId: _chatController.activeConversation?.id,
@@ -1427,26 +1458,32 @@ class _ChatPageState extends State<ChatPage> {
         child: Stack(
           clipBehavior: Clip.hardEdge,
           children: [
-            const Positioned.fill(
+            Positioned.fill(
               child: DecoratedBox(
                 decoration: BoxDecoration(
                   gradient: RadialGradient(
-                    center: Alignment(0.8, -1),
+                    center: const Alignment(0.8, -1),
                     radius: 1.4,
-                    colors: [Color(0x24FFB534), Color(0x00FFB534)],
-                    stops: [0, 0.6],
+                    colors: [
+                      colors.ambientGlowTop,
+                      colors.ambientGlowTop.withValues(alpha: 0),
+                    ],
+                    stops: const [0, 0.6],
                   ),
                 ),
               ),
             ),
-            const Positioned.fill(
+            Positioned.fill(
               child: DecoratedBox(
                 decoration: BoxDecoration(
                   gradient: RadialGradient(
-                    center: Alignment(-0.9, 1.1),
+                    center: const Alignment(-0.9, 1.1),
                     radius: 1.3,
-                    colors: [Color(0x1AFF7F50), Color(0x00FF7F50)],
-                    stops: [0, 0.6],
+                    colors: [
+                      colors.ambientGlowBottom,
+                      colors.ambientGlowBottom.withValues(alpha: 0),
+                    ],
+                    stops: const [0, 0.6],
                   ),
                 ),
               ),
@@ -1870,12 +1907,15 @@ class _ChatPageState extends State<ChatPage> {
   }
 
   Widget _buildOfflineBanner() {
+    final colors = SolaceColors.from(context);
     final isError = _wsStatus == CompanionConnectionStatus.error;
+    final authBlocked = _wsService.isAuthBlocked;
+    final retrying = _wsService.isAutoReconnecting;
     return Padding(
       key: const ValueKey('chat-offline-banner'),
       padding: const EdgeInsets.fromLTRB(14, 8, 14, 2),
       child: Material(
-        color: const Color(0xFFFFF4DC),
+        color: colors.bannerFill,
         borderRadius: BorderRadius.circular(14),
         child: InkWell(
           onTap: _showConnectionSettingsDialog,
@@ -1884,34 +1924,40 @@ class _ChatPageState extends State<ChatPage> {
             padding: const EdgeInsets.fromLTRB(12, 8, 6, 8),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: const Color(0x38D98A12)),
+              border: Border.all(color: colors.bannerBorder),
             ),
             child: Row(
               children: [
                 Icon(
-                  isError
+                  authBlocked
+                      ? Icons.lock_outline_rounded
+                      : isError
                       ? Icons.cloud_off_rounded
                       : Icons.wifi_off_rounded,
                   size: 16,
-                  color: const Color(0xFF9E620C),
+                  color: colors.bannerInk,
                 ),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    isError
-                        ? 'Connection lost — tap to reconnect'
+                    authBlocked
+                        ? 'Sign in required to chat with Sol — tap to check connection'
+                        : isError
+                        ? (retrying
+                              ? 'Reconnecting to your server… tap for settings'
+                              : 'Connection lost — tap to reconnect')
                         : 'Offline — tap to connect to your server',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w700,
-                      color: Color(0xFF6E4B16),
+                      color: colors.bannerInk,
                     ),
                   ),
                 ),
                 IconButton(
                   key: const ValueKey('chat-offline-dismiss'),
                   icon: const Icon(Icons.close_rounded, size: 16),
-                  color: const Color(0xFF9E8A72),
+                  color: colors.mutedInk,
                   padding: EdgeInsets.zero,
                   constraints: const BoxConstraints.tightFor(
                     width: 28,
@@ -1929,6 +1975,7 @@ class _ChatPageState extends State<ChatPage> {
   }
 
   Widget _buildHeader() {
+    final colors = SolaceColors.from(context);
     final conv = _chatController.activeConversation;
     final headerTitle = conv != null && conv.isPersistent
         ? conv.title
@@ -1937,14 +1984,14 @@ class _ChatPageState extends State<ChatPage> {
         ? const Color(0xFF10B981)
         : _wsStatus == CompanionConnectionStatus.connecting
         ? const Color(0xFFF59E0B)
-        : const Color(0xFFD6CBBB);
+        : colors.mutedInk.withValues(alpha: 0.45);
 
     return Container(
       height: 62,
       padding: const EdgeInsets.symmetric(horizontal: 10),
-      decoration: const BoxDecoration(
-        color: Color(0xEBFEFCE8),
-        border: Border(bottom: BorderSide(color: Color(0x24B4965A))),
+      decoration: BoxDecoration(
+        color: colors.headerBar,
+        border: Border(bottom: BorderSide(color: colors.border)),
       ),
       child: Row(
         children: [
@@ -2075,7 +2122,7 @@ class _ChatPageState extends State<ChatPage> {
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      backgroundColor: const Color(0xFFFFFDF8),
+      backgroundColor: SolaceColors.from(context).background,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
@@ -2155,6 +2202,7 @@ class _ChatPageState extends State<ChatPage> {
     if (_chips.isEmpty) {
       return const SizedBox.shrink();
     }
+    final colors = SolaceColors.from(context);
     return SizedBox(
       height: 44,
       child: ListView.separated(
@@ -2165,10 +2213,18 @@ class _ChatPageState extends State<ChatPage> {
         itemBuilder: (_, i) => ActionChip(
           onPressed: () => _send(_chips[i]),
           label: Text(_chips[i]),
-          backgroundColor: const Color(0xFFFFF9E9),
-          side: const BorderSide(color: Color(0x8CFFB534)),
-          labelStyle: const TextStyle(
-            color: Color(0xFF7A5B1E),
+          backgroundColor: colors.isTwilight
+              ? colors.surface
+              : const Color(0xFFFFF9E9),
+          side: BorderSide(
+            color: colors.isTwilight
+                ? const Color(0x667C7CE0)
+                : const Color(0x8CFFB534),
+          ),
+          labelStyle: TextStyle(
+            color: colors.isTwilight
+                ? colors.ink
+                : const Color(0xFF7A5B1E),
             fontSize: 12.5,
             fontWeight: FontWeight.w700,
           ),
@@ -2192,16 +2248,21 @@ class _ChatPageState extends State<ChatPage> {
   }
 
   Widget _buildNormalInputBar(bool hasText) {
+    final colors = SolaceColors.from(context);
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: _surface,
+        color: colors.surface,
         borderRadius: BorderRadius.circular(26),
-        border: Border.all(color: const Color(0x42FFB534)),
-        boxShadow: const [
+        border: Border.all(
+          color: colors.isTwilight
+              ? const Color(0x457C7CE0)
+              : const Color(0x42FFB534),
+        ),
+        boxShadow: [
           BoxShadow(
-            color: Color(0x1F7A5A28),
+            color: colors.ink.withValues(alpha: 0.10),
             blurRadius: 18,
-            offset: Offset(0, 6),
+            offset: const Offset(0, 6),
           ),
         ],
       ),
@@ -3110,8 +3171,12 @@ class _Bubble extends StatelessWidget {
                 ),
                 decoration: BoxDecoration(
                   color: isUser
-                      ? const Color(0xFFFFE2D4)
-                      : const Color(0xFFFFF8E8),
+                      ? (SolaceColors.from(context).isTwilight
+                            ? const Color(0xFFDFDAF5)
+                            : const Color(0xFFFFE2D4))
+                      : (SolaceColors.from(context).isTwilight
+                            ? SolaceColors.from(context).surface
+                            : const Color(0xFFFFF8E8)),
                   borderRadius: radius,
                   border:
                       highlightQuery.trim().isNotEmpty &&
@@ -3122,12 +3187,18 @@ class _Bubble extends StatelessWidget {
                       ? Border.all(color: const Color(0xFFFFB534), width: 1.6)
                       : isUser
                       ? null
-                      : Border.all(color: const Color(0x24FFB534)),
-                  boxShadow: const [
+                      : Border.all(
+                          color: SolaceColors.from(context).isTwilight
+                              ? SolaceColors.from(context).border
+                              : const Color(0x24FFB534),
+                        ),
+                  boxShadow: [
                     BoxShadow(
-                      color: Color(0x177A5A28),
+                      color: SolaceColors.from(context).ink.withValues(
+                        alpha: 0.08,
+                      ),
                       blurRadius: 10,
-                      offset: Offset(0, 3),
+                      offset: const Offset(0, 3),
                     ),
                   ],
                 ),
@@ -3571,6 +3642,7 @@ class _SolTypingBubble extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = SolaceColors.from(context);
     return Padding(
       key: const ValueKey('chat-typing-indicator'),
       padding: const EdgeInsets.only(bottom: 12),
@@ -3580,19 +3652,25 @@ class _SolTypingBubble extends StatelessWidget {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 12),
             decoration: BoxDecoration(
-              color: const Color(0xFFFFF8E8),
+              color: colors.isTwilight
+                  ? colors.surface
+                  : const Color(0xFFFFF8E8),
               borderRadius: const BorderRadius.only(
                 topLeft: Radius.circular(22),
                 topRight: Radius.circular(22),
                 bottomLeft: Radius.circular(6),
                 bottomRight: Radius.circular(22),
               ),
-              border: Border.all(color: const Color(0x24FFB534)),
-              boxShadow: const [
+              border: Border.all(
+                color: colors.isTwilight
+                    ? colors.border
+                    : const Color(0x24FFB534),
+              ),
+              boxShadow: [
                 BoxShadow(
-                  color: Color(0x177A5A28),
+                  color: colors.ink.withValues(alpha: 0.08),
                   blurRadius: 10,
-                  offset: Offset(0, 3),
+                  offset: const Offset(0, 3),
                 ),
               ],
             ),

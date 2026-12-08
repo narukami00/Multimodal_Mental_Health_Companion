@@ -160,4 +160,133 @@ void main() {
     await store.remove();
     expect(await store.installed(), isNull);
   });
+
+  group('direct public model sources (Hugging Face style redirects)', () {
+    test('downloads direct files across 302 redirects without server or auth and reports byte transfer', () async {
+      final publicServer = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() => publicServer.close(force: true));
+      final payloads = <String, List<int>>{
+        WhisperModelFiles.encoderName: List.filled(2048, 7),
+        WhisperModelFiles.decoderName: List.filled(4096, 8),
+        WhisperModelFiles.tokensName: List.filled(512, 9),
+      };
+      var sawAuthHeader = false;
+      publicServer.listen((request) async {
+        if (request.headers.value('Authorization') != null) {
+          sawAuthHeader = true;
+        }
+        final path = request.uri.path;
+        if (path.startsWith('/resolve/')) {
+          final name = path.substring('/resolve/'.length);
+          request.response.statusCode = 302;
+          request.response.headers.set('location', '/cdn/$name');
+        } else if (path.startsWith('/cdn/')) {
+          final name = path.substring('/cdn/'.length);
+          final data = payloads[name];
+          if (data == null) {
+            request.response.statusCode = 404;
+          } else {
+            request.response.headers.contentLength = data.length;
+            request.response.add(data);
+          }
+        } else {
+          request.response.statusCode = 404;
+        }
+        await request.response.close();
+      });
+
+      final base = Uri.parse('http://127.0.0.1:${publicServer.port}');
+      final directStore = SttModelStore(
+        directory: () async => Directory('${dir.path}/direct-stt'),
+        serverBase: () async => null,
+        tokenProvider: ({required forceRefresh}) async => null,
+        directFiles: {
+          for (final e in payloads.entries)
+            e.key: DirectModelFile(
+              url: base.replace(path: '/resolve/${e.key}'),
+              size: e.value.length,
+            ),
+        },
+      );
+
+      expect(directStore.usesOnlyDirectSources, isTrue);
+      final transfers = <(int, int)>[];
+      final res = await directStore.downloadResult(
+        onTransfer: (done, total) => transfers.add((done, total)),
+      );
+      expect(res, ModelDownload.installed);
+      expect(sawAuthHeader, isFalse);
+      final totalBytes = 2048 + 4096 + 512;
+      expect(transfers.first, (0, totalBytes));
+      expect(transfers.last, (totalBytes, totalBytes));
+      final installed = await directStore.installed();
+      expect(installed, isNotNull);
+      expect(File(installed!.decoder).lengthSync(), 4096);
+    });
+
+    test('hybrid pack fetches direct files publicly and remaining files from companion server', () async {
+      final publicServer = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() => publicServer.close(force: true));
+      final yunet = List.filled(600, 4);
+      final landmarker = List.filled(900, 5);
+      final b0 = List.filled(1200, 6);
+      publicServer.listen((request) async {
+        expect(request.headers.value('Authorization'), isNull);
+        final name = request.uri.pathSegments.last;
+        final data = name == FaceModelStore.detectorName
+            ? yunet
+            : name == FaceModelStore.landmarkerName
+            ? landmarker
+            : null;
+        if (data == null) {
+          request.response.statusCode = 404;
+        } else {
+          request.response.add(data);
+        }
+        await request.response.close();
+      });
+
+      final faceServer = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() => faceServer.close(force: true));
+      faceServer.listen((request) async {
+        expect(request.headers.value('Authorization'), 'Bearer test-token');
+        if (request.uri.path == '/v1/models/face') {
+          request.response.write(jsonEncode({
+            'model': 'face-v1',
+            'files': [
+              {'name': FaceModelStore.encoderName, 'size': b0.length},
+            ],
+          }));
+        } else if (request.uri.path == '/v1/models/face/${FaceModelStore.encoderName}') {
+          request.response.add(b0);
+        } else {
+          request.response.statusCode = 404;
+        }
+        await request.response.close();
+      });
+
+      final pubBase = Uri.parse('http://127.0.0.1:${publicServer.port}');
+      final srvBase = Uri.parse('http://127.0.0.1:${faceServer.port}');
+      final hybridFace = FaceModelStore(
+        directory: () async => Directory('${dir.path}/hybrid-face'),
+        serverBase: () async => srvBase,
+        tokenProvider: ({required forceRefresh}) async => 'test-token',
+        directFiles: {
+          FaceModelStore.detectorName: DirectModelFile(
+            url: pubBase.replace(path: '/${FaceModelStore.detectorName}'),
+            size: yunet.length,
+          ),
+          FaceModelStore.landmarkerName: DirectModelFile(
+            url: pubBase.replace(path: '/${FaceModelStore.landmarkerName}'),
+            size: landmarker.length,
+          ),
+        },
+      );
+
+      expect(hybridFace.usesOnlyDirectSources, isFalse);
+      final res = await hybridFace.downloadResult();
+      expect(res, ModelDownload.installed);
+      expect(await hybridFace.installedBytes(), yunet.length + landmarker.length + b0.length);
+    });
+  });
 }

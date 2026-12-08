@@ -42,7 +42,8 @@ void main() {
     for (final starter in momentStarters) {
       expect(find.byKey(ValueKey('moment-starter-$starter')), findsOneWidget);
     }
-    expect(find.textContaining('Only you see this list'), findsOneWidget);
+    expect(find.byKey(const ValueKey('manage-moments')), findsOneWidget);
+    expect(find.textContaining('Only you see this list'), findsNothing);
   });
 
   testWidgets('every kept moment is a star in the sky, and the count says so', (tester) async {

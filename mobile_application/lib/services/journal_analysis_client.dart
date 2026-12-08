@@ -386,6 +386,9 @@ class JournalAnalysisClient {
     }
   }
 
+  final String _playgroundDeviceSession =
+      'dev_${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}';
+
   /// One JPEG for the face playground (`/v1/playground/frame`): nothing is stored on the server. Null when the
   /// playground cannot be used right now (no server, no sign-in, the camera reading is off there, or a failure).
   Future<PlaygroundFrame?> playgroundFrame(Uint8List jpeg) async {
@@ -399,7 +402,10 @@ class JournalAnalysisClient {
       final reply = await _http.request(
         method: 'POST',
         uri: base.replace(path: '/v1/playground/frame'),
-        headers: _consentHeaders(contentType: 'image/jpeg', face: true),
+        headers: {
+          ..._consentHeaders(contentType: 'image/jpeg', face: true),
+          'X-Solace-Device-Session': _playgroundDeviceSession,
+        },
         body: jpeg,
         timeout: const Duration(seconds: 4),
       );
@@ -422,7 +428,10 @@ class JournalAnalysisClient {
       final reply = await _http.request(
         method: 'POST',
         uri: base.replace(path: '/v1/playground/reset'),
-        headers: _consentHeaders(),
+        headers: {
+          ..._consentHeaders(),
+          'X-Solace-Device-Session': _playgroundDeviceSession,
+        },
         body: const [],
         timeout: const Duration(seconds: 3),
       );

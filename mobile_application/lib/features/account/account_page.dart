@@ -388,8 +388,8 @@ class _AccountPageState extends State<AccountPage> {
                 scene: HeroScene.privacy,
                 title: identity == null ? 'Solace account' : 'Your account',
                 subtitle: identity == null
-                    ? 'Optional · used for sign-in only'
-                    : 'Signed in on this phone',
+                    ? 'Only needed for companion server features'
+                    : 'Connected for companion server features',
                 height: 152,
               ),
               if (identity == null) ...[
@@ -436,22 +436,10 @@ class _AccountPageState extends State<AccountPage> {
                     ),
                   ),
                 ),
-              padded(
-                top: 20,
-                const Text(
-                  'Journals, forest and settings stay on this phone. The account is only used to sign in.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 12,
-                    height: 1.5,
-                    fontWeight: FontWeight.w600,
-                    color: kitMuted,
-                  ),
-                ),
-              ),
+              padded(top: 14, _whyAccountCard()),
               if (identity == null)
                 padded(
-                  top: 6,
+                  top: 8,
                   Center(
                     child: TextButton(
                       key: const ValueKey('account-offline'),
@@ -465,6 +453,103 @@ class _AccountPageState extends State<AccountPage> {
             ],
           );
         },
+      ),
+    );
+  }
+
+  /// Clear split between local-only capabilities (no account needed) and
+  /// server-backed features (authenticated via Firebase).
+  Widget _whyAccountCard() {
+    Widget group({
+      required IconData icon,
+      required Color color,
+      required String heading,
+      required String badge,
+      required List<String> items,
+    }) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              IconTile(icon: icon, color: color, size: 34),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  heading,
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w800,
+                    color: kitInk,
+                  ),
+                ),
+              ),
+              StatusPill(badge, color: color),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              for (final item in items)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: color.withValues(alpha: 0.09),
+                    borderRadius: BorderRadius.circular(11),
+                  ),
+                  child: Text(
+                    item,
+                    style: const TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w700,
+                      color: kitInk,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ],
+      );
+    }
+
+    return KitCard(
+      key: const ValueKey('account-scope-card'),
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          group(
+            icon: Icons.cloud_queue_rounded,
+            color: const Color(0xFF6E73C8),
+            heading: 'Companion server',
+            badge: 'Account needed',
+            items: const [
+              'Sol chat & calls',
+              'Server emotion readings',
+              'Face Playground',
+              'Custom camera model',
+            ],
+          ),
+          const Divider(height: 24, color: kitLine),
+          group(
+            icon: Icons.smartphone_rounded,
+            color: const Color(0xFF4F8A52),
+            heading: 'On this phone',
+            badge: 'No account needed',
+            items: const [
+              'Check-ins & journals',
+              'Insights & forest',
+              'Phone patterns & goals',
+              'Therapist PDF',
+              'Local backups',
+            ],
+          ),
+        ],
       ),
     );
   }
@@ -1003,11 +1088,11 @@ class AccountEntryCard extends StatelessWidget {
                     const SizedBox(height: 2),
                     Text(
                       identity == null
-                          ? 'Optional. Your history stays on this device.'
+                          ? 'Needed only for companion server features (Sol chat, calls, server mood readings). Local use needs no account.'
                           : (email == null || email.isEmpty
                                 ? 'Signed in'
                                 : email),
-                      maxLines: 2,
+                      maxLines: 3,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         fontSize: 12.5,

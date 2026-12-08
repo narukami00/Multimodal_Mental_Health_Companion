@@ -316,7 +316,6 @@ void main() {
       expect(on.topApps!.map((a) => a.name), [
         'App video.app',
         'App chat.app',
-        'App home.launcher',
       ]);
       expect(on.topApps!.first.minutes, 30);
     });

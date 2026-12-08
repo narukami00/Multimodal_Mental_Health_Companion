@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../core/models/chat_conversation_record.dart';
+import '../../core/theme/solace_palette.dart';
 import '../../domain/chat/conversation_search.dart';
 import 'chat_controller.dart';
 import 'conversation_history.dart';
@@ -73,23 +74,24 @@ class _ChatSidePanelState extends State<ChatSidePanel> {
   }
 
   void _confirmDelete(BuildContext context, ConversationThread thread) {
+    final colors = SolaceColors.from(context);
     showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: const Color(0xFFFFFDF8),
+        backgroundColor: colors.surface,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-        title: const Text(
+        title: Text(
           'Delete conversation?',
-          style: TextStyle(fontWeight: FontWeight.w800, color: _ink),
+          style: TextStyle(fontWeight: FontWeight.w800, color: colors.ink),
         ),
         content: Text(
           '"${thread.title}" will be permanently removed from this device.',
-          style: const TextStyle(color: _softInk, height: 1.45),
+          style: TextStyle(color: colors.mutedInk, height: 1.45),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('Cancel', style: TextStyle(color: _softInk)),
+            child: Text('Cancel', style: TextStyle(color: colors.mutedInk)),
           ),
           FilledButton(
             onPressed: () {
@@ -115,18 +117,20 @@ class _ChatSidePanelState extends State<ChatSidePanel> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = SolaceColors.from(context);
     final screenWidth = MediaQuery.sizeOf(context).width;
     final drawerWidth = math.min(screenWidth * 0.86, 344.0);
 
     return Drawer(
       key: const ValueKey('chat-side-panel'),
       width: drawerWidth,
-      backgroundColor: const Color(0xFFFFFDF7),
+      backgroundColor: colors.surface,
       surfaceTintColor: Colors.transparent,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.horizontal(left: Radius.circular(28)),
       ),
       child: SafeArea(
+        bottom: false,
         child: ListenableBuilder(
           listenable: widget.chatController,
           builder: (context, _) {
@@ -178,19 +182,19 @@ class _ChatSidePanelState extends State<ChatSidePanel> {
                     children: [
                       Row(
                         children: [
-                          const Icon(
+                          Icon(
                             Icons.forum_outlined,
                             size: 20,
-                            color: _ink,
+                            color: colors.ink,
                           ),
                           const SizedBox(width: 10),
-                          const Expanded(
+                          Expanded(
                             child: Text(
                               'Conversations',
                               style: TextStyle(
                                 fontSize: 17,
                                 fontWeight: FontWeight.w800,
-                                color: _ink,
+                                color: colors.ink,
                               ),
                             ),
                           ),
@@ -200,7 +204,7 @@ class _ChatSidePanelState extends State<ChatSidePanel> {
                             tooltip: 'Close panel',
                             icon: const Icon(Icons.close_rounded, size: 20),
                             style: IconButton.styleFrom(
-                              foregroundColor: _softInk,
+                              foregroundColor: colors.mutedInk,
                               minimumSize: const Size(36, 36),
                             ),
                           ),
@@ -212,21 +216,21 @@ class _ChatSidePanelState extends State<ChatSidePanel> {
                         controller: _searchController,
                         onChanged: _setQuery,
                         textInputAction: TextInputAction.search,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 13.5,
                           fontWeight: FontWeight.w600,
-                          color: _ink,
+                          color: colors.ink,
                         ),
                         decoration: InputDecoration(
                           hintText: 'Search chats & keywords…',
-                          hintStyle: const TextStyle(
+                          hintStyle: TextStyle(
                             fontSize: 13,
-                            color: Color(0xFF9C8D79),
+                            color: colors.mutedInk.withValues(alpha: 0.8),
                           ),
-                          prefixIcon: const Icon(
+                          prefixIcon: Icon(
                             Icons.search_rounded,
                             size: 19,
-                            color: _softInk,
+                            color: colors.mutedInk,
                           ),
                           suffixIcon: hasQuery
                               ? IconButton(
@@ -236,16 +240,16 @@ class _ChatSidePanelState extends State<ChatSidePanel> {
                                     _setQuery('');
                                     widget.chatController.setHighlightQuery(null);
                                   },
-                                  icon: const Icon(
+                                  icon: Icon(
                                     Icons.close_rounded,
                                     size: 18,
-                                    color: _softInk,
+                                    color: colors.mutedInk,
                                   ),
                                 )
                               : null,
                           isDense: true,
                           filled: true,
-                          fillColor: const Color(0xFFF6EFE0),
+                          fillColor: colors.chipSurface,
                           contentPadding: const EdgeInsets.symmetric(
                             horizontal: 14,
                             vertical: 10,
@@ -272,8 +276,10 @@ class _ChatSidePanelState extends State<ChatSidePanel> {
                           ),
                         ),
                         style: FilledButton.styleFrom(
-                          backgroundColor: const Color(0xFFFFF1D6),
-                          foregroundColor: _ink,
+                          backgroundColor: colors.isTwilight
+                              ? const Color(0xFFE7E2F8)
+                              : const Color(0xFFFFF1D6),
+                          foregroundColor: colors.ink,
                           elevation: 0,
                           padding: const EdgeInsets.symmetric(
                             horizontal: 14,
@@ -281,7 +287,11 @@ class _ChatSidePanelState extends State<ChatSidePanel> {
                           ),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(15),
-                            side: const BorderSide(color: Color(0x33B48228)),
+                            side: BorderSide(
+                              color: colors.isTwilight
+                                  ? const Color(0x457C7CE0)
+                                  : const Color(0x33B48228),
+                            ),
                           ),
                         ),
                       ),
@@ -296,11 +306,11 @@ class _ChatSidePanelState extends State<ChatSidePanel> {
                         hasQuery
                             ? '${visible.length} ${visible.length == 1 ? 'MATCH' : 'MATCHES'}'
                             : 'HISTORY',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w800,
                           letterSpacing: 1.1,
-                          color: Color(0xFF9C8D79),
+                          color: colors.mutedInk,
                         ),
                       ),
                     ],
@@ -354,17 +364,23 @@ class _ChatSidePanelState extends State<ChatSidePanel> {
                                   padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
                                   decoration: BoxDecoration(
                                     color: isActive
-                                        ? const Color(0xFFFFF4DB)
+                                        ? (colors.isTwilight
+                                              ? const Color(0xFFEAE6FA)
+                                              : const Color(0xFFFFF4DB))
                                         : match != null
-                                            ? const Color(0xFFFFFAEE)
-                                            : Colors.white,
+                                        ? (colors.isTwilight
+                                              ? const Color(0xFFF3F0FC)
+                                              : const Color(0xFFFFFAEE))
+                                        : colors.surface,
                                     borderRadius: BorderRadius.circular(16),
                                     border: Border.all(
                                       color: isActive
-                                          ? _amber.withValues(alpha: 0.7)
+                                          ? (colors.isTwilight
+                                                ? const Color(0x997C7CE0)
+                                                : _amber.withValues(alpha: 0.7))
                                           : match != null
-                                              ? const Color(0x45B48228)
-                                              : const Color(0x1846382A),
+                                          ? colors.bannerBorder
+                                          : colors.border,
                                     ),
                                   ),
                                   child: Row(
@@ -471,11 +487,16 @@ class _ChatSidePanelState extends State<ChatSidePanel> {
                 ),
                 // Pinned Bottom Conversation Tools (Breakdown + Companion Server)
                 Container(
-                  padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
-                  decoration: const BoxDecoration(
-                    color: Color(0xFFFCF7EA),
+                  padding: EdgeInsets.fromLTRB(
+                    12,
+                    8,
+                    12,
+                    12 + MediaQuery.paddingOf(context).bottom,
+                  ),
+                  decoration: BoxDecoration(
+                    color: colors.panelSurface,
                     border: Border(
-                      top: BorderSide(color: Color(0x1EB4965A)),
+                      top: BorderSide(color: colors.border),
                     ),
                   ),
                   child: Column(
@@ -549,6 +570,7 @@ class _PanelActionRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = SolaceColors.from(context);
     return Material(
       color: Colors.transparent,
       child: InkWell(
@@ -577,7 +599,7 @@ class _PanelActionRow extends StatelessWidget {
                           shape: BoxShape.circle,
                           color: statusDotColor,
                           border: Border.all(
-                            color: const Color(0xFFFCF7EA),
+                            color: colors.panelSurface,
                             width: 1.5,
                           ),
                         ),
@@ -592,29 +614,29 @@ class _PanelActionRow extends StatelessWidget {
                   children: [
                     Text(
                       title,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 13.5,
                         fontWeight: FontWeight.w800,
-                        color: Color(0xFF46382A),
+                        color: colors.ink,
                       ),
                     ),
                     Text(
                       subtitle,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 11.5,
                         fontWeight: FontWeight.w600,
-                        color: Color(0xFF7B6A55),
+                        color: colors.mutedInk,
                       ),
                     ),
                   ],
                 ),
               ),
-              const Icon(
+              Icon(
                 Icons.chevron_right_rounded,
                 size: 18,
-                color: Color(0xFFB5A794),
+                color: colors.mutedInk.withValues(alpha: 0.7),
               ),
             ],
           ),

@@ -26,6 +26,7 @@ class CompanionMemoryContext {
     required this.themes,
     this.userFacts,
     this.personalization,
+    this.usageHint,
     DateTime Function()? clock,
   }) : _clock = clock ?? DateTime.now;
 
@@ -42,6 +43,10 @@ class CompanionMemoryContext {
 
   /// Learned on-device personalization patterns and recent life check-ins.
   final PersonalPatternProfile? Function()? personalization;
+
+  /// Optional ephemeral phone-pattern hint (most recent sleep estimate or
+  /// missed screen-time goal + top app), evaluated only when consented.
+  final String? Function()? usageHint;
   final DateTime Function() _clock;
 
   bool get snippetOn =>
@@ -50,6 +55,9 @@ class CompanionMemoryContext {
   bool get momentsOn =>
       Ablations.current.companionMemory &&
       consent.isGranted(ConsentKey.memoryMoments);
+  bool get usageHintsOn =>
+      Ablations.current.companionMemory &&
+      consent.isGranted(ConsentKey.solUsageHints);
 
   /// The short description of the person, empty without consent.
   ProfileSnippet snippet() => _build(consented: snippetOn);
@@ -109,10 +117,12 @@ class CompanionMemoryContext {
     final userFactRecency = snippetOn && userFactLines.isNotEmpty
         ? (userFacts?.factRecencyScores(maxCount: 32) ?? const <double>[])
         : const <double>[];
+    final phoneHint = usageHintsOn ? (usageHint?.call()?.trim() ?? '') : '';
     if (snippet.isEmpty &&
         lines.isEmpty &&
         identitySummary.isEmpty &&
-        userFactLines.isEmpty) {
+        userFactLines.isEmpty &&
+        phoneHint.isEmpty) {
       return null;
     }
 
@@ -134,6 +144,7 @@ class CompanionMemoryContext {
         'user_facts_recency': userFactRecency,
       if (styleNotes.isNotEmpty) 'style_notes': styleNotes,
       if (copingWorked.isNotEmpty) 'coping_worked': copingWorked,
+      if (phoneHint.isNotEmpty) 'phone_hint': phoneHint,
     };
   }
 

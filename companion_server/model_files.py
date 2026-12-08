@@ -11,7 +11,7 @@ import os
 from pathlib import Path
 from typing import Any, Dict, Optional
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import FileResponse
 
 PACKS: Dict[str, Dict[str, Any]] = {
@@ -49,18 +49,22 @@ def manifest(pack: str = "stt") -> Optional[Dict[str, Any]]:
     return {"model": spec["model"], "files": [{"name": name, "size": (folder / name).stat().st_size} for name in spec["files"]]}
 
 
-def build_router() -> APIRouter:
+def build_router(*, identify: Any = None) -> APIRouter:
     router = APIRouter()
 
     @router.get("/v1/models/{pack}")
-    async def pack_manifest(pack: str) -> Dict[str, Any]:
+    async def pack_manifest(pack: str, request: Request) -> Dict[str, Any]:
+        if identify is not None:
+            await identify(request)
         result = manifest(pack)
         if result is None:
             raise HTTPException(status_code=404, detail="that model is not set up on this server")
         return result
 
     @router.get("/v1/models/{pack}/{filename}")
-    async def pack_file(pack: str, filename: str) -> FileResponse:
+    async def pack_file(pack: str, filename: str, request: Request) -> FileResponse:
+        if identify is not None:
+            await identify(request)
         folder = model_dir(pack)
         if folder is None or filename not in PACKS[pack]["files"]:  # an allow-list: no path can name anything else
             raise HTTPException(status_code=404, detail="not found")

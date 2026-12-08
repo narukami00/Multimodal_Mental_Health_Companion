@@ -716,33 +716,55 @@ class _NightStrip extends StatelessWidget {
   }
 }
 
-/// One plain line with a small icon. No card around it.
+/// One crisp editorial row: subtle icon, bold title, concise detail.
 class _Note extends StatelessWidget {
-  const _Note({required this.icon, required this.text});
+  const _Note({
+    required this.icon,
+    required this.color,
+    required this.title,
+    required this.text,
+  });
 
   final IconData icon;
+  final Color color;
+  final String title;
   final String text;
 
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 7),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Padding(
-            padding: const EdgeInsets.only(top: 1),
-            child: Icon(icon, size: 19, color: AppColors.coral),
+            padding: const EdgeInsets.only(top: 2),
+            child: Icon(icon, size: 20, color: color),
           ),
-          const SizedBox(width: 12),
+          const SizedBox(width: 13),
           Expanded(
-            child: Text(
-              text,
-              style: const TextStyle(
-                color: AppColors.ink,
-                fontSize: 14,
-                height: 1.45,
-              ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: const TextStyle(
+                    color: AppColors.ink,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  text,
+                  style: const TextStyle(
+                    color: AppColors.mutedInk,
+                    fontSize: 12.8,
+                    height: 1.42,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
             ),
           ),
         ],
@@ -800,7 +822,7 @@ class _ReadingPage extends StatelessWidget {
     final consent = this.consent;
     return _OnboardingPage(
       title: 'What may Solace notice?',
-      body: 'Optional signals that make your journal more useful.',
+      body: 'Every switch starts off. Change any time in Permissions & privacy.',
       extra: consent == null
           ? null
           : ReadingChoices(
@@ -824,7 +846,7 @@ class _ModelsPage extends StatelessWidget {
     return _OnboardingPage(
       title: 'Journal anywhere, even offline.',
       body:
-          'Write voice and video entries on this phone when your server is off.',
+          'Keep optional on-device models on this phone so voice and video journals stay private.',
       extra: consent == null
           ? const OfflineModelChoices()
           : ListenableBuilder(
@@ -990,34 +1012,48 @@ class _AboutPage extends StatelessWidget {
   }
 }
 
-/// The last page: where the data lives, what Solace is not, and where help is.
+/// The last page: offline-first guarantee, server/account scope, and clinical boundary.
 class _BeforeYouStartPage extends StatelessWidget {
   const _BeforeYouStartPage();
 
   @override
   Widget build(BuildContext context) {
-    return const _OnboardingPage(
+    return _OnboardingPage(
       title: 'Before you start',
-      body: 'Three things to know.',
-      extra: Column(
-        children: [
-          _Note(
-            icon: Icons.phone_android_rounded,
-            text:
-                'Everything stays on this phone. In You, save a copy, make a one-page summary '
-                'for a therapist, or erase it all.',
-          ),
-          _Note(
-            icon: Icons.info_outline_rounded,
-            text:
-                'Solace is for reflection, not medical care. Its mood readings are guesses you can correct.',
-          ),
-          _Note(
-            icon: Icons.favorite_border_rounded,
-            text:
-                'Need support? Emergency numbers and help lines are in You, then Support.',
-          ),
-        ],
+      body: 'How Solace keeps your data and boundaries clear.',
+      extra: Container(
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: const Color(0xFFEDE4D2)),
+        ),
+        child: const Column(
+          children: [
+            _Note(
+              icon: Icons.phone_android_rounded,
+              color: Color(0xFF4F8A52),
+              title: 'Encrypted on this phone',
+              text:
+                  'Journals, insights, forest, and your two-page therapist PDF stay local. Export a backup or erase everything anytime.',
+            ),
+            Divider(height: 1, thickness: 1, indent: 49, color: Color(0xFFF2ECDD)),
+            _Note(
+              icon: Icons.cloud_queue_rounded,
+              color: Color(0xFF6E73C8),
+              title: 'Account only for server features',
+              text:
+                  'Offline use needs no sign-in. Sign in only when connecting to the companion server for Sol chat, calls, or server mood readings.',
+            ),
+            Divider(height: 1, thickness: 1, indent: 49, color: Color(0xFFF2ECDD)),
+            _Note(
+              icon: Icons.favorite_border_rounded,
+              color: AppColors.coral,
+              title: 'Reflection, not medical care',
+              text:
+                  'Mood readings are rough guesses you can edit. Emergency numbers and help lines live in You → Support.',
+            ),
+          ],
+        ),
       ),
     );
   }

@@ -66,6 +66,12 @@ class PhonePatternsController extends ChangeNotifier {
   bool get keepsAppNames =>
       isCollecting && _consent.isGranted(ConsentKey.topAppNames);
 
+  /// Whether the person agreed to occasionally share light phone-pattern hints
+  /// (most recent sleep estimate, or a missed screen-time goal and top app)
+  /// with Sol. Strictly off unless explicitly granted while [isCollecting].
+  bool get sharesHintsWithSol =>
+      isCollecting && _consent.isGranted(ConsentKey.solUsageHints);
+
   /// Tells listeners that stored days changed underneath them, so a page that
   /// is open shows new data as it arrives instead of only on its next visit.
   void dataChanged() => notifyListeners();
@@ -96,6 +102,7 @@ class PhonePatternsController extends ChangeNotifier {
   /// because their separate consent ends with this one.
   Future<void> turnOff({bool deleteStored = false}) async {
     await _consent.revoke(ConsentKey.topAppNames);
+    await _consent.revoke(ConsentKey.solUsageHints);
     await _consent.revoke(ConsentKey.usageFootprint);
     if (deleteStored) {
       await _repository.removeUsageData();
@@ -112,6 +119,16 @@ class PhonePatternsController extends ChangeNotifier {
     } else {
       await _consent.revoke(ConsentKey.topAppNames);
       await _repository.removeAppNames();
+    }
+    notifyListeners();
+  }
+
+  /// Agrees, or stops agreeing, to share occasional light usage hints with Sol.
+  Future<void> setShareHintsWithSol(bool share) async {
+    if (share) {
+      await _consent.grant(ConsentKey.solUsageHints);
+    } else {
+      await _consent.revoke(ConsentKey.solUsageHints);
     }
     notifyListeners();
   }

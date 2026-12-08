@@ -15,6 +15,43 @@ bool get _isTestEnvironment {
   }
 }
 
+/// Colour set for [CompanionBlob]: warm Sol amber/coral by default, with
+/// twilight/moonlit variants when the Home check-in card shifts to evening/night blues.
+class CompanionBlobPalette {
+  const CompanionBlobPalette({
+    required this.highlight,
+    required this.primary,
+    required this.secondary,
+    required this.deep,
+  });
+
+  final Color highlight;
+  final Color primary;
+  final Color secondary;
+  final Color deep;
+
+  static const warm = CompanionBlobPalette(
+    highlight: Color(0xFFFFF3D6),
+    primary: Color(0xFFFFB534),
+    secondary: Color(0xFFFF7F50),
+    deep: Color(0xFFE86034),
+  );
+
+  static const dusk = CompanionBlobPalette(
+    highlight: Color(0xFFF9F2FF),
+    primary: Color(0xFFD6B5F2),
+    secondary: Color(0xFFA997E8),
+    deep: Color(0xFF7C5CE0),
+  );
+
+  static const night = CompanionBlobPalette(
+    highlight: Color(0xFFF3F5FF),
+    primary: Color(0xFFB6C0FF),
+    secondary: Color(0xFF8892F0),
+    deep: Color(0xFF5D69E0),
+  );
+}
+
 /// The companion, as a body of liquid rather than a picture of one.
 ///
 /// It is a translucent thing you can touch. Nothing here plays an animation and
@@ -23,15 +60,16 @@ bool get _isTestEnvironment {
 /// visibly restarting, and it is why the pull, the swell and the collapse all
 /// share one mechanism instead of three separate effects.
 ///
-/// The colours are the app's own amber and coral, layered rather than mixed, so
-/// the page reads through it. See [_JellyPainter] for why screen-blending those
-/// layers is the right choice here and multiplying them is not.
+/// The colours are layered rather than mixed, so the page reads through it.
+/// See [_JellyPainter] for why screen-blending those layers is the right choice
+/// here and multiplying them is not.
 class CompanionBlob extends StatefulWidget {
   const CompanionBlob({
     this.diameter = 92,
     this.onTap,
     this.animate = true,
     this.semanticLabel = 'Talk to Solace',
+    this.palette = CompanionBlobPalette.warm,
     super.key,
   });
 
@@ -51,6 +89,7 @@ class CompanionBlob extends StatefulWidget {
   final bool animate;
 
   final String semanticLabel;
+  final CompanionBlobPalette palette;
 
   /// The layout box a blob of [diameter] is drawn into.
   ///
@@ -192,6 +231,7 @@ class _CompanionBlobState extends State<CompanionBlob>
                 // rather than as sitting still, and the specular highlight
                 // wandering across the skin is the giveaway.
                 light: const Alignment(-0.42, -0.52),
+                palette: widget.palette,
               ),
             ),
           ),
@@ -214,20 +254,22 @@ class _CompanionBlobState extends State<CompanionBlob>
 /// the whole thing deforms as one body. Giving each layer its own wobble looks
 /// like several objects in a bag rather than one object with depth.
 class _JellyPainter extends CustomPainter {
-  _JellyPainter({required this.simulation, required this.light})
-      : super(repaint: simulation);
+  _JellyPainter({
+    required this.simulation,
+    required this.light,
+    required this.palette,
+  }) : super(repaint: simulation);
 
   final BlobSimulation simulation;
 
   /// Direction of the key light, in the painter's own coordinate space.
   final Alignment light;
+  final CompanionBlobPalette palette;
 
-  // The app's own accents. Layered in the same family as the check-in card
-  // rather than introduced fresh, so the blob still reads as part of this page.
-  static const _amber = Color(0xFFFFB534);
-  static const _coral = Color(0xFFFF7F50);
-  static const _deep = Color(0xFFE86034);
-  static const _cream = Color(0xFFFFF3D6);
+  Color get _amber => palette.primary;
+  Color get _coral => palette.secondary;
+  Color get _deep => palette.deep;
+  Color get _cream => palette.highlight;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -500,5 +542,7 @@ Rect _boundsOf(List<Offset> ring) {
 
   @override
   bool shouldRepaint(covariant _JellyPainter oldDelegate) =>
-      oldDelegate.simulation != simulation || oldDelegate.light != light;
+      oldDelegate.simulation != simulation ||
+      oldDelegate.light != light ||
+      oldDelegate.palette != palette;
 }

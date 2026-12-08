@@ -5,6 +5,7 @@ import '../../core/models/chat_conversation_record.dart';
 import '../../core/models/face_now.dart';
 import '../../core/models/memory_moment.dart';
 import '../../core/models/safety_assessment.dart';
+import '../../core/theme/solace_palette.dart';
 import '../../core/widgets/page_back_button.dart';
 import '../../domain/chat/conversation_breakdown.dart';
 import '../../domain/insights/review_statistics.dart';
@@ -41,23 +42,23 @@ class ConversationBreakdownPage extends StatelessWidget {
   /// The moments the person chose to keep (confirmed). Those that came from this conversation are shown.
   final List<MemoryMoment> Function()? keptMoments;
 
-  static const _ink = Color(0xFF3A3125);
   static const _soft = Color(0xFF8A7A61);
 
   @override
   Widget build(BuildContext context) {
+    final colors = SolaceColors.from(context);
     return Scaffold(
-      backgroundColor: const Color(0xFFFEFCE8),
+      backgroundColor: colors.background,
       appBar: AppBar(
         leadingWidth: 60,
         leading: const Padding(
           padding: EdgeInsets.only(left: 16),
           child: PageBackButton(),
         ),
-        backgroundColor: const Color(0xFFFEFCE8),
+        backgroundColor: colors.background,
         elevation: 0,
         scrolledUnderElevation: 0,
-        foregroundColor: _ink,
+        foregroundColor: colors.ink,
         title: const Text(
           'How this felt',
           style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18),
@@ -100,20 +101,20 @@ class ConversationBreakdownPage extends StatelessWidget {
               children: [
                 Text(
                   conv.title,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 22,
                     fontWeight: FontWeight.w800,
-                    color: _ink,
+                    color: colors.ink,
                     height: 1.2,
                   ),
                 ),
                 const SizedBox(height: 3),
                 Text(
                   '${conv.dateStr} · ${breakdown.userMessages} ${breakdown.userMessages == 1 ? 'message' : 'messages'} from you',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w700,
-                    color: _soft,
+                    color: colors.mutedInk,
                   ),
                 ),
                 const SizedBox(height: 14),

@@ -328,11 +328,55 @@ class _InsightsPageState extends State<InsightsPage> {
   );
 
   void _showAboutSheet(BuildContext context) {
+    final palette = SolaceColors.from(context);
+    Widget row(IconData icon, Color color, String title, String detail) {
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 34,
+            height: 34,
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: 0.13),
+              borderRadius: BorderRadius.circular(11),
+            ),
+            child: Icon(icon, size: 18, color: color),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w800,
+                    color: palette.ink,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  detail,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    height: 1.4,
+                    fontWeight: FontWeight.w600,
+                    color: palette.mutedInk,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      );
+    }
+
     showModalBottomSheet<void>(
       context: context,
-      backgroundColor: const Color(0xFFFFFDF7),
+      backgroundColor: palette.surface,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(30)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
       builder: (context) => SafeArea(
         child: Padding(
@@ -343,40 +387,43 @@ class _InsightsPageState extends State<InsightsPage> {
             children: [
               Center(
                 child: Container(
-                  width: 42,
-                  height: 4.5,
+                  width: 40,
+                  height: 4,
                   decoration: BoxDecoration(
-                    color: const Color(0x293B2F26),
+                    color: palette.border,
                     borderRadius: BorderRadius.circular(99),
                   ),
                 ),
               ),
               const SizedBox(height: 16),
-              const Text(
-                'How this is made',
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
-              ),
-              const SizedBox(height: 8),
-              const Text(
-                'Built only from what you chose to share. Phone patterns stay on '
-                'your device. No comparisons with anyone else.',
+              Text(
+                'How insights are built',
                 style: TextStyle(
-                  fontSize: 13.4,
-                  height: 1.65,
-                  fontWeight: FontWeight.w600,
-                  color: insightSoft,
+                  fontSize: 17.5,
+                  fontWeight: FontWeight.w800,
+                  color: palette.ink,
                 ),
+              ),
+              const SizedBox(height: 14),
+              row(
+                Icons.smartphone_rounded,
+                const Color(0xFF4F8A52),
+                'Computed on your phone',
+                'Check-ins, mood trends, and phone patterns stay local.',
               ),
               const SizedBox(height: 12),
-              const Text(
-                'Gentle observations, never verdicts. If one does not ring true, '
-                'set it aside.',
-                style: TextStyle(
-                  fontSize: 13.4,
-                  height: 1.65,
-                  fontWeight: FontWeight.w600,
-                  color: insightSoft,
-                ),
+              row(
+                Icons.tune_rounded,
+                const Color(0xFFD98A12),
+                'Rough estimates, editable',
+                'Voice and camera readings are hints; tap any entry to change them.',
+              ),
+              const SizedBox(height: 12),
+              row(
+                Icons.spa_outlined,
+                const Color(0xFF6E73C8),
+                'Ideas follow what helped',
+                'Suggestions adapt to what lifted you and can be set aside anytime.',
               ),
             ],
           ),

@@ -92,6 +92,12 @@ const dataRegistry = <DataEntry>[
     inTherapistSummary: true,
   ),
   DataEntry(
+    id: 'sol_usage_hints_state',
+    label: 'Usage hint cooldown state',
+    kind: DataKind.device,
+    keys: ['footprint.solHintState.v1'],
+  ),
+  DataEntry(
     id: 'life_check_ins',
     label: 'Gentle check-ins',
     kind: DataKind.personal,

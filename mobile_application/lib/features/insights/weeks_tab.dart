@@ -477,18 +477,6 @@ class _WeeksTabState extends State<WeeksTab> {
               muted: palette.mutedInk,
               onSelectWeek: (idx) => _jumpToWeek(idx, allWeeks, now),
             ),
-            const SizedBox(height: 14),
-            Text(
-              'Your graph grows gently with each entry. Engine readings stay '
-              'beside your edits, and quiet days are never marked missed.',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 11.2,
-                height: 1.5,
-                fontWeight: FontWeight.w600,
-                color: palette.mutedInk,
-              ),
-            ),
           ],
         );
       },

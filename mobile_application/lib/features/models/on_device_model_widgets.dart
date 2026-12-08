@@ -177,15 +177,27 @@ class _ModelRow extends StatelessWidget {
                   if (sub != null)
                     Text(sub, style: const TextStyle(fontSize: 12.5, height: 1.4, fontWeight: FontWeight.w600, color: _soft))
                   else ...[
-                    const SizedBox(height: 4),
-                    LinearProgressIndicator(
-                      key: ValueKey('$prefix-progress'),
-                      value: c.progress == 0 ? null : c.progress,
-                      color: _warm,
-                      backgroundColor: const Color(0xFFF2ECDD),
+                    const SizedBox(height: 6),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(999),
+                      child: LinearProgressIndicator(
+                        key: ValueKey('$prefix-progress'),
+                        minHeight: 6,
+                        value: c.progress == 0 ? null : c.progress,
+                        color: _warm,
+                        backgroundColor: const Color(0xFFF2ECDD),
+                      ),
                     ),
-                    const SizedBox(height: 4),
-                    Text('Getting it… ${(c.progress * 100).round()}%', style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: _soft)),
+                    const SizedBox(height: 5),
+                    Text(
+                      c.transferLabel,
+                      key: ValueKey('$prefix-transfer'),
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: _soft,
+                      ),
+                    ),
                   ],
                 ],
               ),
@@ -266,7 +278,7 @@ class _OnDeviceModelCardState extends State<OnDeviceModelCard> {
       builder: (context, _) {
         final installed = _c.installed ?? false;
         final status = _c.downloading
-            ? 'Getting it… ${(_c.progress * 100).round()}%'
+            ? 'Downloading…'
             : installed
                 ? 'On this phone${_c.bytes == null ? '' : ' · ${megabytes(_c.bytes!)}'}'
                 : 'Not on this phone';
@@ -289,8 +301,27 @@ class _OnDeviceModelCardState extends State<OnDeviceModelCard> {
               const SizedBox(height: 6),
               Text(widget.sizeText, style: const TextStyle(fontSize: 12, height: 1.4, fontWeight: FontWeight.w700, color: _soft)),
               if (_c.downloading) ...[
-                const SizedBox(height: 8),
-                LinearProgressIndicator(key: ValueKey('${widget.keyPrefix}-progress'), value: _c.progress == 0 ? null : _c.progress, color: _warm, backgroundColor: const Color(0xFFF2ECDD)),
+                const SizedBox(height: 10),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(999),
+                  child: LinearProgressIndicator(
+                    key: ValueKey('${widget.keyPrefix}-progress'),
+                    minHeight: 7,
+                    value: _c.progress == 0 ? null : _c.progress,
+                    color: _warm,
+                    backgroundColor: const Color(0xFFF2ECDD),
+                  ),
+                ),
+                const SizedBox(height: 5),
+                Text(
+                  _c.transferLabel,
+                  key: ValueKey('${widget.keyPrefix}-transfer'),
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: _soft,
+                  ),
+                ),
               ],
               if (_c.message != null)
                 Padding(

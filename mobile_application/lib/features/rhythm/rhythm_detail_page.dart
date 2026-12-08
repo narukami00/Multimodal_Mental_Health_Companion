@@ -1,24 +1,18 @@
 import 'package:flutter/material.dart';
 
 import '../../core/day_key.dart';
-import '../../core/models/activity.dart';
 import '../../core/models/session_record.dart';
 import '../../core/theme/solace_palette.dart';
 import '../../core/widgets/visual_kit.dart';
 import '../../data/contracts/activity_library_repository.dart';
-import '../../data/repositories/asset_activity_library_repository.dart';
 import '../../domain/rhythm/rhythm_summary.dart';
-import '../../domain/rhythm/what_has_helped.dart';
 import '../journal/session_detail_page.dart';
 import '../profile/profile_controller.dart';
 import '../sessions/session_controller.dart';
 import '../suggestions/suggestion_controller.dart';
-import 'rhythm_card.dart';
 
-/// The full four week rhythm view.
-///
-/// Blanks are neutral and never alarm-styled. There is no target to fall short
-/// of, and the user's own usual is shown only when they ask for it.
+/// The full four-week rhythm view: check-ins, rest days, weekday pace, and an
+/// optional usual-pace reference. Quiet days stay neutral and unjudged.
 class RhythmDetailPage extends StatefulWidget {
   const RhythmDetailPage({
     required this.sessionController,
@@ -32,7 +26,7 @@ class RhythmDetailPage extends StatefulWidget {
   final ProfileController profileController;
   final SuggestionController suggestionController;
 
-  /// Supplies activity titles for the ratings list.
+  /// Kept optional for backwards compatibility with callers/tests.
   final ActivityLibraryRepository? libraryRepository;
 
   @override
@@ -40,9 +34,15 @@ class RhythmDetailPage extends StatefulWidget {
 }
 
 class _RhythmDetailPageState extends State<RhythmDetailPage> {
+  static const _checkInOrange = Color(0xFFFF9B3D);
+  static const _checkInAmber = Color(0xFFFFB83D);
+  static const _restLavenderBg = Color(0xFFECEAF8);
+  static const _restLavenderInk = Color(0xFF6B65A8);
+  static const _sage = Color(0xFF4F8A52);
+  static const _quietCell = Color(0xFFF3ECE0);
+  static const _quietDot = Color(0xFFD2C6B2);
+
   bool _showUsual = false;
-  late final Future<List<Activity>> _library =
-      (widget.libraryRepository ?? AssetActivityLibraryRepository()).load();
 
   RhythmSummary get _summary => summariseRhythm(
     sessions: widget.sessionController.sessions,
@@ -73,8 +73,8 @@ class _RhythmDetailPageState extends State<RhythmDetailPage> {
     final state = day.isRestDay
         ? 'rested'
         : day.hasSuggestionOutcome
-        ? 'something you answered'
-        : 'nothing logged';
+        ? 'tried an idea'
+        : 'quiet day';
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
@@ -136,41 +136,37 @@ class _RhythmDetailPageState extends State<RhythmDetailPage> {
                 title: 'Your rhythm',
                 subtitle: summary.isEmpty
                     ? 'A check-in or rest day starts it.'
-                    : 'The last four weeks.',
+                    : 'Last four weeks',
               ),
               Padding(
-                padding: const EdgeInsets.fromLTRB(18, 18, 18, 28),
+                padding: const EdgeInsets.fromLTRB(18, 16, 18, 32),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     if (summary.isEmpty)
                       const KitCard(
                         child: Text(
-                          'Nothing yet. A check-in or rest day starts it.',
+                          'A check-in or rest day starts your rhythm.',
                           style: TextStyle(
                             fontSize: 13.5,
                             fontWeight: FontWeight.w600,
-                            height: 1.5,
+                            height: 1.45,
                             color: kitSoft,
                           ),
                         ),
                       )
                     else
-                      _buildStats(summary),
+                      _buildOverviewStrip(summary),
                     const SizedBox(height: 14),
-                    _buildGrid(summary),
-                    const SizedBox(height: 12),
-                    const RhythmLegend(),
+                    _buildCalendarCard(summary),
                     if (!summary.isEmpty) ...[
-                      const KitLabel('WHICH DAYS YOU SHOW UP'),
-                      _buildWeekdays(summary),
+                      const SizedBox(height: 14),
+                      _buildWeekdaysCard(summary),
                     ],
-                    const SizedBox(height: 16),
-                    _buildUsual(summary),
                     const SizedBox(height: 14),
-                    _buildRestToday(restingToday),
-                    const SizedBox(height: 8),
-                    _buildWhatHasHelped(),
+                    _buildUsualCard(summary),
+                    const SizedBox(height: 16),
+                    _buildRestTodayButton(restingToday),
                   ],
                 ),
               ),
@@ -181,38 +177,37 @@ class _RhythmDetailPageState extends State<RhythmDetailPage> {
     );
   }
 
-  Widget _buildStats(RhythmSummary summary) {
+  Widget _buildOverviewStrip(RhythmSummary summary) {
     final attended = summary.days.where((d) => d.attended).length;
-    return Row(
-      children: [
-        StatTile(
-          value: '${summary.checkInCount}',
-          label: summary.checkInCount == 1 ? 'check-in' : 'check-ins',
-          color: const Color(0xFFD98A12),
-          icon: Icons.check_circle_outline_rounded,
+    return KitCard(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 16),
+      child: IntrinsicHeight(
+        child: Row(
+          children: [
+            _MetricCell(
+              value: '${summary.checkInCount}',
+              label: summary.checkInCount == 1 ? 'Check-in' : 'Check-ins',
+              dotColor: _checkInOrange,
+            ),
+            const VerticalDivider(width: 1, thickness: 1, color: kitLine),
+            _MetricCell(
+              value: '${summary.restCount}',
+              label: summary.restCount == 1 ? 'Rest day' : 'Rest days',
+              dotColor: _restLavenderInk,
+            ),
+            const VerticalDivider(width: 1, thickness: 1, color: kitLine),
+            _MetricCell(
+              value: '$attended',
+              label: 'Days shown up',
+              dotColor: _sage,
+            ),
+          ],
         ),
-        const SizedBox(width: 10),
-        StatTile(
-          value: '${summary.restCount}',
-          label: summary.restCount == 1 ? 'rest day' : 'rest days',
-          color: const Color(0xFFD9674A),
-          icon: Icons.bedtime_outlined,
-        ),
-        const SizedBox(width: 10),
-        StatTile(
-          value: '$attended',
-          label: 'days you showed up',
-          color: const Color(0xFF4F8A52),
-          icon: Icons.wb_sunny_outlined,
-        ),
-      ],
+      ),
     );
   }
 
-  Widget _buildGrid(RhythmSummary summary) {
-    // Four rows of seven, oldest first. Rows are consecutive weeks, not
-    // calendar weeks, so each row is labelled by its start date instead of a
-    // weekday header that would be misleading.
+  Widget _buildCalendarCard(RhythmSummary summary) {
     const perRow = 7;
     final rows = <List<RhythmDay>>[
       for (var start = 0; start < summary.days.length; start += perRow)
@@ -224,14 +219,24 @@ class _RhythmDetailPageState extends State<RhythmDetailPage> {
 
     return KitCard(
       key: const ValueKey('rhythm-grid'),
-      padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          const Text(
+            '4-WEEK CALENDAR',
+            style: TextStyle(
+              fontSize: 10.5,
+              fontWeight: FontWeight.w800,
+              letterSpacing: 1.2,
+              color: kitMuted,
+            ),
+          ),
+          const SizedBox(height: 12),
           if (rows.isNotEmpty)
             Row(
               children: [
-                const SizedBox(width: 58),
+                const SizedBox(width: 52),
                 for (final day in rows.first)
                   Expanded(
                     child: Center(
@@ -247,12 +252,13 @@ class _RhythmDetailPageState extends State<RhythmDetailPage> {
                   ),
               ],
             ),
+          const SizedBox(height: 6),
           for (final row in rows) ...[
-            if (row != rows.first) const SizedBox(height: 10),
+            if (row != rows.first) const SizedBox(height: 8),
             Row(
               children: [
                 SizedBox(
-                  width: 58,
+                  width: 52,
                   child: Text(
                     _shortDate(row.first.date),
                     style: const TextStyle(
@@ -269,8 +275,8 @@ class _RhythmDetailPageState extends State<RhythmDetailPage> {
                         onTap: () => _openDay(day),
                         behavior: HitTestBehavior.opaque,
                         child: Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 5),
-                          child: _DayMark(day: day),
+                          padding: const EdgeInsets.symmetric(vertical: 2),
+                          child: _DayTile(day: day),
                         ),
                       ),
                     ),
@@ -278,6 +284,22 @@ class _RhythmDetailPageState extends State<RhythmDetailPage> {
               ],
             ),
           ],
+          const SizedBox(height: 14),
+          const Divider(height: 1, thickness: 1, color: kitLine),
+          const SizedBox(height: 10),
+          const Wrap(
+            spacing: 14,
+            runSpacing: 6,
+            children: [
+              _LegendPill(color: _checkInOrange, label: 'Checked in'),
+              _LegendPill(
+                color: _restLavenderBg,
+                border: _restLavenderInk,
+                label: 'Rested',
+              ),
+              _LegendPill(color: _quietDot, label: 'Quiet'),
+            ],
+          ),
         ],
       ),
     );
@@ -301,7 +323,7 @@ class _RhythmDetailPageState extends State<RhythmDetailPage> {
   static String _shortDate(DateTime d) =>
       '${_monthNames[d.month - 1]} ${d.day}';
 
-  Widget _buildWeekdays(RhythmSummary summary) {
+  Widget _buildWeekdaysCard(RhythmSummary summary) {
     final counts = List<double>.filled(7, 0);
     for (final d in summary.days) {
       if (d.attended) counts[d.date.weekday - 1] += 1;
@@ -309,22 +331,39 @@ class _RhythmDetailPageState extends State<RhythmDetailPage> {
     final today = DateTime.now().weekday - 1;
     return KitCard(
       key: const ValueKey('rhythm-weekdays'),
-      child: MiniBars(
-        values: [for (final c in counts) c],
-        labels: const ['M', 'T', 'W', 'T', 'F', 'S', 'S'],
-        height: 70,
-        color: const Color(0xFFFFB534),
-        highlight: today,
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'WEEKDAY PACE',
+            style: TextStyle(
+              fontSize: 10.5,
+              fontWeight: FontWeight.w800,
+              letterSpacing: 1.2,
+              color: kitMuted,
+            ),
+          ),
+          const SizedBox(height: 12),
+          MiniBars(
+            values: [for (final c in counts) c],
+            labels: const ['M', 'T', 'W', 'T', 'F', 'S', 'S'],
+            height: 74,
+            color: _checkInAmber,
+            highlight: today,
+          ),
+        ],
       ),
     );
   }
 
-  Widget _buildUsual(RhythmSummary summary) {
+  Widget _buildUsualCard(RhythmSummary summary) {
     final usual = summary.usual;
 
     return KitCard(
       key: const ValueKey('rhythm-usual'),
       onTap: () => setState(() => _showUsual = !_showUsual),
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -332,7 +371,7 @@ class _RhythmDetailPageState extends State<RhythmDetailPage> {
             children: [
               const IconTile(
                 icon: Icons.insights_outlined,
-                color: Color(0xFFB57A12),
+                color: _checkInOrange,
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -341,7 +380,7 @@ class _RhythmDetailPageState extends State<RhythmDetailPage> {
                   style: const TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.w800,
-                    color: Color(0xFF96620C),
+                    color: kitInk,
                   ),
                 ),
               ),
@@ -372,16 +411,16 @@ class _RhythmDetailPageState extends State<RhythmDetailPage> {
                     value: usual.daysPerWeek.toDouble(),
                     max: 7,
                     centre: '${usual.daysPerWeek}',
-                    caption: 'days a week',
-                    size: 96,
-                    color: const Color(0xFFFFB534),
+                    caption: 'days / week',
+                    size: 92,
+                    color: _checkInOrange,
                   ),
                   const SizedBox(width: 16),
                   Expanded(
                     child: Text(
-                      'Your usual: about ${usual.daysPerWeek} days a week. Just a reference.',
+                      'Around ${usual.daysPerWeek} days a week. Just a reference.',
                       style: const TextStyle(
-                        fontSize: 12.5,
+                        fontSize: 13,
                         fontWeight: FontWeight.w600,
                         height: 1.45,
                         color: kitSoft,
@@ -396,111 +435,21 @@ class _RhythmDetailPageState extends State<RhythmDetailPage> {
     );
   }
 
-  /// The user's own ratings, laid out as history rather than advice.
-  ///
-  /// Nothing appears below the outcome threshold, the copy always attributes
-  /// the numbers to the user, and there are no verbs of effect — this is not a
-  /// recommendation and must not read like one.
-  Widget _buildWhatHasHelped() {
-    final entries = whatHasHelped(widget.suggestionController.history);
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const KitLabel('WHAT YOU RATED'),
-        if (entries.isEmpty)
-          const KitCard(
-            child: Text(
-              'Nothing to show yet. Try a couple of things first.',
-              style: TextStyle(
-                fontSize: 12.5,
-                fontWeight: FontWeight.w600,
-                height: 1.45,
-                color: kitSoft,
-              ),
-            ),
-          )
-        else
-          FutureBuilder<List<Activity>>(
-            future: _library,
-            builder: (context, snapshot) {
-              final titles = <String, String>{
-                for (final activity in snapshot.data ?? const <Activity>[])
-                  activity.id: activity.title,
-              };
-
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  for (final entry in entries)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 10),
-                      child: KitCard(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                for (var s = 1; s <= 5; s++)
-                                  Icon(
-                                    s <= entry.meanRating.round()
-                                        ? Icons.star_rounded
-                                        : Icons.star_outline_rounded,
-                                    size: 20,
-                                    color: const Color(0xFFFFB534),
-                                  ),
-                              ],
-                            ),
-                            const SizedBox(height: 8),
-                            Text(
-                              '${titles[entry.activityId] ?? 'An activity'}: '
-                              'you rated ${entry.meanRating.round()} of 5 '
-                              'as helpful.',
-                              style: const TextStyle(
-                                fontSize: 13.5,
-                                fontWeight: FontWeight.w700,
-                                height: 1.4,
-                                color: kitInk,
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              'Based on ${entry.ratedCount} '
-                              '${entry.ratedCount == 1 ? 'try' : 'tries'}. '
-                              'Your ratings only.',
-                              style: const TextStyle(
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.w600,
-                                color: Color(0xFF93887A),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                ],
-              );
-            },
-          ),
-      ],
-    );
-  }
-
-  Widget _buildRestToday(bool restingToday) {
+  Widget _buildRestTodayButton(bool restingToday) {
     return SizedBox(
       width: double.infinity,
       height: 52,
       child: OutlinedButton.icon(
         key: const ValueKey('rest-today'),
         style: OutlinedButton.styleFrom(
-          foregroundColor: const Color(0xFF96620C),
+          foregroundColor: restingToday ? _restLavenderInk : kitInk,
           backgroundColor: restingToday
-              ? const Color(0xFFFFF3DC)
-              : const Color(0xFFFFFDF6),
+              ? _restLavenderBg
+              : const Color(0xFFFFFDF8),
           side: BorderSide(
             color: restingToday
-                ? const Color(0xFFFFB534)
-                : const Color(0xFFE2D6C0),
+                ? _restLavenderInk.withValues(alpha: 0.45)
+                : const Color(0xFFE3D7C3),
           ),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(18),
@@ -520,31 +469,191 @@ class _RhythmDetailPageState extends State<RhythmDetailPage> {
   }
 }
 
-/// One day of the grid: a larger mark than the home dots, with a small glyph for what happened.
-class _DayMark extends StatelessWidget {
-  const _DayMark({required this.day});
+class _MetricCell extends StatelessWidget {
+  const _MetricCell({
+    required this.value,
+    required this.label,
+    required this.dotColor,
+  });
+
+  final String value;
+  final String label;
+  final Color dotColor;
+
+  @override
+  Widget build(BuildContext context) {
+    return Expanded(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 6),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 7,
+                  height: 7,
+                  decoration: BoxDecoration(
+                    color: dotColor,
+                    shape: BoxShape.circle,
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  value,
+                  style: const TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: -0.4,
+                    color: kitInk,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 3),
+            Text(
+              label,
+              textAlign: TextAlign.center,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w700,
+                color: kitSoft,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _DayTile extends StatelessWidget {
+  const _DayTile({required this.day});
 
   final RhythmDay day;
 
   @override
   Widget build(BuildContext context) {
-    return Stack(
-      alignment: Alignment.center,
-      children: [
-        if (day.isToday)
-          Container(
-            width: 30,
-            height: 30,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              border: Border.all(color: const Color(0xFFFF7F50), width: 1.5),
-            ),
+    final checkedIn = day.hasCheckIn;
+    final rested = day.isRestDay && !checkedIn;
+    final triedIdea = day.hasSuggestionOutcome && !checkedIn && !rested;
+
+    BoxDecoration decoration;
+    Widget child;
+
+    if (checkedIn) {
+      decoration = BoxDecoration(
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFFFFB83D), Color(0xFFFF8B3D)],
+        ),
+        borderRadius: BorderRadius.circular(10),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x30FF8B3D),
+            blurRadius: 6,
+            offset: Offset(0, 2),
           ),
-        RhythmDot(day: day, size: 20),
-        if (day.hasCheckIn)
-          const Icon(Icons.check_rounded, size: 12, color: Colors.white),
-        if (day.isRestDay && !day.hasCheckIn)
-          const Icon(Icons.bedtime_rounded, size: 11, color: Color(0xFFFFB534)),
+        ],
+      );
+      child = const Icon(Icons.check_rounded, size: 15, color: Colors.white);
+    } else if (rested) {
+      decoration = BoxDecoration(
+        color: _RhythmDetailPageState._restLavenderBg,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(
+          color: _RhythmDetailPageState._restLavenderInk.withValues(alpha: 0.3),
+        ),
+      );
+      child = const Icon(
+        Icons.bedtime_rounded,
+        size: 13,
+        color: _RhythmDetailPageState._restLavenderInk,
+      );
+    } else if (triedIdea) {
+      decoration = BoxDecoration(
+        color: const Color(0xFFFFF3DC),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: const Color(0x66FFB534)),
+      );
+      child = const Icon(
+        Icons.auto_awesome_rounded,
+        size: 12,
+        color: Color(0xFFD98A12),
+      );
+    } else {
+      decoration = BoxDecoration(
+        color: _RhythmDetailPageState._quietCell,
+        borderRadius: BorderRadius.circular(10),
+      );
+      child = Container(
+        width: 5,
+        height: 5,
+        decoration: const BoxDecoration(
+          color: _RhythmDetailPageState._quietDot,
+          shape: BoxShape.circle,
+        ),
+      );
+    }
+
+    return Container(
+      width: 30,
+      height: 30,
+      padding: day.isToday ? const EdgeInsets.all(2) : EdgeInsets.zero,
+      decoration: day.isToday
+          ? BoxDecoration(
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                color: const Color(0xFFFF7F50),
+                width: 1.6,
+              ),
+            )
+          : null,
+      child: Container(
+        alignment: Alignment.center,
+        decoration: decoration,
+        child: child,
+      ),
+    );
+  }
+}
+
+class _LegendPill extends StatelessWidget {
+  const _LegendPill({required this.color, required this.label, this.border});
+
+  final Color color;
+  final Color? border;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 10,
+          height: 10,
+          decoration: BoxDecoration(
+            color: color,
+            borderRadius: BorderRadius.circular(3.5),
+            border: border == null
+                ? null
+                : Border.all(color: border!.withValues(alpha: 0.55)),
+          ),
+        ),
+        const SizedBox(width: 5),
+        Text(
+          label,
+          style: const TextStyle(
+            fontSize: 11.5,
+            fontWeight: FontWeight.w700,
+            color: kitSoft,
+          ),
+        ),
       ],
     );
   }

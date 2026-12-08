@@ -56,15 +56,57 @@ class SolaceColors extends ThemeExtension<SolaceColors> {
     coral: Color(0xFFFF7F50),
   );
 
-  /// Evening palette: same accents, cooler neutral surfaces.
+  /// Evening palette: same brand accents, serene lavender-mist neutral surfaces.
   static const softTwilight = SolaceColors(
-    background: Color(0xFFF4F1FA),
-    surface: Color(0xFFFBFAFF),
-    ink: Color(0xFF3A3550),
-    mutedInk: Color(0xFF7A7590),
+    background: Color(0xFFECE9F7),
+    surface: Color(0xFFFAF9FF),
+    ink: Color(0xFF2B2744),
+    mutedInk: Color(0xFF6A6587),
     amber: Color(0xFFFFB534),
     coral: Color(0xFFFF7F50),
   );
+
+  bool get isTwilight => background == softTwilight.background;
+
+  /// Elevated subtle paper surface (input bars, secondary cards, detail gradients).
+  Color get subtleSurface =>
+      isTwilight ? const Color(0xFFF3F1FC) : const Color(0xFFFFFDF4);
+
+  /// Grounded panel surface (side panel footer, recessed tool trays).
+  Color get panelSurface =>
+      isTwilight ? const Color(0xFFE6E2F5) : const Color(0xFFFCF7EA);
+
+  /// Soft recessed fill for search bars, fields, and muted chips.
+  Color get chipSurface =>
+      isTwilight ? const Color(0xFFE4E0F4) : const Color(0xFFF6EFE0);
+
+  /// Hairline divider/border harmonized with the active palette.
+  Color get border =>
+      isTwilight ? const Color(0x28635A9E) : const Color(0x24B4965A);
+
+  /// Translucent top app bar tint.
+  Color get headerBar =>
+      isTwilight ? const Color(0xEBECE9F7) : const Color(0xEBFEFCE8);
+
+  /// Soft tinted banner surface (search highlight, offline/reconnecting, journal seed).
+  Color get bannerFill =>
+      isTwilight ? const Color(0xFFE8E4F8) : const Color(0xFFFFF4DC);
+
+  /// Banner hairline border.
+  Color get bannerBorder =>
+      isTwilight ? const Color(0x3D6A62B5) : const Color(0x38D98A12);
+
+  /// Banner text ink.
+  Color get bannerInk =>
+      isTwilight ? const Color(0xFF393366) : const Color(0xFF6E4B16);
+
+  /// Soft atmospheric radial glow (top-right).
+  Color get ambientGlowTop =>
+      isTwilight ? const Color(0x267C7CE0) : const Color(0x24FFB534);
+
+  /// Soft atmospheric radial glow (bottom-left).
+  Color get ambientGlowBottom =>
+      isTwilight ? const Color(0x1C9F8BE8) : const Color(0x1AFF7F50);
 
   /// Resolves the colours for a palette id.
   static SolaceColors of(SolacePaletteId id) {

@@ -98,4 +98,34 @@ class MethodChannelUsageCollector implements UsageCollectorService {
       return const {};
     }
   }
+
+  static final Map<String, Uint8List?> _iconCache = <String, Uint8List?>{};
+
+  /// Loads native Android app icons (PNG bytes) for the given display names,
+  /// caching results in memory so each icon is fetched at most once.
+  Future<Map<String, Uint8List>> appIcons(List<String> labels) async {
+    if (labels.isEmpty) return const {};
+    final missing = <String>[
+      for (final label in labels)
+        if (!_iconCache.containsKey(label)) label,
+    ];
+    if (missing.isNotEmpty) {
+      try {
+        final raw = await _channel.invokeMapMethod<String, Object?>(
+          'appIcons',
+          {'labels': missing},
+        );
+        for (final label in missing) {
+          final bytes = raw?[label];
+          _iconCache[label] = bytes is Uint8List ? bytes : null;
+        }
+      } catch (error) {
+        debugPrint('UsageCollector appIcons warning: $error');
+      }
+    }
+    return {
+      for (final label in labels)
+        if (_iconCache[label] case final bytes?) label: bytes,
+    };
+  }
 }

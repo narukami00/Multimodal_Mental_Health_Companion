@@ -46,20 +46,6 @@ final _library = _FixedLibrary([
   ),
 ]);
 
-SuggestionRecord _rated({
-  required int? rating,
-  String activityId = 'breathing-space',
-}) {
-  return SuggestionRecord(
-    id: 'seed-$activityId-$rating-${DateTime.now().microsecondsSinceEpoch}',
-    activityId: activityId,
-    shownAt: DateTime(2026, 9, 20),
-    contextTags: const [],
-    status: SuggestionStatus.completed,
-    rating: rating,
-  );
-}
-
 /// Starts the idea and says it is done, which lands on the "how do you feel now" step.
 Future<void> _didIt(WidgetTester tester) async {
   final start = find.text("I'll do it");
@@ -307,18 +293,17 @@ void main() {
     });
   });
 
-  group('What you rated', () {
-    late SuggestionController suggestionController;
-
-    setUp(() {
-      suggestionController = SuggestionController(
+  group('Rhythm detail legacy cleanup', () {
+    testWidgets('omits legacy star-rating block on RhythmDetailPage', (
+      tester,
+    ) async {
+      final suggestionController = SuggestionController(
         libraryRepository: _library,
         suggestionRepository: InMemorySuggestionRepository(),
       );
-    });
+      await suggestionController.load();
 
-    Future<void> pumpDetail(WidgetTester tester) async {
-      tester.view.physicalSize = const Size(1080, 3000);
+      tester.view.physicalSize = const Size(1080, 2400);
       tester.view.devicePixelRatio = 2.0;
       addTearDown(() {
         tester.view.resetPhysicalSize();
@@ -342,68 +327,13 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-    }
 
-    testWidgets('stays empty when the user has not rated anything', (
-      tester,
-    ) async {
-      await suggestionController.load();
-      await pumpDetail(tester);
-
-      await tester.scrollUntilVisible(
-        find.text('WHAT YOU RATED'),
-        300,
-      );
+      expect(find.text('WHAT YOU RATED'), findsNothing);
       expect(
         find.text('Nothing to show yet. Try a couple of things first.'),
-        findsOneWidget,
+        findsNothing,
       );
-    });
-
-    testWidgets('shows the user their own ratings with the sample count', (
-      tester,
-    ) async {
-      final repository = InMemorySuggestionRepository();
-      await repository.saveRecord(_rated(rating: 4));
-      await repository.saveRecord(_rated(rating: 5));
-      await repository.saveRecord(_rated(rating: 3));
-
-      suggestionController = SuggestionController(
-        libraryRepository: _library,
-        suggestionRepository: repository,
-      );
-      await suggestionController.load();
-
-      await pumpDetail(tester);
-      await tester.scrollUntilVisible(find.text('WHAT YOU RATED'), 300);
-
-      expect(
-        find.textContaining('Three quiet breaths: you rated 4 of 5 as helpful'),
-        findsOneWidget,
-      );
-      expect(
-        find.textContaining('Based on 3 tries. Your ratings only.'),
-        findsOneWidget,
-      );
-    });
-
-    testWidgets('hides thin data rather than implying a pattern', (
-      tester,
-    ) async {
-      final repository = InMemorySuggestionRepository();
-      await repository.saveRecord(_rated(rating: 5));
-      await repository.saveRecord(_rated(rating: 5));
-
-      suggestionController = SuggestionController(
-        libraryRepository: _library,
-        suggestionRepository: repository,
-      );
-      await suggestionController.load();
-
-      await pumpDetail(tester);
-      await tester.scrollUntilVisible(find.text('WHAT YOU RATED'), 300);
-
-      expect(find.textContaining('you rated'), findsNothing);
+      expect(find.byKey(const ValueKey('rhythm-grid')), findsOneWidget);
     });
   });
 }

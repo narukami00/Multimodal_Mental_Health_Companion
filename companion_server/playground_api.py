@@ -9,6 +9,7 @@ The playground keeps its own emotion-service session, "pg-<uid>", separate from 
 signed-in person. When the emotion service is off (or unavailable) or the server's camera switch is off, they answer 503 with a
 clear detail instead of pretending. Frames, numbers and words are never logged here.
 """
+import re
 import time
 from typing import Any, Dict, Optional
 
@@ -18,9 +19,13 @@ import journal_api
 from journal_api import _consent_flag
 
 MIN_FRAME_BYTES, MAX_FRAME_BYTES = 100, 2_000_000  # the same limits as the journal frames
+_DEVICE_SESSION_RE = re.compile(r"^[A-Za-z0-9_-]{1,48}$")
 
 
-def _session_id(uid: str) -> str:
+def _session_id(uid: str, request: Optional[Request] = None) -> str:
+    raw = request.headers.get("X-Solace-Device-Session", "").strip() if request is not None else ""
+    if raw and _DEVICE_SESSION_RE.match(raw):
+        return f"pg-{uid}-{raw}"
     return f"pg-{uid}"
 
 
@@ -45,7 +50,7 @@ def build_router(emotion: Any, *, identify=None) -> APIRouter:
         jpeg = await request.body()
         if not MIN_FRAME_BYTES <= len(jpeg) <= MAX_FRAME_BYTES:
             return {"face_now": None, "accepted": False}
-        res: Optional[Dict[str, Any]] = await emotion.frame(_session_id(identity.uid), time.monotonic(), jpeg)
+        res: Optional[Dict[str, Any]] = await emotion.frame(_session_id(identity.uid, request), time.monotonic(), jpeg)
         return {"face_now": (res or {}).get("face_now"), "accepted": bool(res and res.get("accepted"))}
 
     @router.post("/reset")
@@ -53,7 +58,7 @@ def build_router(emotion: Any, *, identify=None) -> APIRouter:
         identity = await identify(request)
         if not emotion.usable:
             raise HTTPException(503, "emotion analysis is off or unavailable")
-        await emotion.reset(_session_id(identity.uid))
+        await emotion.reset(_session_id(identity.uid, request))
         return {"ok": True}
 
     return router

@@ -174,7 +174,7 @@ List<_MonthGroup> _groupByMonth(List<MemoryMoment> list) {
   return groups;
 }
 
-/// A plain account of what Sol does with moments, because it is otherwise a mystery.
+/// Quick link to manage kept moments without cluttering the timeline with explanatory copy.
 class _HowSolUsesThese extends StatelessWidget {
   const _HowSolUsesThese({this.onManage});
 
@@ -182,43 +182,30 @@ class _HowSolUsesThese extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (onManage == null) return const SizedBox.shrink();
     final palette = SolaceColors.from(context);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 4),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Only you see this list. With your OK, Sol may mention a kept moment '
-            'when it fits, never unprompted.',
-            key: const ValueKey('moments-how'),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: TextButton(
+          key: const ValueKey('manage-moments'),
+          onPressed: onManage,
+          style: TextButton.styleFrom(
+            foregroundColor: palette.ink,
+            padding: EdgeInsets.zero,
+            minimumSize: const Size(0, 48),
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          ),
+          child: const Text(
+            'Manage what Sol remembers',
             style: TextStyle(
               fontSize: 13,
-              height: 1.5,
-              fontWeight: FontWeight.w600,
-              color: palette.mutedInk,
+              fontWeight: FontWeight.w800,
+              decoration: TextDecoration.underline,
             ),
           ),
-          if (onManage != null)
-            TextButton(
-              key: const ValueKey('manage-moments'),
-              onPressed: onManage,
-              style: TextButton.styleFrom(
-                foregroundColor: palette.ink,
-                padding: EdgeInsets.zero,
-                minimumSize: const Size(0, 48),
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              ),
-              child: const Text(
-                'Manage what Sol remembers',
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w800,
-                  decoration: TextDecoration.underline,
-                ),
-              ),
-            ),
-        ],
+        ),
       ),
     );
   }

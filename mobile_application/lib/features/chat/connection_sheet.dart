@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../core/constants/companion_server_config.dart';
+import '../../core/theme/solace_palette.dart';
 import '../../core/widgets/visual_kit.dart';
 import '../../services/companion_auth.dart';
 import '../../services/companion_websocket_service.dart';
@@ -363,7 +364,10 @@ class _ConnectionSheetViewState extends State<ConnectionSheetView> {
                 child: Container(
                   width: 38,
                   height: 4.5,
-                  decoration: BoxDecoration(color: const Color(0xFFE2D6C0), borderRadius: BorderRadius.circular(99)),
+                  decoration: BoxDecoration(
+                    color: SolaceColors.from(context).border,
+                    borderRadius: BorderRadius.circular(99),
+                  ),
                 ),
               ),
               const SizedBox(height: 16),
@@ -419,7 +423,7 @@ class _ConnectionSheetViewState extends State<ConnectionSheetView> {
     labelText: label,
     hintText: hint,
     filled: true,
-    fillColor: const Color(0xFFF9F5EC),
+    fillColor: SolaceColors.from(context).chipSurface,
     border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
     focusedBorder: OutlineInputBorder(
       borderRadius: BorderRadius.circular(14),

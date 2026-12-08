@@ -59,45 +59,6 @@ class _AboutScaffold extends StatelessWidget {
   }
 }
 
-/// The small banner that says a page is not finished.
-class _DraftBanner extends StatelessWidget {
-  const _DraftBanner(this.what);
-
-  final String what;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(top: 14),
-      child: KitCard(
-        color: const Color(0xFFFFF6E4),
-        padding: const EdgeInsets.all(12),
-        child: Row(
-          children: [
-            const IconTile(
-              icon: Icons.edit_note_rounded,
-              color: kitAmber,
-              size: 34,
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(
-                'Draft. $what Not reviewed, not legal text.',
-                style: const TextStyle(
-                  fontSize: 12.5,
-                  height: 1.4,
-                  fontWeight: FontWeight.w700,
-                  color: Color(0xFF8A6A20),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 /// An icon tile with one short line, optionally with a bold lead word.
 class _Line extends StatelessWidget {
   const _Line(this.icon, this.color, this.text, {this.lead});
@@ -302,50 +263,41 @@ class _Developer extends StatelessWidget {
 class AboutSolacePage extends StatelessWidget {
   const AboutSolacePage({super.key});
 
-  /// Shown as the trailing value on the settings row. There is no build-info
-  /// package in the dependency list, so this is a constant rather than a value
-  /// read from the bundle, and it has to be kept in step with pubspec.yaml by
-  /// hand. Noted here because that is the kind of thing that silently rots.
-  static const version = '0.1.0';
+  /// Shown as the trailing value on the settings row. Keep in step with pubspec.yaml.
+  static const version = '0.1.1';
 
   @override
   Widget build(BuildContext context) {
     return _AboutScaffold(
       scene: HeroScene.about,
       title: 'About Solace',
-      subtitle: 'A quiet place to notice how you are.',
+      subtitle: 'A quiet reflection space on your phone.',
       children: [
         const KitLabel('WHAT IT DOES'),
         const _Stack([
           _Line(
             Icons.edit_note_rounded,
             kitAmber,
-            'Quick check-ins and a journal.',
+            'Text, voice, and video check-ins with rough mood readings.',
             lead: 'Reflect',
-          ),
-          _Line(
-            Icons.spa_outlined,
-            _green,
-            'Small things to try, from a reviewed set.',
-            lead: 'Try',
           ),
           _Line(
             Icons.chat_bubble_outline_rounded,
             _blue,
-            'Talk with Sol, by text, voice or a call.',
+            'Chat or call Sol, or start a chat from any journal entry.',
             lead: 'Talk',
           ),
           _Line(
-            Icons.graphic_eq_rounded,
-            kitCoral,
-            'Rough mood readings from voice, text or camera, if you allow.',
-            lead: 'Notice',
+            Icons.insights_rounded,
+            _green,
+            'Mood trends, phone rhythm, goals, and a 2-page therapist PDF.',
+            lead: 'Insights',
           ),
           _Line(
-            Icons.park_outlined,
-            _green,
-            'A forest that grows with your check-ins.',
-            lead: 'Grow',
+            Icons.spa_outlined,
+            kitCoral,
+            'Guided ideas matched to what lifts you, plus a growing forest.',
+            lead: 'Try & grow',
           ),
         ]),
         const KitLabel('WHAT IT IS NOT'),
@@ -364,21 +316,20 @@ class AboutSolacePage extends StatelessWidget {
           _Line(
             Icons.phone_android_rounded,
             _green,
-            'Works without an account. Email or Google sign-in is optional.',
-            lead: 'On this phone',
+            'Journals, insights, forest, and backups stay encrypted on this phone.',
+            lead: 'Local by default',
           ),
           _Line(
             Icons.cloud_queue_rounded,
             _blue,
-            'Chats with Sol go to your companion service. More about you '
-            'only if you switch it on.',
-            lead: 'Sent to answer you',
+            'An account is only needed for companion server features (Sol chat, calls, server emotion readings, and model downloads).',
+            lead: 'Companion server',
           ),
           _Line(
             Icons.delete_outline_rounded,
             kitCoral,
-            'Delete any entry, or erase everything.',
-            lead: 'Yours to remove',
+            'Export a full backup or erase everything on this phone anytime.',
+            lead: 'Yours to move or erase',
           ),
         ]),
         const KitLabel('MADE BY'),
@@ -439,19 +390,9 @@ class AboutSolacePage extends StatelessWidget {
             ],
           ),
         ),
-        const SizedBox(height: 16),
-        const Text(
-          'Local-first and private',
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            fontSize: 11.5,
-            fontWeight: FontWeight.w700,
-            color: kitMuted,
-          ),
-        ),
-        const SizedBox(height: 4),
+        const SizedBox(height: 14),
         const SelectableText(
-          'Open source (MIT): github.com/narukami00/Multimodal_Mental_Health_Companion',
+          'Open source (MIT) · github.com/narukami00/Multimodal_Mental_Health_Companion',
           textAlign: TextAlign.center,
           style: TextStyle(
             fontSize: 11,
@@ -464,10 +405,7 @@ class AboutSolacePage extends StatelessWidget {
   }
 }
 
-/// Terms and privacy.
-///
-/// **Draft.** The structure is final enough to be written into, the words are
-/// not. Nothing here should be relied on.
+/// Terms and privacy — concise, accurate summary of data boundaries in v0.1.1.
 class TermsAndPrivacyPage extends StatelessWidget {
   const TermsAndPrivacyPage({super.key});
 
@@ -476,48 +414,48 @@ class TermsAndPrivacyPage extends StatelessWidget {
     return _AboutScaffold(
       scene: HeroScene.terms,
       title: 'Terms & privacy',
-      subtitle: 'What is kept, where it goes, what you control.',
+      subtitle: 'What stays on your phone, what reaches the server, and your controls.',
       children: [
-        const _DraftBanner('Describes today\'s app. Final terms come later.'),
         const KitLabel('STAYS ON THIS PHONE'),
         const _Grid([
-          _GridTile(Icons.edit_note_rounded, kitAmber, 'Check-ins and journal'),
-          _GridTile(Icons.forum_outlined, _blue, 'Chats and short notes'),
+          _GridTile(Icons.edit_note_rounded, kitAmber, 'Check-ins & journals'),
+          _GridTile(Icons.forum_outlined, _blue, 'Chats & short notes'),
           _GridTile(
             Icons.bookmark_border_rounded,
             kitCoral,
-            'Moments you kept',
+            'Kept moments & facts',
           ),
-          _GridTile(Icons.thumbs_up_down_outlined, _green, 'Answers to ideas'),
-          _GridTile(Icons.settings_outlined, kitMuted, 'Settings, sleep hours'),
-          _GridTile(Icons.contacts_outlined, kitAmber, 'Emergency contacts'),
+          _GridTile(
+            Icons.phone_android_rounded,
+            _green,
+            'Phone rhythm & top apps',
+          ),
+          _GridTile(
+            Icons.picture_as_pdf_outlined,
+            kitAmber,
+            'Therapist summary PDF',
+          ),
+          _GridTile(Icons.contacts_outlined, _blue, 'Contacts & settings'),
         ]),
-        const Padding(
-          padding: EdgeInsets.fromLTRB(4, 8, 4, 0),
-          child: Text(
-            'Phone patterns on: daily screen time, activity, estimated night '
-            'and app kinds. App names only if you choose.',
-            style: TextStyle(
-              fontSize: 11.5,
-              height: 1.4,
-              fontWeight: FontWeight.w600,
-              color: kitMuted,
-            ),
-          ),
-        ),
-        const KitLabel('GOES TO THE COMPANION SERVICE'),
+        const KitLabel('GOES TO THE COMPANION SERVER'),
         const _Stack([
+          _Line(
+            Icons.badge_outlined,
+            _blue,
+            'Firebase sign-in verifies access to server features. History is never synced or uploaded.',
+            lead: 'Account token',
+          ),
           _Line(
             Icons.chat_bubble_outline_rounded,
             _blue,
-            'Messages and voice you send, so Sol can answer.',
-            lead: 'To be answered',
+            'Chat messages, calls, and voice/video journals sent for replies or mood readings.',
+            lead: 'Active requests',
           ),
           _Line(
-            Icons.summarize_outlined,
-            _blue,
-            'Long chats: older messages go once more to write a short note.',
-            lead: 'To summarise',
+            Icons.videocam_outlined,
+            kitCoral,
+            'Camera and mic run only while active. Live frames are never stored as images or video.',
+            lead: 'Live capture only',
           ),
         ]),
         const KitLabel('ONLY IF YOU SWITCH IT ON'),
@@ -525,14 +463,20 @@ class TermsAndPrivacyPage extends StatelessWidget {
           _Line(
             Icons.notes_rounded,
             _green,
-            'A short note on your preferences.',
-            lead: 'Your note',
+            'Your short style note and learned details.',
+            lead: 'Profile context',
           ),
           _Line(
             Icons.favorite_border_rounded,
             _green,
-            'Your latest kept moments, shown word for word in What Sol remembers.',
+            'Kept moments relevant to the current chat.',
             lead: 'Kept moments',
+          ),
+          _Line(
+            Icons.query_stats_rounded,
+            kitAmber,
+            'Occasional screen-time goal or sleep estimate hints for Sol (off by default).',
+            lead: 'Usage hints for Sol',
           ),
         ]),
         const KitLabel('NEVER COLLECTED'),
@@ -540,70 +484,59 @@ class TermsAndPrivacyPage extends StatelessWidget {
           _GridTile(
             Icons.apps_outage_rounded,
             kitCoral,
-            'Other apps, messages',
+            'Message or app contents',
           ),
-          _GridTile(Icons.location_off_outlined, kitCoral, 'Where you are'),
+          _GridTile(Icons.location_off_outlined, kitCoral, 'Location data'),
           _GridTile(
             Icons.contact_phone_outlined,
             kitCoral,
             'Your contact list',
           ),
-          _GridTile(Icons.groups_outlined, kitCoral, 'Comparisons with others'),
-        ]),
-        const Padding(
-          padding: EdgeInsets.fromLTRB(4, 8, 4, 0),
-          child: Text(
-            'The microphone and camera run only when you start a voice or '
-            'video check-in, send a voice message, or make a call.',
-            style: TextStyle(
-              fontSize: 11.5,
-              height: 1.4,
-              fontWeight: FontWeight.w600,
-              color: kitMuted,
-            ),
+          _GridTile(
+            Icons.ads_click_outlined,
+            kitCoral,
+            'Ad IDs & analytics',
           ),
-        ),
+        ]),
         const KitLabel('YOUR CONTROLS'),
         const _Stack([
           _Line(
-            Icons.delete_outline_rounded,
-            kitCoral,
-            'Delete a journal entry or a conversation.',
-          ),
-          _Line(
-            Icons.auto_delete_outlined,
-            kitCoral,
-            'Forget any moment or note, or delete stored phone patterns.',
-          ),
-          _Line(
             Icons.toggle_off_outlined,
             kitAmber,
-            'Turn off any optional item. Everything Solace keeps lists where '
-            'to manage it.',
+            'Toggle any consent, phone patterns, or usage hints anytime.',
+          ),
+          _Line(
+            Icons.ios_share_rounded,
+            _green,
+            'Export a full local backup or a 2-page therapist summary PDF.',
+          ),
+          _Line(
+            Icons.delete_outline_rounded,
+            kitCoral,
+            'Delete individual entries, clear phone patterns, or erase everything.',
           ),
         ]),
-        const KitLabel('STILL TO WRITE'),
-        const KitCard(
-          child: Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              StatusPill('Children', color: kitMuted),
-              StatusPill('Changes', color: kitMuted),
-              StatusPill('Contact', color: kitMuted),
-            ],
+        const KitLabel('USE & LICENSE'),
+        const _Stack([
+          _Line(
+            Icons.health_and_safety_outlined,
+            kitCoral,
+            'Solace is a personal reflection tool, not medical care or a crisis service.',
+            lead: 'Not clinical care',
           ),
-        ),
+          _Line(
+            Icons.code_rounded,
+            _blue,
+            'Open source under the MIT license · github.com/narukami00/Multimodal_Mental_Health_Companion.',
+            lead: 'Source & contact',
+          ),
+        ]),
       ],
     );
   }
 }
 
-/// Frequently asked questions.
-///
-/// **Draft.** Written against what the app does today, so it is not empty, but
-/// it is not the final set and the questions have not been chosen from anything
-/// real — there is no support inbox to draw them from yet.
+/// Frequently asked questions — accurate to v0.1.1.
 class FaqPage extends StatelessWidget {
   const FaqPage({super.key});
 
@@ -620,110 +553,106 @@ class FaqPage extends StatelessWidget {
           question: 'Is Solace a replacement for therapy?',
           answer:
               'No. It is a reflection tool and cannot diagnose or treat. '
-              'In crisis, use the support page.',
+              'In a crisis, use the crisis support page.',
+        ),
+        _Faq(
+          icon: Icons.badge_outlined,
+          color: _blue,
+          question: 'Why do I need an account?',
+          answer:
+              'Only to access companion server features: Sol chat, voice/video calls, '
+              'server emotion readings, Face Playground, and model downloads. '
+              'Check-ins, journals, insights, phone patterns, forest, and PDF export work without signing in.',
         ),
         _Faq(
           icon: Icons.phone_android_rounded,
           color: _green,
-          question: 'Where are my reflections stored?',
+          question: 'Where is my data stored?',
           answer:
-              'On this device. An optional account identifies you to online '
-              'features; signing in does not upload or restore history. Chats '
-              'with Sol go to the companion server to be answered.',
+              'Encrypted on this phone. Signing in does not upload or sync your history. '
+              'Only active requests to Sol or the emotion server leave your device.',
         ),
         _Faq(
           icon: Icons.dns_outlined,
           color: _blue,
           question: 'What is the companion server?',
           answer:
-              'Runs Sol\'s chats, voice calls and emotion readings. Can be your '
-              'own computer. Without it, check-ins, journals, suggestions and '
-              'the forest still work.',
+              'The backend that runs Sol\'s replies, voice calls, and server emotion models. '
+              'You can connect to a hosted server or your own computer via QR code or URL.',
+        ),
+        _Faq(
+          icon: Icons.picture_as_pdf_outlined,
+          color: kitAmber,
+          question: 'What is the therapist summary PDF?',
+          answer:
+              'A 2-page visual report built on your phone: mood trajectory, recurring themes, '
+              'helpful activities, screen time, sleep estimates, and goals. '
+              'Journal quotes and top app names are off by default.',
+        ),
+        _Faq(
+          icon: Icons.query_stats_rounded,
+          color: _green,
+          question: 'Does Sol see my phone usage or most-used apps?',
+          answer:
+              'No by default. Most-used apps stay local on your phone. '
+              'Sol only receives brief, occasional hints about missed screen-time goals or sleep estimates '
+              'if you separately turn on "Usage hints for Sol".',
         ),
         _Faq(
           icon: Icons.graphic_eq_rounded,
           color: kitCoral,
           question: 'How accurate are the emotion readings?',
           answer:
-              'Rough estimates, not facts. Better on clear speech, less sure in '
-              'everyday talk, so the app stays quiet when unsure. Sol uses them '
-              'only as soft hints. Correct any reading, or turn readings off in '
-              'What Sol remembers.',
+              'They are rough estimates, not clinical labels. Sol treats them as soft hints '
+              'and stays quiet when unsure. You can edit any entry\'s mood or turn readings off.',
         ),
         _Faq(
           icon: Icons.videocam_off_outlined,
           color: _blue,
           question: 'Does the camera record me?',
           answer:
-              'No. If you allow it, live frames are read in memory and never '
-              'saved as pictures or video. Turn it off in What Sol remembers.',
+              'No. Live frames are read in memory and never saved as photos or video. '
+              'Download on-device camera models in Permissions & privacy to keep face reading on your phone.',
         ),
         _Faq(
           icon: Icons.bookmark_border_rounded,
           color: kitAmber,
-          question: 'What are moments?',
+          question: 'What are moments and journal chats?',
           answer:
-              'Good things you mentioned. Sol asks before keeping one; nothing '
-              'is saved unless you say yes. Delete any moment. Never about '
-              'health, loss or money.',
+              'Moments are positive notes Sol asks before keeping; nothing is saved without your yes. '
+              'You can also start a chat with Sol directly from any journal entry.',
         ),
         _Faq(
           icon: Icons.park_outlined,
           color: _green,
           question: 'How does the forest grow?',
           answer:
-              'Check-ins water it; voice or video journals water it more. Days '
-              'away never shrink it, and deleting an entry takes no growth back.',
-        ),
-        _Faq(
-          icon: Icons.lightbulb_outline_rounded,
-          color: kitAmber,
-          question: 'Why am I seeing this suggestion?',
-          answer:
-              'First two weeks: a varied tour, nudged by your check answers. '
-              'After that, ideas follow what has helped. How Solace decides '
-              'explains why, and lists what is withheld.',
-        ),
-        _Faq(
-          icon: Icons.replay_rounded,
-          color: kitCoral,
-          question: 'I said I did not want something. Why is it still here?',
-          answer:
-              '"Not now" is remembered for a while, then the idea may return. '
-              'For good, add it to Never suggest in preferences.',
-        ),
-        _Faq(
-          icon: Icons.notifications_paused_outlined,
-          color: _blue,
-          question: 'Why did my reminder stop?',
-          answer:
-              'After two weeks unopened, the daily reminder goes quiet on its '
-              'own. Turn it back on in reminder settings.',
+              'Check-ins water it, and voice or video journals water it more. '
+              'Missed days never shrink it, and deleting an entry never removes growth.',
         ),
         _Faq(
           icon: Icons.wifi_off_rounded,
           color: _blue,
           question: 'Does Solace work offline?',
           answer:
-              'Check-ins and written journals work offline. Voice and video '
-              'journals too, once offline models are downloaded (Permissions & '
-              'privacy); they wait on your phone for the companion server. '
-              'Live chat needs a connection.',
+              'Check-ins, written journals, insights, phone patterns, forest, and PDF export work offline. '
+              'Voice and video journals transcribe offline once on-device models are downloaded. '
+              'Live chat and calls require a server connection.',
         ),
         _Faq(
           icon: Icons.ios_share_rounded,
           color: _green,
-          question: 'Can I take my data somewhere else, or delete it all?',
+          question: 'Can I move or delete all my data?',
           answer:
-              'Yes. Export a journal or a full backup for a new phone. Erase '
-              'everything removes it all from this phone.',
+              'Yes. In Permissions & privacy or Everything Solace keeps, save a full backup file '
+              'to move to another phone, or erase everything on this device.',
         ),
         _Faq(
           icon: Icons.code_rounded,
           color: kitMuted,
-          question: 'Is the code available?',
+          question: 'Is Solace open source?',
           answer:
-              'Yes. Solace is open source under the MIT licence, at '
+              'Yes, under the MIT license at '
               'github.com/narukami00/Multimodal_Mental_Health_Companion.',
         ),
       ],

@@ -13,6 +13,7 @@ import '../../core/models/reading_timeline.dart';
 import '../../core/models/safety_assessment.dart';
 import '../../core/models/session_input.dart';
 import '../../core/models/session_record.dart';
+import '../../core/theme/solace_palette.dart';
 import '../../core/widgets/page_back_button.dart';
 import '../../services/journal_analysis_client.dart';
 import '../../services/face_reader.dart';
@@ -545,9 +546,10 @@ class _JournalCapturePageState extends State<JournalCapturePage> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = SolaceColors.from(context);
     final title = _video ? 'Video journal' : 'Voice journal';
     return Scaffold(
-      backgroundColor: const Color(0xFFFEFCE8),
+      backgroundColor: colors.background,
       body: JournalBackdrop(
         tint: _video ? JournalTint.video : JournalTint.voice,
         child: SafeArea(

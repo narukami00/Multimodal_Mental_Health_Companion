@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/models/consent.dart';
 import '../../core/models/face_now.dart';
+import '../../core/theme/solace_palette.dart';
 import '../../core/widgets/page_back_button.dart';
 import '../../services/journal_analysis_client.dart';
 import '../../services/platform_frame_source.dart';
@@ -340,22 +341,30 @@ class _FacePlaygroundPageState extends State<FacePlaygroundPage>
 
   @override
   Widget build(BuildContext context) {
+    final colors = SolaceColors.from(context);
     final stageTheme = _EmotionStageTheme.fromFace(_face);
+    final baseTint = stageTheme.keyName == 'idle'
+        ? colors.background
+        : Color.lerp(
+            colors.background,
+            stageTheme.pageTint,
+            colors.isTwilight ? 0.55 : 1.0,
+          )!;
     return Scaffold(
-      backgroundColor: stageTheme.pageTint,
+      backgroundColor: baseTint,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
         scrolledUnderElevation: 0,
-        foregroundColor: _ink,
+        foregroundColor: colors.ink,
         leadingWidth: 60,
         leading: const Padding(
           padding: EdgeInsets.only(left: 16),
           child: PageBackButton(),
         ),
-        title: const Text(
+        title: Text(
           'Face playground',
-          style: TextStyle(fontWeight: FontWeight.w800, color: _ink),
+          style: TextStyle(fontWeight: FontWeight.w800, color: colors.ink),
         ),
         actions: [
           if (_consented && _running)
@@ -411,8 +420,8 @@ class _FacePlaygroundPageState extends State<FacePlaygroundPage>
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
             colors: [
-              stageTheme.pageTint,
-              Color.lerp(stageTheme.pageTint, stageTheme.glow, 0.10)!,
+              baseTint,
+              Color.lerp(baseTint, stageTheme.glow, 0.10)!,
             ],
           ),
         ),
@@ -421,12 +430,12 @@ class _FacePlaygroundPageState extends State<FacePlaygroundPage>
           child: ListView(
             padding: const EdgeInsets.fromLTRB(18, 2, 18, 28),
             children: [
-              const Text(
+              Text(
                 'Make a silly face and see how it reads.',
                 style: TextStyle(
                   fontSize: 14.5,
                   fontWeight: FontWeight.w700,
-                  color: _soft,
+                  color: colors.mutedInk,
                 ),
               ),
               const SizedBox(height: 14),

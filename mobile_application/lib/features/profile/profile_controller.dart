@@ -210,6 +210,15 @@ class ProfileController extends ChangeNotifier {
     await _persist();
   }
 
+  /// Saves a user-typed local emergency number for users outside Bangladesh (`ZZ`).
+  Future<void> setCustomEmergencyNumber(String? number) async {
+    final trimmed = number?.trim() ?? '';
+    _profile = trimmed.isEmpty
+        ? _profile.copyWith(clearCustomEmergencyNumber: true)
+        : _profile.copyWith(customEmergencyNumber: trimmed);
+    await _persist();
+  }
+
   /// Records that the user chose not to give sleep hours. That is an answer,
   /// not a gap, so the setup meter counts it as done.
   Future<void> skipSleepHours() async {

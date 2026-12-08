@@ -209,9 +209,12 @@ class CompanionWebSocketService {
 
   bool _isDisposed = false;
   bool _manualDisconnect = false;
-  bool _wasConnected = false;
+  bool _autoReconnectEnabled = false;
   String? _lastErrorMessage;
   String? get lastErrorMessage => _lastErrorMessage;
+  bool get isManualDisconnect => _manualDisconnect;
+  bool get isAuthBlocked => _authBlocked;
+  bool get isAutoReconnecting => _reconnectTimer?.isActive ?? false;
 
   int _connectSequence = 0;
   int _reconnectAttempts = 0;
@@ -453,8 +456,8 @@ class CompanionWebSocketService {
     if (threadId != null) _threadId = threadId;
 
     _manualDisconnect = false;
+    _autoReconnectEnabled = true;
     _authBlocked = false;
-    _wasConnected = false;
     _lastErrorMessage = null;
     _threadId ??= 'thread_main';
 
@@ -506,9 +509,15 @@ class CompanionWebSocketService {
     }
 
     if (seq != _connectSequence || _isDisposed) return;
-    _wasConnected = false;
     _updateStatus(CompanionConnectionStatus.error);
     await _cleanUpConnection(resetManual: false);
+    if (!_manualDisconnect &&
+        !_authBlocked &&
+        !_isDisposed &&
+        _autoReconnectEnabled &&
+        !CompanionServerConfig.isTestEnvironment) {
+      _scheduleReconnect(keepErrorStatus: true);
+    }
   }
 
   Future<bool> _attemptSingleConnect({
@@ -650,7 +659,6 @@ class CompanionWebSocketService {
         _lastErrorMessage = e.detail;
         if (e.isTerminal) {
           _authBlocked = true;
-          _wasConnected = false;
           _sessionId = null;
           _sessionOwner = null;
           _sessionExpiry = null;
@@ -658,7 +666,6 @@ class CompanionWebSocketService {
       } else if (e is CompanionSignInRequired) {
         _lastErrorMessage = e.toString();
         _authBlocked = true;
-        _wasConnected = false;
       } else if (e is CompanionSecureConnectionRequired) {
         _lastErrorMessage = e.toString();
         _authBlocked = true;
@@ -1256,7 +1263,6 @@ class CompanionWebSocketService {
       switch (type) {
         case 'session_ready':
         case 'session.ready':
-          _wasConnected = true;
           _lastErrorMessage = null;
           _updateStatus(CompanionConnectionStatus.connected);
           _startHeartbeat();
@@ -1458,20 +1464,30 @@ class CompanionWebSocketService {
     }
   }
 
-  void _scheduleReconnect() {
-    if (_manualDisconnect || _authBlocked || _isDisposed || !_wasConnected) return;
-    _updateStatus(CompanionConnectionStatus.connecting);
+  void _scheduleReconnect({bool keepErrorStatus = false}) {
+    if (_manualDisconnect ||
+        _authBlocked ||
+        _isDisposed ||
+        !_autoReconnectEnabled) {
+      return;
+    }
+    if (!keepErrorStatus) {
+      _updateStatus(CompanionConnectionStatus.connecting);
+    }
     _heartbeatTimer?.cancel();
     _reconnectTimer?.cancel();
 
     _reconnectAttempts++;
-    final delaySec = (_reconnectAttempts * 2).clamp(1, _maxReconnectDelaySec);
+    final delaySec = (_reconnectAttempts * 2).clamp(2, _maxReconnectDelaySec);
     debugPrint(
       '[CompanionWS] Reconnecting in $delaySec s (attempt $_reconnectAttempts)...',
     );
 
     _reconnectTimer = Timer(Duration(seconds: delaySec), () {
-      if (!_isDisposed && !_manualDisconnect && _wasConnected) {
+      if (!_isDisposed &&
+          !_manualDisconnect &&
+          !_authBlocked &&
+          _autoReconnectEnabled) {
         connect();
       }
     });
@@ -1481,7 +1497,8 @@ class CompanionWebSocketService {
   Future<void> disconnect() async {
     _connectSequence++;
     _manualDisconnect = true;
-    _wasConnected = false;
+    _autoReconnectEnabled = false;
+    _reconnectAttempts = 0;
     _lastErrorMessage = null;
     _reconnectTimer?.cancel();
     _heartbeatTimer?.cancel();
@@ -1529,7 +1546,7 @@ class CompanionWebSocketService {
     _isDisposed = true;
     if (identical(_live, this)) _live = null;
     _manualDisconnect = true;
-    _wasConnected = false;
+    _autoReconnectEnabled = false;
     _connectSequence++;
     _heartbeatTimer?.cancel();
     _reconnectTimer?.cancel();

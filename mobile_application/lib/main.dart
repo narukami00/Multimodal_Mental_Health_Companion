@@ -51,6 +51,7 @@ import 'features/footprint/in_app_feature_recorder.dart';
 import 'features/footprint/break_prompt_controller.dart';
 import 'features/footprint/life_pulse_controller.dart';
 import 'features/footprint/phone_patterns_controller.dart';
+import 'features/footprint/sol_usage_hint_controller.dart';
 import 'features/footprint/usage_collection_runner.dart';
 import 'features/footprint/usage_recorder.dart';
 import 'features/onboarding/onboarding_gate.dart';
@@ -87,8 +88,14 @@ Future<void> main() async {
     emotionConsentGranted: () => emotionConsent?.isGranted(ConsentKey.emotionEstimate) ?? false,
     faceConsentGranted: () => emotionConsent?.isGranted(ConsentKey.faceFeatures) ?? false,
   );
-  PhoneSpeech.store = SttModelStore(serverBase: journalClient.serverBase);
-  PhoneFace.store = FaceModelStore(serverBase: journalClient.serverBase);
+  PhoneSpeech.store = SttModelStore(
+    serverBase: journalClient.serverBase,
+    directFiles: SttModelStore.officialDirectFiles,
+  );
+  PhoneFace.store = FaceModelStore(
+    serverBase: journalClient.serverBase,
+    directFiles: FaceModelStore.officialDirectFiles,
+  );
   PhoneFace.choice = FaceReadingChoice(preferences: preferences);
   // Typed entries are read by the companion server's real emotion model (only with the person's consent;
   // never an invented answer). The consent controller is created further down.
@@ -358,6 +365,14 @@ Future<void> main() async {
     );
   };
 
+  final solUsageHints = SolUsageHintController(
+    preferences: preferences,
+    phonePatterns: phonePatterns,
+    profileController: profileController,
+    goalsController: goalsController,
+  );
+  await solUsageHints.refresh();
+
   final memory = CompanionMemoryContext(
     consent: consentController,
     profile: profileController,
@@ -375,6 +390,7 @@ Future<void> main() async {
       suggestions: suggestionController.history,
       latestPulse: lifePulse.latestFreshSignal,
     ),
+    usageHint: solUsageHints.hintForSession,
   );
 
   // Every connection to the companion carries exactly what the person agreed to

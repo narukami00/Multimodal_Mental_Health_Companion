@@ -1,7 +1,7 @@
 name: solace_mobile
 description: "A new Flutter project."
 publish_to: 'none'
-version: 0.2.0+2
+version: 0.1.1+3
 
 environment:
   sdk: ^3.8.1

@@ -14,6 +14,7 @@ import '../../core/models/consent.dart';
 import '../../core/models/emotion_result.dart';
 import '../../core/models/face_now.dart';
 import '../../core/models/safety_assessment.dart';
+import '../../core/theme/solace_palette.dart';
 import '../../services/app_permission_service.dart';
 import '../../services/audio_processor.dart';
 import '../../services/companion_websocket_service.dart';
@@ -1076,78 +1077,94 @@ class _CallPageState extends State<CallPage> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
+    final colors = SolaceColors.from(context);
     return Scaffold(
-      backgroundColor: const Color(0xFFFEFCE8),
+      backgroundColor: colors.background,
       body: ClipRect(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 392),
-            child: Stack(
-              clipBehavior: Clip.hardEdge,
-              children: [
-                const Positioned.fill(
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: RadialGradient(
-                        center: Alignment.topCenter,
-                        radius: 1.45,
-                        stops: [0, 0.42, 0.72, 1],
-                        colors: [
-                          Color(0xFFFFF7DE),
-                          Color(0xFFFEFCE8),
-                          Color(0xFFFDF6E4),
-                          Color(0xFFFBF1DC),
-                        ],
-                      ),
-                    ),
+        child: Stack(
+          clipBehavior: Clip.hardEdge,
+          children: [
+            Positioned.fill(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: RadialGradient(
+                    center: Alignment.topCenter,
+                    radius: 1.45,
+                    stops: const [0, 0.42, 0.72, 1],
+                    colors: colors.isTwilight
+                        ? const [
+                            Color(0xFFF3F0FC),
+                            Color(0xFFECE9F7),
+                            Color(0xFFE7E2F5),
+                            Color(0xFFE2DCF2),
+                          ]
+                        : const [
+                            Color(0xFFFFF7DE),
+                            Color(0xFFFEFCE8),
+                            Color(0xFFFDF6E4),
+                            Color(0xFFFBF1DC),
+                          ],
                   ),
                 ),
-                const Positioned(
-                  top: -40,
-                  left: -60,
-                  child: _Pool(color: Color(0x38FFB534), size: 300),
-                ),
-                const Positioned(
-                  bottom: 80,
-                  right: -70,
-                  child: _Pool(color: Color(0x29FF7F50), size: 280),
-                ),
-                Positioned.fill(
-                  child: SafeArea(
-                    child: Column(
-                      children: [
-                        _buildHeader(),
-                        if (_micBlocked || _offlineDemo) _buildStatusBanner(),
-                        Expanded(child: _buildStage()),
-                        _buildCaptions(),
-                        _buildModeChip(),
-                        _buildDock(),
-                        const SizedBox(height: 4),
-                        Container(
-                          width: 120,
-                          height: 4.5,
-                          decoration: BoxDecoration(
-                            color: _ink.withValues(alpha: 0.22),
-                            borderRadius: BorderRadius.circular(3),
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                      ],
-                    ),
-                  ),
-                ),
-                if (_ended)
-                  Positioned.fill(
-                    child: _EndOverlay(
-                      seconds: _seconds,
-                      camera: _camera,
-                      onRestart: _restart,
-                      onHome: () => Navigator.of(context).maybePop(),
-                    ),
-                  ),
-              ],
+              ),
             ),
-          ),
+            Positioned(
+              top: -40,
+              left: -60,
+              child: _Pool(
+                color: colors.isTwilight
+                    ? const Color(0x2E7C7CE0)
+                    : const Color(0x38FFB534),
+                size: 300,
+              ),
+            ),
+            Positioned(
+              bottom: 80,
+              right: -70,
+              child: _Pool(
+                color: colors.isTwilight
+                    ? const Color(0x269F8BE8)
+                    : const Color(0x29FF7F50),
+                size: 280,
+              ),
+            ),
+            Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 392),
+                child: SafeArea(
+                  child: Column(
+                    children: [
+                      _buildHeader(),
+                      if (_micBlocked || _offlineDemo) _buildStatusBanner(),
+                      Expanded(child: _buildStage()),
+                      _buildCaptions(),
+                      _buildModeChip(),
+                      _buildDock(),
+                      const SizedBox(height: 4),
+                      Container(
+                        width: 120,
+                        height: 4.5,
+                        decoration: BoxDecoration(
+                          color: colors.ink.withValues(alpha: 0.22),
+                          borderRadius: BorderRadius.circular(3),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            if (_ended)
+              Positioned.fill(
+                child: _EndOverlay(
+                  seconds: _seconds,
+                  camera: _camera,
+                  onRestart: _restart,
+                  onHome: () => Navigator.of(context).maybePop(),
+                ),
+              ),
+          ],
         ),
       ),
     );
@@ -1155,12 +1172,13 @@ class _CallPageState extends State<CallPage> with WidgetsBindingObserver {
 
   /// Persistent notice: the microphone is blocked, or the canned demo is playing instead of Sol.
   Widget _buildStatusBanner() {
+    final colors = SolaceColors.from(context);
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
       child: Container(
         padding: const EdgeInsets.fromLTRB(14, 6, 6, 6),
         decoration: BoxDecoration(
-          color: const Color(0xFFFFF1CC),
+          color: colors.bannerFill,
           borderRadius: BorderRadius.circular(12),
         ),
         child: Row(
@@ -1170,7 +1188,11 @@ class _CallPageState extends State<CallPage> with WidgetsBindingObserver {
                 _micBlocked
                     ? "Microphone is blocked, so Sol can't hear you."
                     : "Offline demo: Sol isn't connected.",
-                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: _ink),
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: colors.bannerInk,
+                ),
               ),
             ),
             if (_micBlocked)
@@ -2556,16 +2578,19 @@ class _LeaveSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = SolaceColors.from(context);
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(24, 12, 24, 26),
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [Color(0xFFFFFDF2), Color(0xFFFDF7E6)],
+          colors: colors.isTwilight
+              ? [colors.surface, colors.background]
+              : const [Color(0xFFFFFDF2), Color(0xFFFDF7E6)],
         ),
-        borderRadius: BorderRadius.vertical(top: Radius.circular(30)),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(30)),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -2574,28 +2599,28 @@ class _LeaveSheet extends StatelessWidget {
             width: 44,
             height: 4.5,
             decoration: BoxDecoration(
-              color: _CallPageState._ink.withValues(alpha: 0.18),
+              color: colors.ink.withValues(alpha: 0.18),
               borderRadius: BorderRadius.circular(3),
             ),
           ),
           const SizedBox(height: 16),
-          const Text(
+          Text(
             'Leave this session?',
             style: TextStyle(
               fontSize: 18,
               fontWeight: FontWeight.w700,
-              color: Color(0xF04A3B2A),
+              color: colors.ink,
             ),
           ),
           const SizedBox(height: 6),
-          const Text(
+          Text(
             'Your reflections stay saved either way.',
             textAlign: TextAlign.center,
             style: TextStyle(
               fontSize: 13.5,
               height: 1.55,
               fontWeight: FontWeight.w600,
-              color: Color(0x9E4A3B2A),
+              color: colors.mutedInk,
             ),
           ),
           const SizedBox(height: 20),
@@ -2691,13 +2716,16 @@ class _EndOverlay extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = SolaceColors.from(context);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 26),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
+        gradient: LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [Color(0xF0FEFCE8), Color(0xF7FFF4E2)],
+          colors: colors.isTwilight
+              ? const [Color(0xF5ECE9F7), Color(0xF7E4DFF4)]
+              : const [Color(0xF0FEFCE8), Color(0xF7FFF4E2)],
         ),
       ),
       child: Center(
@@ -2716,9 +2744,9 @@ class _EndOverlay extends StatelessWidget {
                   ),
                   boxShadow: const [
                     BoxShadow(
-                      color: Color(0xB38C8C3C),
-                      blurRadius: 40,
-                      offset: Offset(0, 20),
+                      color: Color(0x66E09A3C),
+                      blurRadius: 36,
+                      offset: Offset(0, 16),
                     ),
                   ],
                 ),
@@ -2737,24 +2765,24 @@ class _EndOverlay extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 22),
-              const Text(
+              Text(
                 'Take good care',
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 22,
                   fontWeight: FontWeight.w700,
-                  color: Color(0xF24A3B2A),
+                  color: colors.ink,
                 ),
               ),
               const SizedBox(height: 10),
-              const Text(
+              Text(
                 "You showed up for yourself today — that matters. I'll be right here whenever you want to talk again.",
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 14,
                   height: 1.65,
                   fontWeight: FontWeight.w600,
-                  color: Color(0x9E4A3B2A),
+                  color: colors.mutedInk,
                 ),
               ),
               const SizedBox(height: 18),
@@ -2764,9 +2792,9 @@ class _EndOverlay extends StatelessWidget {
                   vertical: 7,
                 ),
                 decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.6),
+                  color: colors.surface.withValues(alpha: 0.78),
                   borderRadius: BorderRadius.circular(999),
-                  border: Border.all(color: _CallPageState._line),
+                  border: Border.all(color: colors.border),
                 ),
                 child: Text(
                   _meta.toUpperCase(),
@@ -2774,7 +2802,7 @@ class _EndOverlay extends StatelessWidget {
                     fontSize: 10.5,
                     fontWeight: FontWeight.w700,
                     letterSpacing: 1.1,
-                    color: _CallPageState._ink.withValues(alpha: 0.5),
+                    color: colors.mutedInk,
                   ),
                 ),
               ),
@@ -2796,9 +2824,9 @@ class _EndOverlay extends StatelessWidget {
                         borderRadius: BorderRadius.circular(20),
                         boxShadow: const [
                           BoxShadow(
-                            color: Color(0xF2D69632),
-                            blurRadius: 30,
-                            offset: Offset(0, 16),
+                            color: Color(0x66D69632),
+                            blurRadius: 24,
+                            offset: Offset(0, 12),
                           ),
                         ],
                       ),
@@ -2817,15 +2845,15 @@ class _EndOverlay extends StatelessWidget {
               const SizedBox(height: 8),
               TextButton(
                 onPressed: onHome,
-                child: const Text(
+                child: Text(
                   'Return home',
                   style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
                     letterSpacing: 0.5,
-                    color: Color(0x804A3B2A),
+                    color: colors.mutedInk,
                     decoration: TextDecoration.underline,
-                    decorationColor: Color(0x404A3B2A),
+                    decorationColor: colors.mutedInk.withValues(alpha: 0.5),
                     decorationThickness: 1,
                   ),
                 ),

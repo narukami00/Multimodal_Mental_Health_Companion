@@ -193,19 +193,6 @@ class EverythingKeptPage extends StatelessWidget {
             ),
           ),
       ]),
-      const Padding(
-        padding: EdgeInsets.fromLTRB(4, 14, 4, 0),
-        child: Text(
-          'Choices (sleep hours, preferences) are kept too. Nothing leaves '
-          'unless you switch it on in What Sol remembers.',
-          style: TextStyle(
-            fontSize: 11.5,
-            fontWeight: FontWeight.w600,
-            height: 1.5,
-            color: _muted,
-          ),
-        ),
-      ),
       const DataOwnershipSection(),
     ];
   }

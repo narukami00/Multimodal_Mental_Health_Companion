@@ -7,6 +7,7 @@ import 'package:solace_mobile/data/repositories/in_memory_suggestion_repository.
 import 'package:solace_mobile/domain/recommendations/recommendation_engine.dart';
 import 'package:solace_mobile/features/art/activity_art.dart';
 import 'package:solace_mobile/features/exercises/guide_glyph.dart';
+import 'package:solace_mobile/features/exercises/guided_exercise_icon.dart';
 import 'package:solace_mobile/features/insights/helps_tab.dart';
 import 'package:solace_mobile/features/suggestions/suggestion_controller.dart';
 
@@ -138,6 +139,12 @@ void main() {
             ),
           );
         }
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Center(child: GuidedExerciseIcon(guide: guide)),
+          ),
+        );
+        expect(tester.takeException(), isNull, reason: 'static ${guide.name}');
         await tester.pumpWidget(
           MaterialApp(
             home: Center(child: GuideGlyph(guide: guide)),
