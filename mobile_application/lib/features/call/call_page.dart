@@ -1081,82 +1081,90 @@ class _CallPageState extends State<CallPage> with WidgetsBindingObserver {
     return Scaffold(
       backgroundColor: colors.background,
       body: ClipRect(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 392),
-            child: Stack(
-              clipBehavior: Clip.hardEdge,
-              children: [
-                Positioned.fill(
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: RadialGradient(
-                        center: Alignment.topCenter,
-                        radius: 1.45,
-                        stops: const [0, 0.42, 0.72, 1],
-                        colors: colors.isTwilight
-                            ? const [
-                                Color(0xFFF3F0FC),
-                                Color(0xFFECE9F7),
-                                Color(0xFFE7E2F5),
-                                Color(0xFFE2DCF2),
-                              ]
-                            : const [
-                                Color(0xFFFFF7DE),
-                                Color(0xFFFEFCE8),
-                                Color(0xFFFDF6E4),
-                                Color(0xFFFBF1DC),
-                              ],
-                      ),
-                    ),
+        child: Stack(
+          clipBehavior: Clip.hardEdge,
+          children: [
+            Positioned.fill(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: RadialGradient(
+                    center: Alignment.topCenter,
+                    radius: 1.45,
+                    stops: const [0, 0.42, 0.72, 1],
+                    colors: colors.isTwilight
+                        ? const [
+                            Color(0xFFF3F0FC),
+                            Color(0xFFECE9F7),
+                            Color(0xFFE7E2F5),
+                            Color(0xFFE2DCF2),
+                          ]
+                        : const [
+                            Color(0xFFFFF7DE),
+                            Color(0xFFFEFCE8),
+                            Color(0xFFFDF6E4),
+                            Color(0xFFFBF1DC),
+                          ],
                   ),
                 ),
-                const Positioned(
-                  top: -40,
-                  left: -60,
-                  child: _Pool(color: Color(0x38FFB534), size: 300),
-                ),
-                const Positioned(
-                  bottom: 80,
-                  right: -70,
-                  child: _Pool(color: Color(0x29FF7F50), size: 280),
-                ),
-                Positioned.fill(
-                  child: SafeArea(
-                    child: Column(
-                      children: [
-                        _buildHeader(),
-                        if (_micBlocked || _offlineDemo) _buildStatusBanner(),
-                        Expanded(child: _buildStage()),
-                        _buildCaptions(),
-                        _buildModeChip(),
-                        _buildDock(),
-                        const SizedBox(height: 4),
-                        Container(
-                          width: 120,
-                          height: 4.5,
-                          decoration: BoxDecoration(
-                            color: _ink.withValues(alpha: 0.22),
-                            borderRadius: BorderRadius.circular(3),
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                      ],
-                    ),
-                  ),
-                ),
-                if (_ended)
-                  Positioned.fill(
-                    child: _EndOverlay(
-                      seconds: _seconds,
-                      camera: _camera,
-                      onRestart: _restart,
-                      onHome: () => Navigator.of(context).maybePop(),
-                    ),
-                  ),
-              ],
+              ),
             ),
-          ),
+            Positioned(
+              top: -40,
+              left: -60,
+              child: _Pool(
+                color: colors.isTwilight
+                    ? const Color(0x2E7C7CE0)
+                    : const Color(0x38FFB534),
+                size: 300,
+              ),
+            ),
+            Positioned(
+              bottom: 80,
+              right: -70,
+              child: _Pool(
+                color: colors.isTwilight
+                    ? const Color(0x269F8BE8)
+                    : const Color(0x29FF7F50),
+                size: 280,
+              ),
+            ),
+            Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 392),
+                child: SafeArea(
+                  child: Column(
+                    children: [
+                      _buildHeader(),
+                      if (_micBlocked || _offlineDemo) _buildStatusBanner(),
+                      Expanded(child: _buildStage()),
+                      _buildCaptions(),
+                      _buildModeChip(),
+                      _buildDock(),
+                      const SizedBox(height: 4),
+                      Container(
+                        width: 120,
+                        height: 4.5,
+                        decoration: BoxDecoration(
+                          color: colors.ink.withValues(alpha: 0.22),
+                          borderRadius: BorderRadius.circular(3),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            if (_ended)
+              Positioned.fill(
+                child: _EndOverlay(
+                  seconds: _seconds,
+                  camera: _camera,
+                  onRestart: _restart,
+                  onHome: () => Navigator.of(context).maybePop(),
+                ),
+              ),
+          ],
         ),
       ),
     );
