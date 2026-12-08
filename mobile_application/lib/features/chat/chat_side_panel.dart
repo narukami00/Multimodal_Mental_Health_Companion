@@ -130,6 +130,7 @@ class _ChatSidePanelState extends State<ChatSidePanel> {
         borderRadius: BorderRadius.horizontal(left: Radius.circular(28)),
       ),
       child: SafeArea(
+        bottom: false,
         child: ListenableBuilder(
           listenable: widget.chatController,
           builder: (context, _) {
@@ -275,8 +276,10 @@ class _ChatSidePanelState extends State<ChatSidePanel> {
                           ),
                         ),
                         style: FilledButton.styleFrom(
-                          backgroundColor: const Color(0xFFFFF1D6),
-                          foregroundColor: _ink,
+                          backgroundColor: colors.isTwilight
+                              ? const Color(0xFFE7E2F8)
+                              : const Color(0xFFFFF1D6),
+                          foregroundColor: colors.ink,
                           elevation: 0,
                           padding: const EdgeInsets.symmetric(
                             horizontal: 14,
@@ -284,7 +287,11 @@ class _ChatSidePanelState extends State<ChatSidePanel> {
                           ),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(15),
-                            side: const BorderSide(color: Color(0x33B48228)),
+                            side: BorderSide(
+                              color: colors.isTwilight
+                                  ? const Color(0x457C7CE0)
+                                  : const Color(0x33B48228),
+                            ),
                           ),
                         ),
                       ),
@@ -299,11 +306,11 @@ class _ChatSidePanelState extends State<ChatSidePanel> {
                         hasQuery
                             ? '${visible.length} ${visible.length == 1 ? 'MATCH' : 'MATCHES'}'
                             : 'HISTORY',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w800,
                           letterSpacing: 1.1,
-                          color: Color(0xFF9C8D79),
+                          color: colors.mutedInk,
                         ),
                       ),
                     ],
@@ -357,17 +364,23 @@ class _ChatSidePanelState extends State<ChatSidePanel> {
                                   padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
                                   decoration: BoxDecoration(
                                     color: isActive
-                                        ? const Color(0xFFFFF4DB)
+                                        ? (colors.isTwilight
+                                              ? const Color(0xFFEAE6FA)
+                                              : const Color(0xFFFFF4DB))
                                         : match != null
-                                            ? const Color(0xFFFFFAEE)
-                                            : Colors.white,
+                                        ? (colors.isTwilight
+                                              ? const Color(0xFFF3F0FC)
+                                              : const Color(0xFFFFFAEE))
+                                        : colors.surface,
                                     borderRadius: BorderRadius.circular(16),
                                     border: Border.all(
                                       color: isActive
-                                          ? _amber.withValues(alpha: 0.7)
+                                          ? (colors.isTwilight
+                                                ? const Color(0x997C7CE0)
+                                                : _amber.withValues(alpha: 0.7))
                                           : match != null
-                                              ? const Color(0x45B48228)
-                                              : const Color(0x1846382A),
+                                          ? colors.bannerBorder
+                                          : colors.border,
                                     ),
                                   ),
                                   child: Row(
@@ -474,7 +487,12 @@ class _ChatSidePanelState extends State<ChatSidePanel> {
                 ),
                 // Pinned Bottom Conversation Tools (Breakdown + Companion Server)
                 Container(
-                  padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+                  padding: EdgeInsets.fromLTRB(
+                    12,
+                    8,
+                    12,
+                    12 + MediaQuery.paddingOf(context).bottom,
+                  ),
                   decoration: BoxDecoration(
                     color: colors.panelSurface,
                     border: Border(

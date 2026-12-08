@@ -2202,6 +2202,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
     if (_chips.isEmpty) {
       return const SizedBox.shrink();
     }
+    final colors = SolaceColors.from(context);
     return SizedBox(
       height: 44,
       child: ListView.separated(
@@ -2212,10 +2213,18 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
         itemBuilder: (_, i) => ActionChip(
           onPressed: () => _send(_chips[i]),
           label: Text(_chips[i]),
-          backgroundColor: const Color(0xFFFFF9E9),
-          side: const BorderSide(color: Color(0x8CFFB534)),
-          labelStyle: const TextStyle(
-            color: Color(0xFF7A5B1E),
+          backgroundColor: colors.isTwilight
+              ? colors.surface
+              : const Color(0xFFFFF9E9),
+          side: BorderSide(
+            color: colors.isTwilight
+                ? const Color(0x667C7CE0)
+                : const Color(0x8CFFB534),
+          ),
+          labelStyle: TextStyle(
+            color: colors.isTwilight
+                ? colors.ink
+                : const Color(0xFF7A5B1E),
             fontSize: 12.5,
             fontWeight: FontWeight.w700,
           ),
@@ -3162,8 +3171,12 @@ class _Bubble extends StatelessWidget {
                 ),
                 decoration: BoxDecoration(
                   color: isUser
-                      ? const Color(0xFFFFE2D4)
-                      : const Color(0xFFFFF8E8),
+                      ? (SolaceColors.from(context).isTwilight
+                            ? const Color(0xFFDFDAF5)
+                            : const Color(0xFFFFE2D4))
+                      : (SolaceColors.from(context).isTwilight
+                            ? SolaceColors.from(context).surface
+                            : const Color(0xFFFFF8E8)),
                   borderRadius: radius,
                   border:
                       highlightQuery.trim().isNotEmpty &&
@@ -3174,12 +3187,18 @@ class _Bubble extends StatelessWidget {
                       ? Border.all(color: const Color(0xFFFFB534), width: 1.6)
                       : isUser
                       ? null
-                      : Border.all(color: const Color(0x24FFB534)),
-                  boxShadow: const [
+                      : Border.all(
+                          color: SolaceColors.from(context).isTwilight
+                              ? SolaceColors.from(context).border
+                              : const Color(0x24FFB534),
+                        ),
+                  boxShadow: [
                     BoxShadow(
-                      color: Color(0x177A5A28),
+                      color: SolaceColors.from(context).ink.withValues(
+                        alpha: 0.08,
+                      ),
                       blurRadius: 10,
-                      offset: Offset(0, 3),
+                      offset: const Offset(0, 3),
                     ),
                   ],
                 ),
@@ -3623,6 +3642,7 @@ class _SolTypingBubble extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = SolaceColors.from(context);
     return Padding(
       key: const ValueKey('chat-typing-indicator'),
       padding: const EdgeInsets.only(bottom: 12),
@@ -3632,19 +3652,25 @@ class _SolTypingBubble extends StatelessWidget {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 12),
             decoration: BoxDecoration(
-              color: const Color(0xFFFFF8E8),
+              color: colors.isTwilight
+                  ? colors.surface
+                  : const Color(0xFFFFF8E8),
               borderRadius: const BorderRadius.only(
                 topLeft: Radius.circular(22),
                 topRight: Radius.circular(22),
                 bottomLeft: Radius.circular(6),
                 bottomRight: Radius.circular(22),
               ),
-              border: Border.all(color: const Color(0x24FFB534)),
-              boxShadow: const [
+              border: Border.all(
+                color: colors.isTwilight
+                    ? colors.border
+                    : const Color(0x24FFB534),
+              ),
+              boxShadow: [
                 BoxShadow(
-                  color: Color(0x177A5A28),
+                  color: colors.ink.withValues(alpha: 0.08),
                   blurRadius: 10,
-                  offset: Offset(0, 3),
+                  offset: const Offset(0, 3),
                 ),
               ],
             ),
