@@ -13,6 +13,14 @@ services:
     volumes:
       - ./local_models:/models:ro
       - ./local_artifacts:/artifacts:ro
+    # Uncomment for NVIDIA Container Toolkit GPU inference:
+    # deploy:
+    #   resources:
+    #     reservations:
+    #       devices:
+    #         - driver: nvidia
+    #           count: 1
+    #           capabilities: [gpu]
 
   companion:
     build:
@@ -25,7 +33,11 @@ services:
       SOLACE_STT: auto
       SOLACE_TTS: auto
       SOLACE_EMOTION_FACE: "1"
+      # Optional: serve the custom on-device face encoder (b0_fp32.onnx) to Android:
+      # SOLACE_PHONE_FACE_DIR: /phone_face
       # Share one secret across horizontal companion replicas so session leases validate anywhere:
       # SOLACE_LEASE_SECRET: "replace-with-32-byte-random-secret"
+    # volumes:
+    #   - ./models/phone_face:/phone_face:ro
     extra_hosts:
       - "host.docker.internal:host-gateway"

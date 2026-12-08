@@ -19,6 +19,14 @@ it.
 > Kaan Pete Roi) on the phone and on the server, independently of any model.
 
 <p align="center">
+  <img src=".github/readme/home_day.jpg" width="19%" alt="Daytime home and check-in">
+  <img src=".github/readme/home_night.jpg" width="19%" alt="Moonlit night home and check-in">
+  <img src=".github/readme/most_used_apps.jpg" width="19%" alt="Weekly screen time and most-used apps">
+  <img src=".github/readme/therapist_pdf_p1.jpg" width="19%" alt="Therapist summary PDF page 1">
+  <img src=".github/readme/therapist_pdf_p2.jpg" width="19%" alt="Therapist summary PDF page 2">
+</p>
+
+<p align="center">
   <img src=".github/readme/on_welcome.jpg" width="16%" alt="Onboarding">
   <img src=".github/readme/text_checkin.jpg" width="16%" alt="Text check-in">
   <img src=".github/readme/reading.jpg" width="16%" alt="Mood reading with user review">
@@ -47,24 +55,33 @@ it.
 **On the phone, with no server and no account**
 
 - Mood check-ins and a text, voice or video journal. Voice can be transcribed on the device (Whisper-base via
-  sherpa-onnx).
+  sherpa-onnx, downloaded directly from Hugging Face with live transfer progress).
+- Time-of-day home experience (warm sun by day, moonlit dusk/night card after dark) and selectable **Warm Cream** and
+  **Soft Twilight** themes across the app.
 - A small forest that grows with each check-in. There are no streaks; a missed day costs nothing.
 - Insights: a 30-day mood calendar, weekly recaps, and, with usage-access permission, phone rhythm with a personal
-  baseline that notices sustained changes (robust median/MAD baseline and CUSUM, confirmed across feature families).
-- 154 short activities, offered according to the person's current capacity and adjusted by whether they helped.
-- Export, restore and erase everything; a one-page summary that can be shared with a therapist.
+  baseline (robust median/MAD baseline and CUSUM, confirmed across feature families), personal goals, and an offline
+  **Most-used apps** breakdown (7d/14d, native Android icons, launchers excluded).
+- 154 short activities with bespoke animated scenes, offered according to the person's current capacity and adjusted by
+  whether they helped.
+- Export, restore and erase everything; a **2-page visual A4 PDF summary** for a therapist (mood trajectory spline,
+  recurring themes, helpful ideas, 30-day screen time, sleep window estimates, categories, personal goals, and optional
+  journal quotes / top app names).
 - A home-screen widget and a daily reminder that can be answered from the notification.
 
-**With the optional companion server**
+**With the optional companion server (requires sign-in)**
 
-- Text chat and full-duplex voice calls with Sol: Silero VAD, faster-whisper, a 4-bit Qwen3.5-2B served by llama.cpp,
-  and local Kokoro or Piper speech synthesis. About 1.2 s from the end of speech to the first audio on an 8 GB GPU.
-- Memory the person controls. Confirmed moments and a short profile snippet reach Sol only with consent, and the
-  *What Sol remembers* page shows exactly what is sent.
+- Text chat and full-duplex voice calls with Sol (plus starting a chat directly from any journal entry): Silero VAD,
+  faster-whisper, a 4-bit Qwen3.5-2B served by llama.cpp, and local Kokoro or Piper speech synthesis (~1.2 s from end of
+  speech to first audio on an 8 GB GPU).
+- Memory the person controls: confirmed moments, a short profile snippet, and an optional separate toggle for occasional
+  phone-usage hints reach Sol only with consent; *What Sol remembers* shows exactly what is sent.
 - Selective fact retrieval (BM25 with semantic clusters) that keeps prompts small, and a priority scheduler that keeps
   live turns responsive while background jobs run on the same GPU.
-- Mood readings for journal entries and conversations, with a *Does this fit?* review that is stored separately from
-  the model's estimate.
+- Mood readings for journal entries, conversations, and a live **Face Playground**, with a *Does this fit?* review
+  stored separately from the model's estimate.
+- Local **Solace Control Panel** (`solace_control/`) to manage the LLM, companion, and emotion engines, inspect GPU
+  telemetry, and pair phones via QR code.
 
 ## Architecture
 
@@ -76,6 +93,7 @@ it.
 | Companion server | [`companion_server/`](companion_server) | FastAPI and WebSockets. Firebase ID-token verification with owner-bound session leases, the voice pipeline, memory, priority LLM gate, safety gate. |
 | Emotion server | [`emotion_server/`](emotion_server) | Loopback-only FastAPI sidecar. Audio, text and face features, fusion heads, per-pattern calibration and cue builder. Model artefacts are verified by SHA-256 and described by a model card. |
 | Emotion training | [`emotion_training/`](emotion_training) | Everything that produces the emotion model: dataset build, feature extraction, training, evaluation, export to the server. Data and weights stay outside git. |
+| Control panel | [`solace_control/`](solace_control) | Local browser dashboard for launching and monitoring llama.cpp, the companion gateway, the emotion engine, and QR phone pairing. |
 | Release tooling | [`scripts/`](scripts) | One-command, model-free verification of all suites (`verify_release.py`) and data validation scripts. |
 
 The app never depends on the servers. The companion talks to the emotion server only over loopback, with a 0.8 s
@@ -126,6 +144,7 @@ card.
 ├── companion_server/       FastAPI companion: auth, sessions, VAD, STT, LLM gate, memory, safety, TTS
 ├── emotion_server/         Emotion API, engine, fusion heads, cue builder, asset checker, MELD results
 ├── emotion_training/       dataset_build/ (frozen release) and pipeline/ (features, training, evaluation, export)
+├── solace_control/         Local web control panel for managing the three engines, GPU telemetry and QR pairing
 ├── scripts/                verify_release.py and data validation tools
 ├── publication/            Release notes and evaluation planning
 ├── docker-compose.yml      Hardened two-service stack (mock models by default)
@@ -192,9 +211,9 @@ python scripts/verify_release.py
 | Suite | Result |
 |---|---|
 | `flutter analyze` | 0 issues |
-| Flutter unit and widget tests | 1,743 passed, 2 skipped |
-| Companion server, every model-free suite (auth, sessions, memory, safety, turn detection, journal API, LLM, TTS text, video socket) | 363 passed |
-| Emotion server (cue rules, pooling, face read, API bounds; mock engine) | 55 passed |
+| Flutter unit and widget tests | 1,797 passed, 2 skipped |
+| Companion server, every model-free suite (auth, sessions, memory, safety, turn detection, journal API, LLM, TTS text, video socket, playground) | 383 passed |
+| Emotion server (cue rules, pooling, face read, API bounds; mock engine) | 56 passed |
 
 GitHub Actions runs four jobs on every push to `main`: the companion tests and memory benchmark, the emotion tests with
 a mock API boot, Flutter analysis and tests, and a Docker Compose smoke test that waits for both health checks.
@@ -214,7 +233,8 @@ a mock API boot, Flutter analysis and tests, and a Docker Compose smoke test tha
 ## Status and roadmap
 
 Solace has been developed over the 2026 autumn semester as a system development project. It currently stands at more
-than 380 commits, with a working app, both servers, a frozen dataset release and a full test and CI setup.
+than 560 commits, with a working v0.1.1 Android app, both servers, a local web control panel, a frozen dataset release
+and a full test and CI setup.
 
 Next steps:
 
