@@ -10,6 +10,7 @@ import '../../core/widgets/visual_kit.dart';
 import '../../domain/footprint/day_rhythm.dart';
 import '../../domain/footprint/day_summary.dart';
 import '../../domain/footprint/top_apps_summary.dart';
+import '../../services/usage_collector_service.dart';
 import '../footprint/day_rhythm_card.dart';
 import '../footprint/phone_patterns_controller.dart';
 import '../goals/goals_card.dart';
@@ -71,6 +72,7 @@ class _PhonePatternsPageState extends State<PhonePatternsPage> {
   List<DailyFeatures> _rows = const [];
   bool _loaded = false;
   int _topAppsWindow = 7;
+  Map<String, Uint8List> _appIcons = const {};
 
   PhonePatternsController get _patterns => widget.phonePatterns;
   DateTime get _now => (widget.clock ?? DateTime.now)();
@@ -94,6 +96,27 @@ class _PhonePatternsPageState extends State<PhonePatternsPage> {
       setState(() {
         _rows = rows;
         _loaded = true;
+      });
+      _loadIconsForCurrentWindow(rows);
+    }
+  }
+
+  Future<void> _loadIconsForCurrentWindow(List<DailyFeatures> rows) async {
+    if (_inTest || !_patterns.keepsAppNames) return;
+    final summary = summarizeTopApps(
+      rows,
+      _now,
+      windowDays: _topAppsWindow,
+      limit: 5,
+    );
+    if (summary.isEmpty) return;
+    final names = [for (final app in summary.apps) app.name];
+    final missing = names.where((n) => !_appIcons.containsKey(n)).toList();
+    if (missing.isEmpty) return;
+    final fetched = await MethodChannelUsageCollector.instance.appIcons(names);
+    if (mounted && fetched.isNotEmpty) {
+      setState(() {
+        _appIcons = {..._appIcons, ...fetched};
       });
     }
   }
@@ -759,7 +782,10 @@ class _PhonePatternsPageState extends State<PhonePatternsPage> {
               ),
               _WindowToggle(
                 selected: _topAppsWindow,
-                onChanged: (days) => setState(() => _topAppsWindow = days),
+                onChanged: (days) {
+                  setState(() => _topAppsWindow = days);
+                  _loadIconsForCurrentWindow(_rows);
+                },
               ),
             ],
           ),
@@ -778,6 +804,7 @@ class _PhonePatternsPageState extends State<PhonePatternsPage> {
                 app: summary.apps[i],
                 maxMinutes: summary.apps.first.totalMinutes,
                 color: _appColors[i % _appColors.length],
+                iconBytes: _appIcons[summary.apps[i].name],
                 index: i,
                 isLast: i == summary.apps.length - 1,
               ),
@@ -1464,11 +1491,13 @@ class _TopAppRow extends StatelessWidget {
     required this.color,
     required this.index,
     required this.isLast,
+    this.iconBytes,
   });
 
   final TopAppSummary app;
   final int maxMinutes;
   final Color color;
+  final Uint8List? iconBytes;
   final int index;
   final bool isLast;
 
@@ -1478,37 +1507,43 @@ class _TopAppRow extends StatelessWidget {
         ? (app.totalMinutes / maxMinutes).clamp(0.05, 1.0)
         : 0.05;
     final pct = (app.shareOfScreenTime * 100).round();
-    final initial = app.name.isEmpty ? '?' : app.name[0].toUpperCase();
 
     return Padding(
-      padding: EdgeInsets.only(bottom: isLast ? 4 : 12),
+      padding: EdgeInsets.only(bottom: isLast ? 4 : 13),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          Container(
-            width: 28,
-            height: 28,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: color.withValues(alpha: 0.16),
-              borderRadius: BorderRadius.circular(9),
-            ),
-            child: Text(
-              initial,
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w800,
-                color: color,
+          if (iconBytes != null) ...[
+            ClipRRect(
+              borderRadius: BorderRadius.circular(8),
+              child: Image.memory(
+                iconBytes!,
+                width: 30,
+                height: 30,
+                fit: BoxFit.cover,
+                filterQuality: FilterQuality.medium,
+                gaplessPlayback: true,
               ),
             ),
-          ),
-          const SizedBox(width: 10),
+            const SizedBox(width: 11),
+          ],
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
                   children: [
+                    if (iconBytes == null) ...[
+                      Container(
+                        width: 8,
+                        height: 8,
+                        decoration: BoxDecoration(
+                          color: color,
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                    ],
                     Expanded(
                       child: Text(
                         app.name,
@@ -1541,7 +1576,7 @@ class _TopAppRow extends StatelessWidget {
                     ),
                   ],
                 ),
-                const SizedBox(height: 5),
+                const SizedBox(height: 6),
                 TweenAnimationBuilder<double>(
                   tween: Tween(begin: 0, end: ratio),
                   duration: Duration(milliseconds: 520 + index * 90),

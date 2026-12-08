@@ -195,8 +195,112 @@ void main() {
       final pdf = await tester.runAsync(() => renderSummaryPdf(summary, madeOn: now));
       final text = latin1.decode(pdf!, allowInvalid: true);
       expect(text.startsWith('%PDF-1.4'), isTrue);
+      expect(text, contains('/Count 2'));
+      expect(RegExp(r'/Type /Page\b').allMatches(text), hasLength(2));
       expect(text, contains('/Width 1190'));
       expect(text, contains('/Height 1684'));
+    });
+
+    test('multiPageImagePdf writes valid xref offsets for 2 pages', () {
+      final rgb = Uint8List(10 * 10 * 3)..fillRange(0, 300, 200);
+      final pdf = multiPageImagePdf([
+        PdfImagePage(rgb: rgb, width: 10, height: 10),
+        PdfImagePage(rgb: rgb, width: 10, height: 10),
+      ]);
+      final text = latin1.decode(pdf);
+      expect(text, contains('/Count 2'));
+      expect(RegExp(r'/Type /Page\b').allMatches(text), hasLength(2));
+      final start = int.parse(
+        RegExp(r'startxref\n(\d+)').firstMatch(text)!.group(1)!,
+      );
+      expect(text.substring(start).startsWith('xref'), isTrue);
+      final offsets = RegExp(r'(\d{10}) 00000 n')
+          .allMatches(text)
+          .map((m) => int.parse(m.group(1)!))
+          .toList();
+      expect(offsets, hasLength(8));
+      for (var i = 0; i < offsets.length; i++) {
+        expect(text.substring(offsets[i]).startsWith('${i + 1} 0 obj'), isTrue);
+      }
+    });
+
+    test('extracts mood trajectory, themes, activities, sleep, and optional top apps', () {
+      final summary = buildTherapistSummary(
+        sessions: [
+          _entry(DateTime(2026, 11, 18, 9), mood: 'Tender', text: 'Rough sleep and work stress'),
+          _entry(DateTime(2026, 11, 19, 9), mood: 'Bright', text: 'Great morning walk with friends'),
+        ],
+        ideas: [
+          _idea(DateTime(2026, 11, 18), before: 'Tender', after: 'Steady'),
+        ],
+        activityLibrary: [
+          Activity(
+            id: 'a',
+            title: 'Short walk',
+            description: 'Step outside for 5 minutes',
+            type: ActivityType.movement,
+            effort: ActivityEffort.low,
+            durationMinutes: 5,
+            contexts: const ['stress'],
+            targetStates: const ['Tender'],
+            review: ActivityReviewMetadata(
+              status: ActivityReviewStatus.approved,
+              evidenceTier: ActivityEvidenceTier.lifestyle,
+              reviewerRole: 'test',
+              reviewedAt: DateTime(2026, 1, 1),
+            ),
+          ),
+        ],
+        phoneRows: [
+          const DailyFeatures(
+            dayKey: '2026-11-19',
+            sources: {'usage', 'usageFinal'},
+            screenOnMinutes: 220,
+            unlockCount: 45,
+            estimatedSleepMinutes: 420,
+            estimatedSleepStartMinute: 23 * 60 + 30,
+            estimatedSleepEndMinute: 6 * 60 + 30,
+            categoryMinutes: {'social': 90, 'video': 60},
+            topApps: [
+              AppUsage(name: 'One UI Home', minutes: 100),
+              AppUsage(name: 'Reddit', minutes: 65),
+            ],
+          ),
+        ],
+        goals: const [],
+        goalDays: const [],
+        now: now,
+        includeTopApps: false,
+      );
+
+      expect(summary.dailyMoods, hasLength(2));
+      expect(summary.themes.map((t) => t.label), containsAll(['Work', 'Sleep', 'Relationships']));
+      expect(summary.activities.single.title, 'Short walk');
+      expect(summary.activities.single.lifted, 1);
+      expect(summary.phone!.dailySleep, hasLength(1));
+      expect(summary.phone!.categories.first.key, 'social');
+      expect(summary.phone!.topApps, isEmpty);
+
+      final withApps = buildTherapistSummary(
+        sessions: const [],
+        ideas: const [],
+        phoneRows: [
+          const DailyFeatures(
+            dayKey: '2026-11-19',
+            sources: {'usage', 'usageFinal'},
+            screenOnMinutes: 220,
+            topApps: [
+              AppUsage(name: 'One UI Home', minutes: 100),
+              AppUsage(name: 'Reddit', minutes: 65),
+            ],
+          ),
+        ],
+        goals: const [],
+        goalDays: const [],
+        now: now,
+        includeTopApps: true,
+      );
+      expect(withApps.phone!.topApps.map((a) => a.name), ['Reddit']);
     });
   });
 

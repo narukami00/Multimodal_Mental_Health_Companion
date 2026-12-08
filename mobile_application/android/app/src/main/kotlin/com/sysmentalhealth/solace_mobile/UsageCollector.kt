@@ -7,10 +7,14 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.drawable.Drawable
 import android.net.Uri
 import android.os.Build
 import android.os.Process
 import android.provider.Settings
+import java.io.ByteArrayOutputStream
 
 /**
  * Reads device usage events for the daily behavior row.
@@ -109,6 +113,62 @@ class UsageCollector(private val context: Context) {
             }
         }
         return result
+    }
+
+    /**
+     * Looks up real launcher icons (as compact PNG bytes) for a short list of
+     * app display names or package names already stored on this phone.
+     */
+    fun appIconsByLabel(labels: List<String>): Map<String, ByteArray> {
+        if (labels.isEmpty()) return emptyMap()
+        val pm = context.packageManager
+        val wanted = HashMap<String, String>()
+        for (label in labels) {
+            val trimmed = label.trim()
+            if (trimmed.isNotEmpty()) {
+                wanted[trimmed.lowercase()] = label
+            }
+        }
+        if (wanted.isEmpty()) return emptyMap()
+
+        val result = HashMap<String, ByteArray>()
+        val installed = try {
+            pm.getInstalledApplications(0)
+        } catch (e: Exception) {
+            emptyList()
+        }
+        for (info in installed) {
+            if (result.size >= wanted.size) break
+            val pkgKey = info.packageName.lowercase()
+            val labelKey = try {
+                pm.getApplicationLabel(info).toString().trim().lowercase()
+            } catch (_: Exception) {
+                ""
+            }
+            val matchedOriginal = wanted[labelKey] ?: wanted[pkgKey] ?: continue
+            if (result.containsKey(matchedOriginal)) continue
+            try {
+                val drawable = pm.getApplicationIcon(info)
+                val png = drawableToPng(drawable, 96)
+                if (png != null) {
+                    result[matchedOriginal] = png
+                }
+            } catch (_: Exception) {
+                // Skip unreadable icon drawables quietly.
+            }
+        }
+        return result
+    }
+
+    private fun drawableToPng(drawable: Drawable, sizePx: Int): ByteArray? {
+        val bitmap = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        drawable.setBounds(0, 0, sizePx, sizePx)
+        drawable.draw(canvas)
+        val out = ByteArrayOutputStream()
+        val ok = bitmap.compress(Bitmap.CompressFormat.PNG, 92, out)
+        bitmap.recycle()
+        return if (ok) out.toByteArray() else null
     }
 
     private fun homePackages(pm: PackageManager): Set<String> {

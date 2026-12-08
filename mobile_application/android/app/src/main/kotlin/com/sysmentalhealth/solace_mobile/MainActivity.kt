@@ -372,6 +372,18 @@ class MainActivity : FlutterActivity() {
                     val packages = call.argument<List<String>>("packages") ?: emptyList()
                     result.success(usage.describeApps(packages))
                 }
+                "appIcons" -> {
+                    val labels = call.argument<List<String>>("labels") ?: emptyList()
+                    Thread {
+                        val icons = try {
+                            usage.appIconsByLabel(labels)
+                        } catch (e: Exception) {
+                            Log.w(TAG, "could not load app icons: $e")
+                            emptyMap<String, ByteArray>()
+                        }
+                        runOnUiThread { result.success(icons) }
+                    }.start()
+                }
                 else -> result.notImplemented()
             }
         }
