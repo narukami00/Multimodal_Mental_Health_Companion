@@ -1088,11 +1088,11 @@ class AccountEntryCard extends StatelessWidget {
                     const SizedBox(height: 2),
                     Text(
                       identity == null
-                          ? 'Optional. Your history stays on this device.'
+                          ? 'Needed only for companion server features (Sol chat, calls, server mood readings). Local use needs no account.'
                           : (email == null || email.isEmpty
                                 ? 'Signed in'
                                 : email),
-                      maxLines: 2,
+                      maxLines: 3,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         fontSize: 12.5,

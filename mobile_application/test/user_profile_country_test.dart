@@ -9,8 +9,12 @@ void main() {
   });
 
   test('the country survives a save and load', () {
-    final saved = const UserProfile().copyWith(countryCode: 'ZZ').toMap();
-    expect(UserProfile.fromMap(Map<String, dynamic>.from(saved)).countryCode, 'ZZ');
+    final saved = const UserProfile()
+        .copyWith(countryCode: 'ZZ', customEmergencyNumber: '112')
+        .toMap();
+    final loaded = UserProfile.fromMap(Map<String, dynamic>.from(saved));
+    expect(loaded.countryCode, 'ZZ');
+    expect(loaded.customEmergencyNumber, '112');
   });
 
   test('an unknown code falls back to no invented numbers', () {

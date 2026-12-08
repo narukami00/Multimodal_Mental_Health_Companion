@@ -127,6 +127,11 @@ class _SupportResourcesPageState extends State<SupportResourcesPage>
   CountryResources get _country =>
       CountryResources.byCode(widget.profileController?.profile.countryCode);
 
+  /// National emergency number for the selected country, or the user's custom local number.
+  String? get _emergencyNumber =>
+      _country.emergencyNumber ??
+      widget.profileController?.profile.customEmergencyNumber;
+
   bool get _isUrgent => widget.assessment?.level == SafetyLevel.urgentSupport;
 
   Future<void> _close() async {
@@ -149,7 +154,7 @@ class _SupportResourcesPageState extends State<SupportResourcesPage>
   }
 
   void _dialEmergency() {
-    final number = _country.emergencyNumber;
+    final number = _emergencyNumber;
     if (number != null) _dial(number);
   }
 
@@ -189,7 +194,7 @@ class _SupportResourcesPageState extends State<SupportResourcesPage>
                 // For an acute flag, the emergency number comes before anything.
                 if (_isUrgent) ...[
                   _DangerRow(
-                    number: _country.emergencyNumber,
+                    number: _emergencyNumber,
                     emphasised: true,
                     onTap: _dialEmergency,
                   ),
@@ -212,7 +217,7 @@ class _SupportResourcesPageState extends State<SupportResourcesPage>
                 if (!_isUrgent) ...[
                   const SizedBox(height: 16),
                   _DangerRow(
-                    number: _country.emergencyNumber,
+                    number: _emergencyNumber,
                     emphasised: false,
                     onTap: _dialEmergency,
                   ),

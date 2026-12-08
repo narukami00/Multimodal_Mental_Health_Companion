@@ -205,6 +205,13 @@ void _countryPageTests() {
     await tester.tap(find.byKey(const ValueKey('country-ZZ')));
     await tester.pumpAndSettle();
     expect(profile.profile.countryCode, 'ZZ');
+    expect(find.byKey(const ValueKey('country-custom-emergency')), findsOneWidget);
+    await tester.enterText(
+      find.byKey(const ValueKey('country-custom-emergency')),
+      '911',
+    );
+    await tester.pumpAndSettle();
+    expect(profile.profile.customEmergencyNumber, '911');
 
     await tester.ensureVisible(find.byKey(const ValueKey('country-BD')));
     await tester.tap(find.byKey(const ValueKey('country-BD')));
@@ -355,7 +362,8 @@ void _voiceAndVideoPageTests() {
       await panelLoads();
       expect(find.text('Offline transcription'), findsOneWidget);
       expect(find.text('Read my face on this phone'), findsNothing);
-      expect(find.textContaining('must be on now'), findsOneWidget);
+      expect(find.textContaining('Hugging Face'), findsOneWidget);
+      expect(find.textContaining('Permissions & privacy'), findsOneWidget);
 
       await consent.grant(
         ConsentKey.emotionEstimate,

@@ -35,61 +35,57 @@ class ReadingChoices extends StatelessWidget {
     return ListenableBuilder(
       listenable: phone == null ? consent : Listenable.merge([consent, phone]),
       builder: (context, _) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (phone != null) ...[
-            _ChoiceTile(
-              key: const ValueKey('onboarding-phone-patterns'),
-              icon: Icons.phone_android_rounded,
-              color: const Color(0xFF4F8A52),
-              title: 'Phone patterns',
-              detail:
-                  'Screen time and pickups, read on this phone for trends and gentle goals. '
-                  'Android asks for usage access.',
-              value: phone.status != PhonePatternsStatus.off,
-              onChanged: (on) => on ? phone.turnOn() : phone.turnOff(),
+            const _SectionHeading('STAYS ON THIS PHONE'),
+            _ChoiceGroup(
+              children: [
+                _ChoiceRow(
+                  key: const ValueKey('onboarding-phone-patterns'),
+                  icon: Icons.phone_android_rounded,
+                  color: const Color(0xFF4F8A52),
+                  title: 'Phone patterns',
+                  detail:
+                      'Screen time, pickups, and most-used apps stay local for trends and goals. '
+                      'Android asks for usage access.',
+                  value: phone.status != PhonePatternsStatus.off,
+                  onChanged: (on) => on ? phone.turnOn() : phone.turnOff(),
+                ),
+              ],
             ),
-            if (showMedia) const SizedBox(height: 10),
+            if (showMedia) const SizedBox(height: 16),
           ],
-          if (showMedia) ..._mediaTiles(),
-          const SizedBox(height: 10),
-          const Text(
-            'All off until you say yes. Change any time in Permissions & privacy.',
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 12,
-              height: 1.4,
-              color: AppColors.mutedInk,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
+          if (showMedia) ...[
+            const _SectionHeading('SENT TO COMPANION SERVER (OPT-IN)'),
+            _ChoiceGroup(children: _mediaTiles()),
+          ],
         ],
       ),
     );
   }
 
   List<Widget> _mediaTiles() => [
-    _ChoiceTile(
+    _ChoiceRow(
       key: const ValueKey('onboarding-consent-voice'),
       icon: Icons.graphic_eq_rounded,
       color: const Color(0xFFD9674A),
       title: 'Notice how I sound',
       detail:
-          'Your server reads your words and voice once to guess if an entry sounds low, tense or upbeat. '
-          'Never kept; a weak guess.',
+          'Reads words and voice once for a rough mood guess you can edit. Audio is never kept.',
       value: consent.isGranted(ConsentKey.emotionEstimate),
       onChanged: (on) => on
           ? consent.grant(ConsentKey.emotionEstimate)
           : consent.decline(ConsentKey.emotionEstimate),
     ),
-    const SizedBox(height: 10),
-    _ChoiceTile(
+    _ChoiceRow(
       key: const ValueKey('onboarding-consent-face'),
       icon: Icons.face_retouching_natural_rounded,
       color: const Color(0xFF6E73C8),
       title: 'Notice my face in video',
       detail: consent.isGranted(ConsentKey.emotionEstimate)
-          ? 'Only with the camera on. Pictures are never saved. Can be read on this phone instead of your server.'
-          : 'Needs "Notice how I sound" first. Only with the camera on; pictures are never saved.',
+          ? 'Camera frames are read live and never saved. Can run on this phone with camera models.'
+          : 'Turn on "Notice how I sound" first. Frames are never saved.',
       enabled: consent.isGranted(ConsentKey.emotionEstimate),
       value: consent.isGranted(ConsentKey.faceFeatures),
       onChanged: (on) => on
@@ -99,8 +95,61 @@ class ReadingChoices extends StatelessWidget {
   ];
 }
 
-class _ChoiceTile extends StatelessWidget {
-  const _ChoiceTile({
+class _SectionHeading extends StatelessWidget {
+  const _SectionHeading(this.label);
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
+      child: Text(
+        label,
+        style: const TextStyle(
+          fontSize: 11,
+          fontWeight: FontWeight.w800,
+          letterSpacing: 1.0,
+          color: AppColors.mutedInk,
+        ),
+      ),
+    );
+  }
+}
+
+class _ChoiceGroup extends StatelessWidget {
+  const _ChoiceGroup({required this.children});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: const Color(0xFFEDE4D2)),
+      ),
+      child: Column(
+        children: [
+          for (var i = 0; i < children.length; i++) ...[
+            if (i > 0)
+              const Divider(
+                height: 1,
+                thickness: 1,
+                indent: 48,
+                color: Color(0xFFF2ECDD),
+              ),
+            children[i],
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _ChoiceRow extends StatelessWidget {
+  const _ChoiceRow({
     required this.icon,
     required this.color,
     required this.title,
@@ -112,7 +161,6 @@ class _ChoiceTile extends StatelessWidget {
   });
 
   final bool enabled;
-
   final IconData icon;
   final Color color;
   final String title;
@@ -122,42 +170,39 @@ class _ChoiceTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      margin: EdgeInsets.zero,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
-        child: Row(
-          children: [
-            Icon(icon, color: color, size: 23),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: const TextStyle(
-                      color: AppColors.ink,
-                      fontSize: 14,
-                      fontWeight: FontWeight.w800,
-                    ),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
+      child: Row(
+        children: [
+          Icon(icon, color: enabled ? color : AppColors.mutedInk, size: 22),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: TextStyle(
+                    color: enabled ? AppColors.ink : AppColors.mutedInk,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w800,
                   ),
-                  const SizedBox(height: 2),
-                  Text(
-                    detail,
-                    style: const TextStyle(
-                      color: AppColors.mutedInk,
-                      fontSize: 12,
-                      height: 1.35,
-                      fontWeight: FontWeight.w600,
-                    ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  detail,
+                  style: const TextStyle(
+                    color: AppColors.mutedInk,
+                    fontSize: 12,
+                    height: 1.38,
+                    fontWeight: FontWeight.w600,
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
-            Switch(value: value, onChanged: enabled ? onChanged : null),
-          ],
-        ),
+          ),
+          Switch(value: value, onChanged: enabled ? onChanged : null),
+        ],
       ),
     );
   }
@@ -198,7 +243,7 @@ class OfflineModelChoices extends StatelessWidget {
               color: const Color(0xFFD9674A),
               title: 'Offline transcription',
               offer:
-                  'Writes recordings down on this phone, no server. About ${SttModelStore.approximateMegabytes} MB.',
+                  'Downloads directly from Hugging Face (~${SttModelStore.approximateMegabytes} MB). Works offline with no server or account.',
               onText: () =>
                   'Ready. Voice and video entries work without the server.',
               removeTitle: 'Remove offline transcription?',
@@ -214,7 +259,7 @@ class OfflineModelChoices extends StatelessWidget {
                 color: const Color(0xFF6E73C8),
                 title: 'Read my face on this phone',
                 offer:
-                    'Only numbers about your face leave the phone, never pictures. About ${FaceModelStore.approximateMegabytes} MB.',
+                    'Downloads detector & landmarker publicly + camera encoder from your server (~${FaceModelStore.approximateMegabytes} MB). Only numbers leave, never pictures.',
                 onText: () => faceChoice.place == FaceReadingPlace.phone
                     ? 'Ready. Your face is read on this phone; only numbers leave it.'
                     : 'On this phone, but your server still reads your face. Switch in Permissions & privacy.',
@@ -229,7 +274,7 @@ class OfflineModelChoices extends StatelessWidget {
         ),
         const SizedBox(height: 10),
         const Text(
-          'Downloads once from your companion server, so it must be on now. Not now? Get them later in Permissions & privacy.',
+          'Optional — download or remove anytime in Permissions & privacy.',
           textAlign: TextAlign.center,
           style: TextStyle(
             fontSize: 12,
