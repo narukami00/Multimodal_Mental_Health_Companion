@@ -27,12 +27,11 @@ it.
 </p>
 
 <p align="center">
-  <img src=".github/readme/on_welcome.jpg" width="16%" alt="Onboarding">
-  <img src=".github/readme/text_checkin.jpg" width="16%" alt="Text check-in">
-  <img src=".github/readme/reading.jpg" width="16%" alt="Mood reading with user review">
-  <img src=".github/readme/breakdown.jpg" width="16%" alt="Conversation breakdown">
-  <img src=".github/readme/insights_weeks.jpg" width="16%" alt="Weekly recaps">
-  <img src=".github/readme/forest.jpg" width="16%" alt="The forest">
+  <img src=".github/readme/text_checkin.jpg" width="19%" alt="Text check-in">
+  <img src=".github/readme/voice_call.jpg" width="19%" alt="Live voice call with Sol">
+  <img src=".github/readme/reading.jpg" width="19%" alt="Mood reading with user review">
+  <img src=".github/readme/breakdown.jpg" width="19%" alt="Conversation mood breakdown">
+  <img src=".github/readme/forest.jpg" width="19%" alt="Daytime growing forest">
 </p>
 
 ---
@@ -54,9 +53,10 @@ it.
 
 **On the phone, with no server and no account**
 
-- Mood check-ins and a text, voice or video journal. Voice can be transcribed on the device (Whisper-base via
-  sherpa-onnx, downloaded directly from Hugging Face with live transfer progress).
-- Time-of-day home experience (warm sun by day, moonlit dusk/night card after dark) and selectable **Warm Cream** and
+- Mood check-ins and a text, voice or video journal. Voice can be transcribed on the device (Whisper `base.en` via
+  sherpa-onnx, downloaded directly from Hugging Face with live MB transfer progress; on-device YuNet and MediaPipe face
+  files likewise download directly from Hugging Face / MediaPipe).
+- Time-of-day home experience (warm sun by day, moonlit dusk/night card after dark) and unified **Warm Cream** and
   **Soft Twilight** themes across the app.
 - A small forest that grows with each check-in. There are no streaks; a missed day costs nothing.
 - Insights: a 30-day mood calendar, weekly recaps, and, with usage-access permission, phone rhythm with a personal
@@ -69,23 +69,23 @@ it.
   journal quotes / top app names).
 - A home-screen widget and a daily reminder that can be answered from the notification.
 
-**With the optional companion server (requires sign-in)**
+**With the optional companion server (requires Firebase sign-in)**
 
 - Text chat and full-duplex voice calls with Sol (plus starting a chat directly from any journal entry): Silero VAD,
   faster-whisper, a 4-bit Qwen3.5-2B served by llama.cpp, and local Kokoro or Piper speech synthesis (~1.2 s from end of
   speech to first audio on an 8 GB GPU).
-- Memory the person controls: confirmed moments, a short profile snippet, and an optional separate toggle for occasional
+- Memory the person controls: confirmed moments, a short profile snippet, and a separate opt-in toggle for occasional
   phone-usage hints reach Sol only with consent; *What Sol remembers* shows exactly what is sent.
-- Selective fact retrieval (BM25 with semantic clusters) that keeps prompts small, and a priority scheduler that keeps
-  live turns responsive while background jobs run on the same GPU.
-- Mood readings for journal entries, conversations, and a live **Face Playground**, with a *Does this fit?* review
-  stored separately from the model's estimate.
+- Selective fact retrieval (BM25 with semantic clusters) keeps prompt size constant as stored facts grow, and a priority
+  scheduler keeps live turns responsive while background jobs run on the same GPU.
+- Mood readings for journal entries, conversations, and a live **Face Playground** (with per-device session isolation),
+  with a *Does this fit?* review stored separately from the model's estimate.
 - Local **Solace Control Panel** (`solace_control/`) to manage the LLM, companion, and emotion engines, inspect GPU
   telemetry, and pair phones via QR code.
 
 ## Architecture
 
-<p align="center"><img src=".github/readme/architecture.png" width="760" alt="System architecture"></p>
+<p align="center"><img src=".github/readme/architecture.png" width="880" alt="Solace system architecture"></p>
 
 | Component | Path | Role |
 |---|---|---|
@@ -99,10 +99,30 @@ it.
 The app never depends on the servers. The companion talks to the emotion server only over loopback, with a 0.8 s
 budget per turn and a circuit breaker, so any failure there simply means "no cue".
 
+<details>
+<summary><strong>Voice &amp; companion turn pipeline (sequence diagram &amp; runtime benchmarks)</strong></summary>
+
+<p align="center">
+  <img src=".github/readme/voice_turn_sequence.png" width="780" alt="Voice turn sequence diagram">
+</p>
+
+<p align="center">
+  <img src=".github/readme/memory_tokens.png" width="48%" alt="Selective BM25 fact retrieval prompt token budget">
+  <img src=".github/readme/priority_gate.png" width="48%" alt="Priority gate foreground turn latency">
+</p>
+
+<p align="center">
+  <em>Left: selective top-4 retrieval (BM25 + semantic clusters) keeps fact prompt tokens flat up to 100 stored facts. Right: priority-0 gating cuts median foreground wait from 233 ms to 65 ms under background load.</em>
+</p>
+
+</details>
+
 ## The emotion engine
 
 The deployed model, **emotion-v1**, is deliberately small: frozen pretrained encoders and a light fusion network
 trained on top.
+
+<p align="center"><img src=".github/readme/emotion_model.png" width="880" alt="Multimodal emotion model architecture (NetVA)"></p>
 
 - **Data.** A frozen, checksummed release of 55,485 clips from CMU-MOSEI, IEMOCAP, CREMA-D, RAVDESS and MELD, with media
   QC, a corrected MOSEI label alignment, a leakage audit (person- and video-disjoint splits, duplicate removal) and a
@@ -135,6 +155,24 @@ works well on clean, single-speaker speech and much less well on sitcom dialogue
 Trained weights and datasets are not in git: several corpora are research-only, so the heads are non-commercial
 research artefacts. See [`emotion_server/README.md`](emotion_server/README.md) for the asset list, checksums and model
 card.
+
+<p align="center">
+  <img src=".github/readme/grouped_oof_face_gain.png" width="49%" alt="Person-grouped out-of-fold macro-F1 with and without face features">
+  <img src=".github/readme/calibration_ece.png" width="49%" alt="Expected calibration error before and after per-pattern temperature scaling">
+</p>
+
+<p align="center">
+  <em>Left: person-grouped out-of-fold 7-class macro-F1 with and without face features. Right: expected calibration error (ECE) before and after per-pattern temperature scaling.</em>
+</p>
+
+<details>
+<summary><strong>Turn-level inference, EMA smoothing &amp; abstention pipeline</strong></summary>
+
+<p align="center">
+  <img src=".github/readme/emotion_pipeline.png" width="880" alt="Turn-level emotion inference, EMA smoothing, safety override, and abstention pipeline">
+</p>
+
+</details>
 
 ## Repository layout
 
@@ -232,8 +270,8 @@ a mock API boot, Flutter analysis and tests, and a Docker Compose smoke test tha
 
 ## Status and roadmap
 
-Solace has been developed over the 2026 autumn semester as a system development project. It currently stands at more
-than 560 commits, with a working v0.1.1 Android app, both servers, a local web control panel, a frozen dataset release
+Solace has been developed over the 2026 autumn semester as a system development project. It currently stands at 570
+commits, with a working **v0.1.1** Android app, both servers, a local web control panel, a frozen dataset release
 and a full test and CI setup.
 
 Next steps:
