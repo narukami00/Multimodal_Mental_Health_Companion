@@ -1,0 +1,14 @@
+# Copy to docker-compose.override.yml for a full install with a host llama.cpp instance.
+services:
+  companion:
+    build:
+      args:
+        INSTALL_MODE: full
+    environment:
+      SOLACE_LLM_BACKEND: llamacpp
+      SOLACE_LLAMACPP_URL: http://host.docker.internal:8081
+      SOLACE_LLM_MAX_CONCURRENT: "1"
+      SOLACE_STT: auto
+      SOLACE_TTS: auto
+    extra_hosts:
+      - "host.docker.internal:host-gateway"

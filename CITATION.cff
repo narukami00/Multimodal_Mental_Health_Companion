@@ -1,0 +1,20 @@
+cff-version: 1.2.0
+message: "If you use Solace or its self-hosted companion in your research, please cite this software using the metadata below."
+title: "Solace: Local-First Multimodal Reflective Journaling and Adaptive Self-Care Companion"
+type: software
+version: 0.2.0
+license: MIT
+authors:
+  - family-names: Riasat
+    given-names: Rafsan
+    email: riasat1011@gmail.com
+  - family-names: Sarker
+    given-names: Dadhichi
+keywords:
+  - self-care
+  - reflective journaling
+  - multimodal emotion recognition
+  - voice companion
+  - local-first privacy
+  - personalization
+  - flutter

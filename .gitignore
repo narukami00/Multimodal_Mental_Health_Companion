@@ -1,0 +1,106 @@
+# Flutter / Dart
+__pycache__/
+*.py[cod]
+.dart_tool/
+.packages
+.pub-cache/
+.pub/
+build/
+coverage/
+.flutter-plugins
+.flutter-plugins-dependencies
+# Keep pubspec.lock committed for the Flutter application
+
+# Android / Gradle
+.gradle/
+android/.gradle/
+android/local.properties
+android/key.properties
+android/**/GeneratedPluginRegistrant.java
+
+# IDEs and editor metadata
+.idea/
+*.iml
+.vscode/
+.DS_Store
+
+# Local configuration and secrets
+.env
+.env.*
+!.env.example
+firebase_options.dart
+mobile_application/android/app/google-services.json
+solace_control/config.json
+
+# Test and tool output
+*.log
+# Anchored: unanchored, this also matched mobile_application/test/screenshots,
+# which is source (the render harness), not output.
+/screenshots/
+debug_recordings/
+*.wav
+/models/
+companion_server/models/
+dataset_samples/
+*.png
+# App icon assets are source, not generated output
+!mobile_application/android/app/src/main/res/mipmap*/**
+!mobile_application/web/icons/**
+!mobile_application/web/favicon.png
+!solace_control/static/solace-mark.png
+
+# Feature specifications
+docs/specifications/
+# Research briefs and design write-ups. Working documents for the agent and the
+# project owner, not source. Same reasoning as the local progress ledger: the
+# useful output is the production code that follows, not the prose that
+# preceded it.
+docs/research/
+docs/design/companion_blob_overhaul.md
+
+# Repo hygiene: local-only working files that must not be pushed
+# Any dot-file or dot-directory (agent configs, caches, local metadata).
+# Exceptions: keep every .gitignore tracked, keep .env.example available.
+.*
+!.gitignore
+!.env.example
+!.dockerignore
+!.github/
+!.github/**
+
+# Design scratch, research notes, generated reports (root and mobile_application)
+docs/
+
+# HTML design references captured for UI work
+html_ref/
+html_refs/
+
+# Working notes: no markdown in the repo except README files
+*.md
+!README.md
+
+# This machine's map of data, models and backups (paths are machine-specific)
+/LOCAL_MAP.txt
+
+# JVM crash dumps that Gradle leaves in the working directory
+hs_err_pid*.log
+replay_pid*.log
+
+# Literature-review working corpus and the local spec document
+/data/
+*.docx
+
+
+# Isolated companion setup
+.solace-venv*/
+
+# Release output and local signing material
+*.apk
+*.aab
+*.jks
+*.keystore
+*.p12
+*.pfx
+*.pem
+*.key
+/publication/TAKEOVER_PROMPT.txt

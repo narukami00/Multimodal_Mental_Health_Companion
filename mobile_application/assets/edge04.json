@@ -1,0 +1,100 @@
+{
+  "version": "edge04",
+  "tag": "align",
+  "gate": "balanced",
+  "labels": [
+    [
+      "neutral",
+      "happy",
+      "sad",
+      "angry",
+      "fear",
+      "disgust",
+      "surprise"
+    ],
+    [
+      "negative",
+      "neutral",
+      "positive"
+    ],
+    [
+      "low",
+      "mid",
+      "high"
+    ]
+  ],
+  "temperatures": {
+    "A": [
+      1.075963047599435,
+      1.255789265788588,
+      2.084773447766146
+    ],
+    "T": [
+      0.9551767768523287,
+      1.0745119838807218,
+      1.9617627774171311
+    ],
+    "AT": [
+      1.1241607294805367,
+      1.307138136599473,
+      2.6236675150455455
+    ],
+    "AV": [
+      1.3082058246057742,
+      1.6024636876170142,
+      2.6981684514918234
+    ],
+    "ATV": [
+      1.2656103618487942,
+      1.4699058920668708,
+      2.8731801094625573
+    ]
+  },
+  "head_parameters": 693795,
+  "assets": {
+    "b0_fp32.onnx": {
+      "bytes": 16116182,
+      "sha256": "c746b8476fc5076fb524792c43e4894705362be7babb19ef74f9dbe333037a8e"
+    },
+    "base.en-decoder.int8.onnx": {
+      "bytes": 130669978,
+      "sha256": "f7162ad6db2dbef16cfaeaa7f945b9d7dd9c1b8d472f6aca82f2273d185e4d41"
+    },
+    "base.en-encoder.int8.onnx": {
+      "bytes": 29120534,
+      "sha256": "ef6b936f4c9b1d90a3b68634b60c4ed8576b26172b33c2535ec0e933c9edb823"
+    },
+    "base.en-tokens.txt": {
+      "bytes": 835554,
+      "sha256": "306cd27f03c1a714eca7108e03d66b7dc042abe8c258b44c199a7ed9838dd930"
+    },
+    "face_detection_yunet_2023mar.onnx": {
+      "bytes": 232589,
+      "sha256": "8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4"
+    },
+    "face_landmarker.task": {
+      "bytes": 3758596,
+      "sha256": "64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff"
+    },
+    "heads.onnx": {
+      "bytes": 2840082,
+      "sha256": "6b416a54f7ca88b9aaf8dcd439a73773918156c964753c9216fbd935ea50f3d0"
+    },
+    "m5.onnx": {
+      "bytes": 21080314,
+      "sha256": "6c2edff6090919079e99ee27aeca45d0bed3e3c4b4bf175bfa1f8e27a3f82476"
+    },
+    "mel.npy": {
+      "bytes": 64448,
+      "sha256": "8fd0754ae04711ecd01316f794c302149abbdff4ec6651a49a7382375b03bf0d"
+    },
+    "tokenizer.json": {
+      "bytes": 466247,
+      "sha256": "be50c3628f2bf5bb5e3a7f17b1f74611b2561a3a27eeab05e5aa30f411572037"
+    },
+    "w7.onnx": {
+      "bytes": 62610086,
+      "sha256": "e8ab10d3ffa786afc2a21dac834d838ca78e959f39f3cef9ae9d1bb88669849f"
+    }
+  }
+}
