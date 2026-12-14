@@ -147,7 +147,7 @@ void main() {
     });
 
     test('the pack knows roughly how big it is, to say so', () {
-      expect(SttModelStore().sizeMegabytes, 153);
+      expect(SttModelStore().sizeMegabytes, 161);
       expect(FaceModelStore().sizeMegabytes, 19);
     });
   });
